@@ -287,6 +287,8 @@ export const adminApi = {
     request<{ ok: true; deleted: boolean }>('/reviews/delete', 'POST', { companyId, customerUid, indexId }),
   markMustChangePassword: (companyId: string, ownerUid: string) =>
     request<{ ok: true }>(`/companies/${encodeURIComponent(companyId)}/must-change-password`, 'POST', { ownerUid }),
+  giftCardFrame: (input: { frameId: string; note: string; companyId?: string; all?: boolean }) =>
+    request<{ ok: true; gifted: number; total: number }>('/card-frames/gift', 'POST', input),
   syncLoginIndexes: () => request<{ ok: true; synced: number; cleaned: number }>('/login-index/sync', 'POST', {}),
 }
 

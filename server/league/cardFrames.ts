@@ -1,6 +1,7 @@
 /**
- * Marcos de la tarjeta del restaurante (premios de Compite). El servidor decide
- * cuáles tiene desbloqueados un local; la lista y los textos están también en
+ * Marcos de la tarjeta del restaurante (premios de Compite): ids y temporadas.
+ * Los retos para ganarlos están en frameChallenges.ts y la colección de cada
+ * local en frameCollection.ts. La lista y los textos están también en
  * src/data/cardFrames.ts.
  */
 
@@ -45,7 +46,7 @@ export const CARD_FRAME_IDS = [
 ] as const
 
 export type CardFrameId = (typeof CARD_FRAME_IDS)[number]
-type SeasonFrameId = (typeof SEASON_FRAME_IDS)[number]
+export type SeasonFrameId = (typeof SEASON_FRAME_IDS)[number]
 
 const ID_SET = new Set<string>(CARD_FRAME_IDS)
 
@@ -74,55 +75,16 @@ export function isSeasonFrame(id: string): id is SeasonFrameId {
   return (SEASON_FRAME_IDS as readonly string[]).includes(id)
 }
 
+/** ¿Cae esa fecha (en hora de Madrid) dentro de la temporada del marco? */
+export function dateInSeason(id: SeasonFrameId, at: Date): boolean {
+  const day = madridMonthDay(at)
+  return SEASONS[id].some(([from, to]) => day >= from && day <= to)
+}
+
 /** ¿Es temporada de ese marco? */
 export function seasonFrameActive(id: SeasonFrameId, now = new Date()): boolean {
   const today = madridMonthDay(now)
   return SEASONS[id].some(([from, to]) => today >= from && today <= to)
-}
-
-export interface FrameUnlockInput {
-  level: number
-  /** Insignias conseguidas (con cualquier metal). */
-  badgeIds: Iterable<string>
-  /** Ha estado alguna vez en el podio (top 3) de su ciudad. */
-  podium: boolean
-  /** Puestos del podio conseguidos en su ciudad (1, 2 y/o 3). */
-  podiumRanks?: Iterable<number>
-  /** Es el campeón de este mes (1.º de su ciudad el mes pasado). */
-  champion: boolean
-  now?: Date
-}
-
-/** Marcos que puede llevar un local ahora mismo. */
-export function unlockedCardFrames(input: FrameUnlockInput): CardFrameId[] {
-  const badges = new Set(input.badgeIds)
-  const ranks = new Set(input.podiumRanks ?? [])
-  const level = input.level
-  const now = input.now ?? new Date()
-  const unlocked = new Set<CardFrameId>()
-  if (level >= 2) ['bronze', 'wood'].forEach((id) => unlocked.add(id as CardFrameId))
-  if (level >= 3) CUISINE_FRAME_IDS.forEach((id) => unlocked.add(id))
-  if (level >= 4) unlocked.add('silver')
-  if (level >= 5) unlocked.add('crown')
-  if (level >= 6) unlocked.add('elegant')
-  if (level >= 7) ['gold', 'ribbon'].forEach((id) => unlocked.add(id as CardFrameId))
-  if (level >= 9) unlocked.add('diamond')
-  if (input.champion) unlocked.add('champion')
-  if (badges.has('impecable')) unlocked.add('chef')
-  if (badges.has('favorito')) unlocked.add('vineyard')
-  if (badges.has('iman')) unlocked.add('confetti')
-  if (badges.has('respuesta')) unlocked.add('star')
-  if (badges.has('podio')) unlocked.add('grand_trophy')
-  if (badges.has('leyenda')) unlocked.add('laurel_trophy')
-  if (input.podium || ranks.size > 0) unlocked.add('wreath')
-  if (ranks.has(1)) unlocked.add('place_1')
-  if (ranks.has(2)) unlocked.add('place_2')
-  if (ranks.has(3)) unlocked.add('place_3')
-  // Los de temporada, para todos los locales mientras dura su temporada.
-  SEASON_FRAME_IDS.forEach((id) => {
-    if (seasonFrameActive(id, now)) unlocked.add(id)
-  })
-  return CARD_FRAME_IDS.filter((id) => unlocked.has(id))
 }
 
 /**

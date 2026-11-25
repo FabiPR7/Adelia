@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BarChart3, CalendarDays, Gift, LayoutDashboard, Star, Target, Trophy, Users, type LucideIcon } from 'lucide-react'
 import { useCompanyGamification } from '../../../hooks/useCompanyGamification'
 import { useCompanyNotifications } from '../../../hooks/useCompanyNotifications'
@@ -8,6 +8,7 @@ import ArenaHome from './ArenaHome'
 import { ArenaChallenges, ArenaShowcase, ArenaStandings } from './ArenaViews'
 import { ArenaRewards } from './ArenaRewards'
 import { monthName, type ArenaView } from './arenaUtils'
+import { takePendingArenaView } from './arenaLinks'
 import styles from './Arena.module.css'
 
 const VIEWS: Array<{ id: ArenaView; label: string; icon: LucideIcon }> = [
@@ -32,15 +33,19 @@ interface CompiteArenaProps {
 
 /** Compite: la Liga Adelia vista como una arena, aparte del resto del panel. */
 export default function CompiteArena({ initialView = 'arena', onOpenTab }: CompiteArenaProps) {
-  const [view, setView] = useState<ArenaView>(initialView)
+  const [view, setView] = useState<ArenaView>(() => takePendingArenaView() ?? initialView)
   const [league, setLeague] = useState<LeagueId | null>(null)
   const [data, setData] = useState<CompanyLeagueView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const gamification = useCompanyGamification(true)
   const { notifications } = useCompanyNotifications()
 
+  // Al cambiar de pestaña (no al montar: ahí ya se eligió la vista inicial).
+  const shownInitial = useRef(initialView)
   useEffect(() => {
-    setView(initialView)
+    if (shownInitial.current === initialView) return
+    shownInitial.current = initialView
+    setView(takePendingArenaView() ?? initialView)
   }, [initialView])
 
   useEffect(() => {

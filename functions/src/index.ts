@@ -8,7 +8,7 @@ export {
   processDueNotifications,
 } from './triggers.ts'
 export { adminCreateCompany } from './adminCompanyManagement.ts'
-export { cleanupRateLimitsScheduled } from './scheduledFunctions.ts'
+export { cardFramesNightly, cleanupRateLimitsScheduled } from './scheduledFunctions.ts'
 export {
   onCompanyWrittenSyncRestaurantIndex,
   onTableWrittenSyncRestaurantIndex,

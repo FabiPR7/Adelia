@@ -203,8 +203,30 @@ export interface CompanyLeagueView {
   champion?: boolean
   /** Marcos que puede ponerse. */
   unlockedFrames?: string[]
+  /** Estado de cada marco de colección: suyo, por reclamar o por ganar (con su reto). */
+  frames?: FrameStatusView[]
   /** Marco elegido (null = automático por nivel). */
   cardFrame?: string | null
+}
+
+export interface FrameGoalView {
+  label: string
+  value: number
+  target: number
+  /** value y target son estrellas ×10 (45 = 4,5★). */
+  stars?: boolean
+}
+
+export interface FrameStatusView {
+  id: string
+  status: 'owned' | 'claimable' | 'locked'
+  source: 'challenge' | 'gift' | null
+  note: string | null
+  goals: FrameGoalView[]
+  season: string | null
+  /** De temporada: si ahora es su temporada (para ganarlo y para lucirlo). */
+  inSeason: boolean
+  giftOnly: boolean
 }
 
 export interface CompanyBadgeView {
@@ -248,10 +270,53 @@ function demoLeague(): CompanyLeagueView {
     badges: DEMO_BADGES,
     showcase: ['leyenda', 'impecable', 'favorito'],
     champion: true,
-    unlockedFrames: ['bronze', 'silver', 'champion', 'wood', 'crown', 'elegant', 'chef', 'vineyard', 'confetti', 'star', 'wreath', 'laurel_trophy', 'place_1', 'place_2', 'spicy', 'tacos', 'sushi', 'pizza', 'burger', 'coffee', 'tapas', 'seafood', 'garden', 'dessert', 'cocktails', 'beer', 'christmas', 'new_year'],
+    unlockedFrames: ['bronze', 'silver', 'champion', ...DEMO_FRAMES.filter((frame) => frame.status === 'owned').map((frame) => frame.id)],
+    frames: DEMO_FRAMES,
     cardFrame: 'laurel_trophy',
   }
 }
+
+/** Colección de ejemplo: unos ganados, dos por reclamar y el resto con su reto a medias. */
+const demoFrame = (
+  id: string,
+  status: FrameStatusView['status'],
+  goals: FrameGoalView[],
+  extra: Partial<FrameStatusView> = {},
+): FrameStatusView => ({ id, status, source: status === 'locked' ? null : 'challenge', note: null, goals, season: null, inSeason: true, giftOnly: false, ...extra })
+const goal = (label: string, value: number, target: number, stars = false): FrameGoalView => ({ label, value, target, ...(stars ? { stars } : {}) })
+const DEMO_FRAMES: FrameStatusView[] = [
+  demoFrame('wood', 'owned', [], { source: 'gift', note: 'Regalo de bienvenida a Compite', giftOnly: true }),
+  demoFrame('crown', 'owned', [goal('Nivel', 5, 5)]),
+  demoFrame('elegant', 'claimable', [], { source: 'gift', note: 'Por ser de los primeros restaurantes de Adelia' }),
+  demoFrame('ribbon', 'locked', [goal('Nivel', 6, 7)]),
+  demoFrame('chef', 'owned', [goal('Insignia «Impecable»', 1, 1)]),
+  demoFrame('vineyard', 'owned', [goal('Insignia «Favorito»', 1, 1)]),
+  demoFrame('confetti', 'locked', [goal('Insignia «Imán de clientes»', 0, 1)]),
+  demoFrame('star', 'owned', [goal('Insignia «Respuesta rápida»', 1, 1)]),
+  demoFrame('laurel_trophy', 'owned', [goal('Sé 1.º de tu ciudad en una liga', 1, 1)]),
+  demoFrame('place_1', 'owned', [goal('Queda 1.º en tu ciudad', 1, 1)]),
+  demoFrame('place_2', 'locked', [goal('Queda 2.º en tu ciudad', 0, 1)]),
+  demoFrame('place_3', 'locked', [goal('Queda 3.º en tu ciudad', 0, 1)]),
+  demoFrame('wreath', 'owned', [goal('Sube al podio de tu ciudad', 1, 1)]),
+  demoFrame('grand_trophy', 'locked', [goal('Insignia «Rey del podio»', 0, 1)]),
+  demoFrame('halloween', 'owned', [goal('Asistencias en Halloween', 0, 15)], { season: 'halloween', inSeason: false }),
+  demoFrame('christmas', 'locked', [goal('Asistencias en Navidad', 0, 10), goal('Reseñas de 4★ o más en Navidad', 0, 3)], { season: 'christmas', inSeason: false }),
+  demoFrame('new_year', 'locked', [goal('Mesas de 6 o más en Año Nuevo', 0, 4)], { season: 'new_year', inSeason: false }),
+  demoFrame('valentine', 'locked', [goal('Mesas para dos en San Valentín', 0, 8)], { season: 'valentine', inSeason: false }),
+  demoFrame('summer', 'locked', [goal('Asistencias en verano', 0, 30), goal('Reseñas de 4★ o más en verano', 0, 5)], { season: 'summer', inSeason: false }),
+  demoFrame('spicy', 'owned', [goal('Reseñas en un solo día', 5, 5)]),
+  demoFrame('tacos', 'claimable', [goal('Asistencias en una semana', 20, 20)]),
+  demoFrame('sushi', 'locked', [goal('Reseñas de 5★', 7, 10)]),
+  demoFrame('pizza', 'locked', [goal('Asistencias en un solo día', 11, 15)]),
+  demoFrame('burger', 'owned', [goal('Asistencias en total', 100, 100)]),
+  demoFrame('coffee', 'locked', [goal('Reservas antes de las 13:00', 4, 10)]),
+  demoFrame('tapas', 'locked', [goal('Reseñas respondidas', 12, 20)]),
+  demoFrame('seafood', 'locked', [goal('Clientes que repiten', 9, 15)]),
+  demoFrame('garden', 'locked', [goal('Un mes con 10+ asistencias y sin «no vino»', 0, 1)]),
+  demoFrame('dessert', 'locked', [goal('Reseñas', 12, 15), goal('Media de tus últimas 15 reseñas', 0, 48, true)]),
+  demoFrame('cocktails', 'locked', [goal('Mesas de 6 o más', 6, 15)]),
+  demoFrame('beer', 'locked', [goal('Cenas desde las 21:00', 18, 25)]),
+]
 
 const DEMO_BADGES: CompanyBadgeView[] = [
   { id: 'centenario', name: 'Centenario', description: 'Asistencias en un solo mes', unit: 'asistencias en un mes', thresholds: [50, 100, 200], value: 94, tier: 'bronze', next: 100 },
@@ -271,6 +336,14 @@ export async function saveCompanyCardFrame(frameId: string | null): Promise<stri
   }
   const result = await companyApi<{ cardFrame: string | null }>('/gamification/card-frame', 'POST', { frameId })
   return result.cardFrame
+}
+
+/** Reclama un marco ganado o regalado: desde ahora es del local. */
+export async function claimCompanyCardFrame(frameId: string): Promise<void> {
+  if (isCompanyDemoSession()) {
+    throw new Error('Esta vista de ejemplo es de solo lectura.')
+  }
+  await companyApi<{ claimed: boolean }>('/gamification/card-frame/claim', 'POST', { frameId })
 }
 
 /** Guarda las insignias (hasta 3) que el local luce en su ficha. */

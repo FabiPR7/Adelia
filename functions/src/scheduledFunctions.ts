@@ -9,6 +9,7 @@ import { adminDb } from '../server/firebase-admin.ts'
 import { cleanupRateLimits } from './middleware/rateLimiter'
 import { resolveOverdueLemonCancellations } from '../server/lemonsqueezy/overdueCancellations.ts'
 import { refreshRecentDailyStats } from '../server/admin/dailyStats.ts'
+import { evaluateAllCompanyFrames } from '../server/league/frameNightly.ts'
 
 /**
  * Borra los documentos caducados en tandas de 400 (hasta 50 tandas por noche).
@@ -170,5 +171,23 @@ export const cleanupRateLimitsScheduled = onSchedule(
       deleted: rateLimits.deleted + resetTokens + stripeEvents + lemonEvents + appEvents + oldLogins + oldJobs,
       timestamp: new Date().toISOString(),
     }
+  },
+)
+
+/**
+ * Cada noche a las 4: repasa los retos de marcos de todos los locales y deja
+ * por reclamar (con aviso) los que hayan ganado.
+ */
+export const cardFramesNightly = onSchedule(
+  {
+    schedule: '0 4 * * *',
+    timeZone: 'Europe/Madrid',
+    region: 'europe-west1',
+    timeoutSeconds: 540,
+    memory: '512MiB',
+  },
+  async () => {
+    const evaluated = await evaluateAllCompanyFrames()
+    console.log(`Card frames nightly: ${evaluated} locales revisados`)
   },
 )

@@ -20,6 +20,7 @@ import { countCompanyMenuBoards } from '../../services/adminCompanies'
 import { companyHealthScore, companyProfileHealth } from '../../utils/companyHealth'
 import { IconPlus, IconSearch } from './AdminIcons'
 import AdminCompanyActivity from './AdminCompanyActivity'
+import AdminFrameGift from './AdminFrameGift'
 import styles from './AdminCompaniesWorkspace.module.css'
 
 export interface CompanyEditorState {
@@ -555,6 +556,8 @@ function AdminCompaniesWorkspace({
               {selectedCompany ? (
                 <AdminCompanyActivity companyId={selectedCompany.id} onChanged={() => onCompanyChanged?.()} />
               ) : null}
+
+              {selectedCompany ? <AdminFrameGift companyId={selectedCompany.id} /> : null}
 
               {selectedCompany ? (
                 <section className={styles.health} aria-label="Salud del local">

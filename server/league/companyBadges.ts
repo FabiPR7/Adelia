@@ -38,7 +38,7 @@ export const COMPANY_BADGE_IDS: ReadonlySet<string> = new Set(DEFS.map((def) => 
 /** Máximo de insignias en la vitrina de la ficha. */
 export const SHOWCASE_MAX = 3
 
-function toMillis(value: unknown): number {
+export function toMillis(value: unknown): number {
   if (value instanceof Timestamp) return value.toMillis()
   if (value && typeof value === 'object' && 'toMillis' in value) return (value as { toMillis: () => number }).toMillis()
   if (value instanceof Date) return value.getTime()
@@ -66,22 +66,37 @@ function tierFor(value: number, thresholds: [number, number, number]): { tier: B
   return { tier: null, next: thresholds[0] }
 }
 
-export async function computeCompanyBadges(companyId: string): Promise<CompanyBadge[]> {
-  const since = Timestamp.fromMillis(Date.now() - 400 * 24 * 60 * 60 * 1000)
+/** Historial del local (reservas y reseñas) que usan las insignias y los retos de marcos. */
+export interface CompanyHistoryDocs {
+  reservations: FirebaseFirestore.DocumentData[]
+  reviews: FirebaseFirestore.DocumentData[]
+  slug: string
+}
+
+export async function loadCompanyHistory(companyId: string): Promise<CompanyHistoryDocs> {
   const companyRef = adminDb.collection('companies').doc(companyId)
   const [reservationsSnap, reviewsSnap, companySnap] = await Promise.all([
     adminDb.collection('reservations').where('companyId', '==', companyId).limit(8000).get(),
     companyRef.collection('reviews').limit(2000).get(),
     companyRef.get(),
   ])
-  const slug = String(companySnap.data()?.slug ?? '')
+  return {
+    reservations: reservationsSnap.docs.map((doc) => doc.data()),
+    reviews: reviewsSnap.docs.map((doc) => doc.data()),
+    slug: String(companySnap.data()?.slug ?? ''),
+  }
+}
+
+export async function computeCompanyBadges(companyId: string, preloaded?: CompanyHistoryDocs): Promise<CompanyBadge[]> {
+  const since = Timestamp.fromMillis(Date.now() - 400 * 24 * 60 * 60 * 1000)
+  const history = preloaded ?? await loadCompanyHistory(companyId)
+  const slug = history.slug
 
   // Asistencias y faltas por mes, y clientes nuevos (primera visita) por mes.
   const visitsByMonth = new Map<string, number>()
   const noShowsByMonth = new Map<string, number>()
   const firstVisit = new Map<string, number>()
-  for (const doc of reservationsSnap.docs) {
-    const data = doc.data()
+  for (const data of history.reservations) {
     const ms = toMillis(data.startTime)
     if (!ms) continue
     const month = monthOf(ms)
@@ -111,8 +126,7 @@ export async function computeCompanyBadges(companyId: string): Promise<CompanyBa
   }
 
   // Reseñas: racha actual de 4★ o más y respuestas en menos de 48 h.
-  const reviews = reviewsSnap.docs
-    .map((doc) => doc.data())
+  const reviews = [...history.reviews]
     .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
   let goodStreak = 0
   for (const review of reviews) {

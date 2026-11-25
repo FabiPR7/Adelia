@@ -212,9 +212,10 @@
   color: var(--a-muted);
 }
 
-.frameLocked .card {
-  filter: saturate(0.55);
-  opacity: 0.8;
+/* Por conseguir: en gris (tarjeta y adornos), para que se note que aún no es tuyo. */
+.frameLocked > :first-child {
+  filter: grayscale(0.9) brightness(1.04);
+  opacity: 0.62;
 }
 
 .stateOn,
@@ -651,5 +652,167 @@
 
   .frameItem .cardSm {
     width: 92px;
+  }
+}
+
+/* ---------- Retos de marcos: por reclamar y progreso ---------- */
+
+.claimBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #f1c99a;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #fff4e6 0%, #fffaf3 100%);
+  color: #8a4b12;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.claimBanner svg {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.claimBanner strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #6b3608;
+}
+
+.frameClaimable > span:first-of-type {
+  color: #9a5a1c;
+  font-weight: 600;
+}
+
+.claimButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 38px;
+  margin-top: 0.15rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f0a040 0%, #e0662a 100%);
+  color: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(224, 102, 42, 0.28);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  animation: claimPulse 2.4s ease-in-out infinite;
+}
+
+.claimButton:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(224, 102, 42, 0.36);
+}
+
+.claimButton:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.claimButton:focus-visible,
+.wearButton:focus-visible {
+  outline: 2px solid var(--flame, #e0662a);
+  outline-offset: 2px;
+}
+
+.claimButton:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+@keyframes claimPulse {
+  0%, 100% { box-shadow: 0 6px 16px rgba(224, 102, 42, 0.28); }
+  50% { box-shadow: 0 6px 22px rgba(240, 160, 64, 0.55); }
+}
+
+/* Al reclamarlo: la tarjeta da un pequeño salto. */
+.frameJustClaimed > :first-child {
+  animation: claimedPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+@keyframes claimedPop {
+  0% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+.frameWhen {
+  font-size: 0.72rem !important;
+  font-weight: 600;
+  color: #9a5a1c !important;
+}
+
+.frameGoals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 190px;
+  margin: 0.15rem 0 0.1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.frameGoals li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.frameGoalText {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--a-muted);
+}
+
+.frameGoalText b {
+  color: var(--a-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.frameGoalBar {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--a-border);
+}
+
+.frameGoalBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f0a040, #e0662a);
+  transform-origin: left center;
+  transition: transform 0.4s ease-out;
+}
+
+/* Los bloqueados se ven apagados, pero el progreso se lee bien. */
+.frameLocked .frameGoals {
+  opacity: 1;
+}
+
+@media (max-width: 520px) {
+  .frameGoals {
+    align-items: stretch;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claimButton,
+  .frameJustClaimed > :first-child {
+    animation: none;
+  }
+
+  .frameGoalBar span {
+    transition: none;
   }
 }

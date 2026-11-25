@@ -13,6 +13,8 @@ export type CompanyNotificationType =
   | 'reservation_cancelled_by_client'
   | 'setup_no_tables'
   | 'league_result'
+  | 'frame_earned'
+  | 'frame_gift'
 
 export interface CompanyNotificationPayload {
   type: CompanyNotificationType

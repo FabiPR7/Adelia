@@ -6,8 +6,10 @@ import { readCompanyGamificationState } from '../gamification/companyProgress.ts
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { companyGamificationRef } from '../notifications/companyNotifications.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
-import { COMPANY_BADGE_IDS, SHOWCASE_MAX, computeCompanyBadges } from '../league/companyBadges.ts'
-import { isCardFrameId, publicCardFrame, unlockedCardFrames } from '../league/cardFrames.ts'
+import { COMPANY_BADGE_IDS, SHOWCASE_MAX, computeCompanyBadges, loadCompanyHistory } from '../league/companyBadges.ts'
+import { isCardFrameId, publicCardFrame } from '../league/cardFrames.ts'
+import { frameHistoryFrom } from '../league/frameChallenges.ts'
+import { claimCardFrame, evaluateCardFrames, frameStatusViews, readFrameCollection, wearableFrames } from '../league/frameCollection.ts'
 import {
   companyGamificationPayload,
   syncCompanyGamificationDoc,
@@ -181,22 +183,18 @@ router.post('/gamification/card-frame', async (req: Request, res: Response) => {
       return
     }
     if (raw !== null) {
-      const [statsSnap, badges, trophies, boosts] = await Promise.all([
+      const [statsSnap, boosts] = await Promise.all([
         companyGamificationRef(account.companyId).get(),
-        computeCompanyBadges(account.companyId).catch(() => []),
-        trophiesForCompany(account.companyId).catch(() => []),
         discoveryBoosts().catch(() => null),
       ])
       const level = getCompanyLevelForXp(Number(statsSnap.data()?.xp) || 0)
-      const unlocked = unlockedCardFrames({
+      const wearable = wearableFrames({
         level: level.level,
-        badgeIds: badges.filter((badge) => badge.tier).map((badge) => badge.id),
-        podium: trophies.some((trophy) => trophy.scope === 'city' && trophy.rank <= 3),
-        podiumRanks: trophies.filter((trophy) => trophy.scope === 'city').map((trophy) => trophy.rank),
         champion: boosts?.get(account.companyId)?.champion === true,
+        collection: readFrameCollection(statsSnap.data()?.frameCollection),
       })
-      if (!unlocked.includes(raw)) {
-        res.status(403).json({ error: 'Todavía no has conseguido ese marco.' })
+      if (!wearable.includes(raw)) {
+        res.status(403).json({ error: 'Todavía no tienes ese marco: gánalo con su reto y reclámalo.' })
         return
       }
     }
@@ -210,6 +208,32 @@ router.post('/gamification/card-frame', async (req: Request, res: Response) => {
     }
     console.error('company card frame error:', error)
     res.status(500).json({ error: 'No se pudo guardar el marco.' })
+  }
+})
+
+/** Reclamar un marco ganado o regalado. */
+router.post('/gamification/card-frame/claim', async (req: Request, res: Response) => {
+  try {
+    const account = await verifyCompanyAccount(req)
+    const raw = (req.body as { frameId?: unknown })?.frameId
+    if (!isCardFrameId(raw)) {
+      res.status(400).json({ error: 'Ese marco no existe.' })
+      return
+    }
+    await claimCardFrame(account.companyId, raw)
+    res.json({ frameId: raw, claimed: true })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    if (/sesión|autoriz|Perfil no encontrado/i.test(message)) {
+      res.status(401).json({ error: message })
+      return
+    }
+    if (/Todavía no/.test(message)) {
+      res.status(403).json({ error: message })
+      return
+    }
+    console.error('company claim frame error:', error)
+    res.status(500).json({ error: 'No se pudo reclamar el marco.' })
   }
 })
 
@@ -234,8 +258,9 @@ router.get('/league', async (req: Request, res: Response) => {
       cityKey ? computeLeague(previous, cityKey).catch(() => null) : Promise.resolve(null),
       computeLeague(previous, null).catch(() => null),
     ])
+    const history = await loadCompanyHistory(account.companyId).catch(() => null)
     const [badges, boosts] = await Promise.all([
-      computeCompanyBadges(account.companyId).catch(() => []),
+      computeCompanyBadges(account.companyId, history ?? undefined).catch(() => []),
       discoveryBoosts().catch(() => null),
     ])
     const showcase = Array.isArray(statsSnap.data()?.showcaseBadgeIds)
@@ -268,13 +293,20 @@ router.get('/league', async (req: Request, res: Response) => {
     const xp = Number(statsSnap.data()?.xp) || 0
     const level = getCompanyLevelForXp(xp)
     const champion = boosts?.get(account.companyId)?.champion === true
-    const unlockedFrames = unlockedCardFrames({
-      level: level.level,
-      badgeIds: badges.filter((badge) => badge.tier).map((badge) => badge.id),
-      podium: trophies.some((trophy) => trophy.scope === 'city' && trophy.rank <= 3),
-      podiumRanks: trophies.filter((trophy) => trophy.scope === 'city').map((trophy) => trophy.rank),
-      champion,
-    })
+    // Retos de marcos: guarda los recién ganados (por reclamar) y avisa.
+    const now = new Date()
+    const { collection, progress } = history
+      ? await evaluateCardFrames(account.companyId, frameHistoryFrom(history, now), {
+        now,
+        level: level.level,
+        badgeIds: new Set(badges.filter((badge) => badge.tier).map((badge) => badge.id)),
+        podiumRanks: new Set(trophies.filter((trophy) => trophy.scope === 'city' && trophy.rank <= 3).map((trophy) => trophy.rank)),
+      }, statsSnap.data()?.frameCollection ?? null).catch((frameError) => {
+        console.error('card frames evaluate error:', frameError)
+        return { collection: readFrameCollection(statsSnap.data()?.frameCollection), progress: [] }
+      })
+      : { collection: readFrameCollection(statsSnap.data()?.frameCollection), progress: [] }
+    const unlockedFrames = wearableFrames({ level: level.level, champion, collection })
     res.json({
       month,
       currentMonth: currentMonthKey(),
@@ -286,6 +318,7 @@ router.get('/league', async (req: Request, res: Response) => {
       showcase,
       champion,
       unlockedFrames,
+      frames: frameStatusViews(progress, collection, now),
       cardFrame: publicCardFrame(statsSnap.data()?.cardFrame, champion),
     })
   } catch (error) {

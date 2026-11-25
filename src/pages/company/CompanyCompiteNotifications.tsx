@@ -5,6 +5,8 @@ import {
   CalendarCheck,
   CalendarX,
   ChevronRight,
+  Frame,
+  Gift,
   Medal,
   MessageSquare,
   Star,
@@ -16,6 +18,7 @@ import { EmptyState, ReportCard, ReportHeader } from '../../components/reports/R
 import { useCompanyNotifications } from '../../hooks/useCompanyNotifications'
 import type { CompanyTab } from '../../types/company'
 import type { CompanyNotificationType } from '../../types/companyNotifications'
+import { resolveArenaTab } from './arena/arenaLinks'
 import styles from './CompanyCompiteNotifications.module.css'
 
 interface CompanyCompiteNotificationsProps {
@@ -33,6 +36,8 @@ const TYPE_ICON: Record<CompanyNotificationType, LucideIcon> = {
   reservation_cancelled_by_client: CalendarX,
   setup_no_tables: AlertTriangle,
   league_result: Medal,
+  frame_earned: Frame,
+  frame_gift: Gift,
   admin_message: Bell,
 }
 
@@ -54,7 +59,7 @@ export default function CompanyCompiteNotifications({ onOpenTab }: CompanyCompit
 
   const handleOpen = async (notificationId: string, actionTab: string) => {
     await markRead(notificationId)
-    onOpenTab(actionTab as CompanyTab)
+    onOpenTab(resolveArenaTab(actionTab))
   }
 
   return (

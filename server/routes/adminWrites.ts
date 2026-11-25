@@ -5,6 +5,8 @@ import { verifySignedInUser } from '../auth/verifyRequest.ts'
 import { AUDIT_COLLECTION } from './admin.ts'
 import { slugify, slugToAuthEmail } from '../../src/utils/helpers.ts'
 import { computeReviewAdelinas } from '../../src/types/review.ts'
+import { isCardFrameId } from '../league/cardFrames.ts'
+import { giftCardFrame } from '../league/frameCollection.ts'
 
 // Escrituras del panel de administración. Antes el navegador del admin escribía
 // directamente en la base de datos; ahora pasa por aquí (ya protegido con verifyAdmin
@@ -152,6 +154,46 @@ router.post('/companies/:id/must-change-password', async (req: Request, res: Res
   } catch (error) {
     console.error('admin must-change-password error:', error)
     res.status(500).json({ error: 'No se pudo marcar el cambio de contraseña.' })
+  }
+})
+
+/**
+ * Regala un marco de tarjeta: a un local (companyId) o a todos (all: true).
+ * Le llega un aviso para reclamarlo en Compite › Premios.
+ */
+router.post('/card-frames/gift', async (req: Request, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as { frameId?: unknown; note?: unknown; companyId?: unknown; all?: unknown }
+    if (!isCardFrameId(body.frameId)) {
+      res.status(400).json({ error: 'Ese marco no existe.' })
+      return
+    }
+    const frameId = body.frameId
+    const note = typeof body.note === 'string' ? body.note : ''
+    const companyId = typeof body.companyId === 'string' ? body.companyId.trim() : ''
+    let ids: string[]
+    if (body.all === true) {
+      ids = (await adminDb.collection('companies').select().limit(2000).get()).docs.map((doc) => doc.id)
+    } else if (companyId) {
+      const exists = (await adminDb.collection('companies').doc(companyId).get()).exists
+      if (!exists) {
+        res.status(404).json({ error: 'Restaurante no encontrado.' })
+        return
+      }
+      ids = [companyId]
+    } else {
+      res.status(400).json({ error: 'Elige un restaurante o «todos».' })
+      return
+    }
+    let gifted = 0
+    for (const id of ids) {
+      if (await giftCardFrame(id, frameId, note).catch(() => false)) gifted += 1
+    }
+    await audit(req, 'card-frame.gift', body.all === true ? 'all' : companyId, { frameId, note, gifted })
+    res.json({ ok: true, gifted, total: ids.length })
+  } catch (error) {
+    console.error('admin gift frame error:', error)
+    res.status(500).json({ error: 'No se pudo regalar el marco.' })
   }
 })
 
