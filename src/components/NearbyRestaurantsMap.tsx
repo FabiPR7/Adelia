@@ -23,6 +23,8 @@ import {
   type MapPromoTier,
 } from '../utils/mapMarkerLayout'
 import styles from './NearbyRestaurantsMap.module.css'
+import frameStyles from './cardFrames.module.css'
+import { cardFrameFor } from '../data/cardFrames'
 import 'leaflet/dist/leaflet.css'
 
 const SIZE_CLASS: Record<MapMarkerSize, string> = {
@@ -87,6 +89,9 @@ function createRestaurantCardIcon(
   promoCount: number,
 ): L.DivIcon {
   const promoTier = promoTierForCount(promoCount)
+  // Marco de Compite (bronce, plata, oro, diamante o campeón), igual que en Explorar.
+  const frame = cardFrameFor(restaurant)
+  const frameClass = frame !== 'none' ? ` ${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''
   const dimensions = MAP_MARKER_DIMENSIONS[size]
   const promoBadgeHtml = promoTier >= 2
     ? `<span class="${styles.promoBadge}" title="${promoCount} promociones">${promoCount}</span>`
@@ -113,7 +118,7 @@ function createRestaurantCardIcon(
     html: `
       <article class="${styles.cardInner}">
         ${promoBadgeHtml}
-        <div class="${styles.cardStack}">
+        <div class="${styles.cardStack}${frameClass}">
           <div class="${styles.cardPhoto}">
             ${photoHtml}
             <span class="${styles.cardName}">${name}</span>

@@ -68,6 +68,8 @@ export interface PublicDiscoveryRestaurantPayload {
   prestigeLevel?: number
   /** Top 10 de su ciudad en alguna liga, este mes o el anterior. */
   leagueTop10?: boolean
+  /** 1.º de su ciudad el mes pasado: borde de Campeón en su tarjeta. */
+  leagueChampion?: boolean
   reservationMode: 'required' | 'optional' | 'none'
   /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
@@ -179,7 +181,7 @@ export interface DiscoveryPage {
 const BOOST_KM = 1
 
 function boostTier(item: PublicDiscoveryRestaurantPayload): number {
-  return discoveryBoostTier(item.prestigeLevel ? { level: item.prestigeLevel, top10: item.leagueTop10 === true } : undefined)
+  return discoveryBoostTier(item.prestigeLevel ? { level: item.prestigeLevel, top10: item.leagueTop10 === true, champion: item.leagueChampion === true } : undefined)
 }
 
 function sortDiscovery(
@@ -225,7 +227,7 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
       return {
         ...item,
         ...(featuredByPlan.has(item.id) ? { discoveryFeatured: true } : {}),
-        ...(boost ? { prestigeLevel: boost.level, leagueTop10: boost.top10 } : {}),
+        ...(boost ? { prestigeLevel: boost.level, leagueTop10: boost.top10, ...(boost.champion ? { leagueChampion: true } : {}) } : {}),
       }
     })
 

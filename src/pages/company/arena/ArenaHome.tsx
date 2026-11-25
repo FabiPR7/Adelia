@@ -11,7 +11,6 @@ import {
   TIERS,
   bestBoard,
   formatGap,
-  initials,
   monthName,
   placeTone,
   podiumStreak,
@@ -22,6 +21,7 @@ import {
 } from './arenaUtils'
 import styles from './Arena.module.css'
 import { formatNumber } from '../../../utils/formatNumber'
+import { MiniThumb, TrophyTag } from './ArenaRewards'
 
 type Gamification = ReturnType<typeof useCompanyGamification>
 
@@ -209,14 +209,14 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
             <>
               <div className={styles.duel}>
                 <div className={styles.fighter}>
-                  <span className={`${styles.avatar} ${styles.avatar_me}`}>TÚ</span>
+                  <MiniThumb me size={68} />
                   <strong>Tu restaurante</strong>
                   <span className={`${styles.score} ${styles.scoreMe}`}>{star.me.display}</span>
                   <span className={styles.muted}>{star.me.rank}.º puesto</span>
                 </div>
                 <span className={styles.vs}>VS</span>
                 <div className={styles.fighter}>
-                  <span className={`${styles.avatar} ${styles.avatar_gold}`}>{initials(rival.name)}</span>
+                  <MiniThumb level={rival.level} size={68} />
                   <strong>{rival.name}</strong>
                   <span className={`${styles.score} ${styles.scoreRival}`}>{rival.display ?? rival.score}</span>
                   <span className={styles.muted}>{rival.rank}.º puesto</span>
@@ -290,9 +290,7 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
                 <div key={rank} className={styles.podiumSpot}>
                   {row ? (
                     <>
-                      <span className={`${styles.avatar} ${styles.avatarSm} ${row.isMe ? styles.avatar_me : styles[`avatar_${placeTone(rank)}`]}`}>
-                        {row.isMe ? 'TÚ' : initials(row.name)}
-                      </span>
+                      <MiniThumb photoUrl={row.photoUrl} level={row.level} me={row.isMe} champion={rank === 1} size={48} />
                       <span className={`${styles.podiumName} ${row.isMe ? styles.podiumNameMe : ''}`}>
                         {row.isMe ? 'Tú' : row.name}
                       </span>
@@ -466,7 +464,7 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
             <div className={styles.medalGrid}>
               {data.trophies.filter((trophy) => trophy.scope === 'city').slice(0, 4).map((trophy) => (
                 <div key={`${trophy.month}-${trophy.league}`} className={styles.medalCard}>
-                  <span className={`${styles.medal} ${styles[`medal_${placeTone(trophy.rank)}`]}`}>{trophy.rank}</span>
+                  <TrophyTag rank={trophy.rank} />
                   <span className={styles.medalLabel}>{LEAGUE_SHORT[trophy.league]}</span>
                   <span className={styles.medalWhen}>{monthName(trophy.month)}</span>
                 </div>

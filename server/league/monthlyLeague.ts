@@ -7,6 +7,7 @@
 import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
+import { CHAMPION_MIN_RESTAURANTS, championRewardMessage, grantChampionFreeMonth } from './championRewards.ts'
 
 export type LeagueId = 'reservations' | 'promotions' | 'rating' | 'rising'
 
@@ -385,6 +386,15 @@ async function awardLeaguePrizes(month: string, cityBoards: LeagueBoard[][]): Pr
       }
     }
   }
+  // Campeón de cada ciudad (1.º en reservas con rivales suficientes): mes gratis del plan.
+  const champions = new Map<string, string>()
+  for (const boards of cityBoards) {
+    const main = boards.find((board) => board.id === 'reservations')
+    const winner = main?.entries[0]
+    if (main && winner && winner.rank === 1 && main.entries.length >= CHAMPION_MIN_RESTAURANTS) {
+      champions.set(winner.companyId, winner.municipality)
+    }
+  }
   const { createCompanyNotification } = await import('../notifications/companyNotifications.ts')
   const [year, mon] = month.split('-').map(Number)
   const monthName = new Date(Date.UTC(year, mon - 1, 15)).toLocaleDateString('es-ES', { month: 'long', timeZone: TIME_ZONE })
@@ -401,10 +411,16 @@ async function awardLeaguePrizes(month: string, cityBoards: LeagueBoard[][]): Pr
         updatedAt: Timestamp.now(),
       }, { merge: true })
     })
+    const championCity = champions.get(companyId)
+    let championText = ''
+    if (championCity !== undefined) {
+      const status = await grantChampionFreeMonth(companyId, month, championCity).catch(() => 'error' as const)
+      championText = ` ¡Eres el campeón de ${championCity || 'tu ciudad'}! Tu tarjeta lleva este mes el borde de Campeón. ${championRewardMessage(status)}`.trimEnd()
+    }
     await createCompanyNotification(companyId, {
       type: 'league_result',
-      title: `Liga de ${monthName}: +${prize.xp} XP`,
-      body: `${prize.lines.join(' · ')}. Tus trofeos ya se ven en tu ficha.`,
+      title: championCity !== undefined ? `¡Campeón de ${monthName}! +${prize.xp} XP` : `Liga de ${monthName}: +${prize.xp} XP`,
+      body: `${prize.lines.join(' · ')}. Tus trofeos ya se ven en tu ficha.${championText}`,
       icon: '🏆',
       actionTab: 'compite-ranking',
       actionLabel: 'Ver la liga',
@@ -417,6 +433,8 @@ export interface DiscoveryBoost {
   level: number
   /** En el Top 10 de su ciudad en alguna liga, este mes o el anterior. */
   top10: boolean
+  /** 1.º de su ciudad en alguna liga el mes pasado: lleva el borde de Campeón todo este mes. */
+  champion: boolean
 }
 
 let boostCache: { at: number; promise: Promise<Map<string, DiscoveryBoost>> } | null = null
@@ -427,7 +445,7 @@ async function loadDiscoveryBoosts(): Promise<Map<string, DiscoveryBoost>> {
   const boosts = new Map<string, DiscoveryBoost>()
   const cities = new Set<string>()
   for (const restaurant of data.restaurants.values()) {
-    boosts.set(restaurant.companyId, { level: restaurant.level, top10: false })
+    boosts.set(restaurant.companyId, { level: restaurant.level, top10: false, champion: false })
     if (restaurant.municipalityKey) cities.add(restaurant.municipalityKey)
   }
   for (const key of [month, previousMonthKey(month)]) {
@@ -439,6 +457,16 @@ async function loadDiscoveryBoosts(): Promise<Map<string, DiscoveryBoost>> {
           const boost = boosts.get(entry.companyId)
           if (boost) boost.top10 = true
         }
+      }
+    }
+  }
+  const lastMonth = await closedMonthResults(previousMonthKey(month)).catch(() => null)
+  for (const podium of Object.values((lastMonth?.byCity as Record<string, unknown>) ?? {})) {
+    for (const rows of Object.values((podium as Record<string, unknown>) ?? {})) {
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const { companyId, rank } = (row ?? {}) as { companyId?: string; rank?: number }
+        const boost = companyId ? boosts.get(companyId) : undefined
+        if (boost && rank === 1) boost.champion = true
       }
     }
   }
@@ -463,6 +491,8 @@ export function discoveryBoosts(): Promise<Map<string, DiscoveryBoost>> {
 export function discoveryBoostTier(boost: DiscoveryBoost | undefined): number {
   if (!boost) return 0
   if (boost.level >= 9) return 3
+  // El campeón del mes pasado sale con prioridad durante su mes.
+  if (boost.champion) return 2
   if (boost.level >= 7) return 2
   return boost.level >= 4 || boost.top10 ? 1 : 0
 }

@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Trophy } from 'lucide-react'
+import BadgeMedal from '../BadgeMedal'
+import frameStyles from '../cardFrames.module.css'
+import { cardFrameFor, cardFrameName } from '../../data/cardFrames'
 import styles from './RestaurantPrestige.module.css'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? ''
@@ -9,6 +13,9 @@ interface PrestigeData {
   prestige: { id: 'bronze' | 'silver' | 'gold' | 'diamond'; label: string }
   trophies: Array<{ month: string; league: 'reservations' | 'promotions' | 'rating' | 'rising'; rank: number }>
   badges: Array<{ id: string; name: string; tier: 'bronze' | 'silver' | 'gold' }>
+  /** Las que el local eligió lucir (hasta 3). */
+  showcase?: string[]
+  champion?: boolean
 }
 
 const LEAGUE_NAME: Record<string, string> = {
@@ -19,13 +26,17 @@ const LEAGUE_NAME: Record<string, string> = {
 }
 
 const TIER_LABEL = { bronze: 'bronce', silver: 'plata', gold: 'oro' } as const
+const TIER_ORDER = ['gold', 'silver', 'bronze']
 
 function monthShort(month: string): string {
   const [year, mon] = month.split('-').map(Number)
   return new Date(year, mon - 1, 1).toLocaleDateString('es-ES', { month: 'long' })
 }
 
-/** Nivel, trofeos de la Liga Adelia e insignias del local: dan confianza al reservar. */
+/**
+ * Vitrina del local en su ficha: su marco de Compite, el nivel, si es el
+ * campeón del mes, sus trofeos y las insignias que ha elegido lucir.
+ */
 function RestaurantPrestige({ slug }: { slug: string }) {
   const [data, setData] = useState<PrestigeData | null>(null)
 
@@ -47,25 +58,56 @@ function RestaurantPrestige({ slug }: { slug: string }) {
   const trophies = data.trophies
     .filter((trophy) => trophy.rank >= 1 && trophy.rank <= 3)
     .slice(0, 3)
-  const badges = [...data.badges]
-    .sort((a, b) => ['gold', 'silver', 'bronze'].indexOf(a.tier) - ['gold', 'silver', 'bronze'].indexOf(b.tier))
-    .slice(0, 3)
+  const chosen = (data.showcase ?? [])
+    .map((id) => data.badges.find((badge) => badge.id === id))
+    .filter((badge): badge is PrestigeData['badges'][number] => Boolean(badge))
+  const badges = (chosen.length > 0
+    ? chosen
+    : [...data.badges].sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier))
+  ).slice(0, 3)
+  const frame = cardFrameFor({ prestigeLevel: data.level, leagueChampion: data.champion })
+  const frameClass = frame !== 'none' ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''
 
   return (
-    <section className={styles.strip} aria-label="Prestigio del restaurante">
-      <span className={`${styles.level} ${styles[`tone_${data.prestige.id}`]}`} title={data.levelTitle}>
-        Nivel {data.level} · {data.prestige.label}
-      </span>
-      {trophies.map((trophy) => (
-        <span key={`${trophy.month}-${trophy.league}`} className={`${styles.trophy} ${styles[`rank_${trophy.rank}`]}`}>
-          🏆 {trophy.rank}.º {LEAGUE_NAME[trophy.league] ?? ''} · {monthShort(trophy.month)}
+    <section className={`${styles.showcase} ${frameClass}`} aria-label="Prestigio del restaurante">
+      <div className={styles.head}>
+        <span className={styles.kicker}>Liga Adelia</span>
+        <strong className={styles.levelLine}>
+          Nivel {data.level} · {data.levelTitle}
+        </strong>
+        <span className={styles.frameName}>
+          {data.champion ? (
+            <span className={frameStyles.championRibbon}>🔥 Campeón del mes</span>
+          ) : frame !== 'none' ? (
+            `Tarjeta de ${cardFrameName(frame).toLowerCase()}`
+          ) : null}
         </span>
-      ))}
-      {badges.map((badge) => (
-        <span key={badge.id} className={`${styles.badge} ${styles[`tone_${badge.tier}`]}`}>
-          {badge.name} · {TIER_LABEL[badge.tier]}
-        </span>
-      ))}
+      </div>
+
+      {trophies.length > 0 ? (
+        <ul className={styles.trophies}>
+          {trophies.map((trophy) => (
+            <li key={`${trophy.month}-${trophy.league}`} className={styles[`rank_${trophy.rank}`]}>
+              <Trophy size={15} aria-hidden="true" />
+              {trophy.rank}.º {LEAGUE_NAME[trophy.league] ?? ''} · {monthShort(trophy.month)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {badges.length > 0 ? (
+        <ul className={styles.badges}>
+          {badges.map((badge) => (
+            <li key={badge.id}>
+              <BadgeMedal id={badge.id} tier={badge.tier} size={46} />
+              <span>
+                <strong>{badge.name}</strong>
+                <small>{TIER_LABEL[badge.tier]}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   )
 }

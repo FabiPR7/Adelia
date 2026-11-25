@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express'
 import { listPublicDiscoveryRestaurants, mapRestaurantIndexDoc, type DiscoveryQuery } from '../data/restaurantIndex.ts'
 import { allowPublicCache } from '../security/httpCache.ts'
-import { computeLeague, currentMonthKey, leagueRestaurants, prestigeForLevel, previousMonthKey, trophiesForCompany, type LeagueEntry } from '../league/monthlyLeague.ts'
+import { computeLeague, currentMonthKey, discoveryBoosts, leagueRestaurants, prestigeForLevel, previousMonthKey, trophiesForCompany, type LeagueEntry } from '../league/monthlyLeague.ts'
 import { computeCompanyBadges } from '../league/companyBadges.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { adminDb } from '../firebase-admin.ts'
@@ -247,11 +247,18 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'No encontrado.' })
       return
     }
-    const [statsSnap, trophies, badges] = await Promise.all([
+    const [statsSnap, trophies, badges, boosts] = await Promise.all([
       adminDb.collection('companyGamification').doc(companyId).get(),
       trophiesForCompany(companyId).catch(() => []),
       computeCompanyBadges(companyId).catch(() => []),
+      discoveryBoosts().catch(() => null),
     ])
+    const earned = badges.filter((badge) => badge.tier)
+    const chosen = Array.isArray(statsSnap.data()?.showcaseBadgeIds) ? (statsSnap.data()?.showcaseBadgeIds as unknown[]) : []
+    // La vitrina que eligió el local (si las sigue teniendo); si no eligió, sus mejores.
+    const showcase = chosen
+      .map((id) => earned.find((badge) => badge.id === id))
+      .filter((badge): badge is (typeof earned)[number] => Boolean(badge))
     const level = getCompanyLevelForXp(Number(statsSnap.data()?.xp) || 0)
     allowPublicCache(res, 600)
     res.json({
@@ -259,7 +266,9 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
       levelTitle: level.title,
       prestige: prestigeForLevel(level.level),
       trophies: trophies.filter((trophy) => trophy.scope === 'city').slice(0, 6),
-      badges: badges.filter((badge) => badge.tier).map((badge) => ({ id: badge.id, name: badge.name, tier: badge.tier })),
+      badges: earned.map((badge) => ({ id: badge.id, name: badge.name, tier: badge.tier })),
+      showcase: showcase.map((badge) => badge.id),
+      champion: boosts?.get(companyId)?.champion === true,
     })
   } catch (error) {
     console.error('public prestige error:', error)

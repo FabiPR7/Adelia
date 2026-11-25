@@ -80,6 +80,7 @@ export function mapApiRestaurant(raw: Record<string, unknown>): PublicDiscoveryR
     discoveryFeatured: raw.discoveryFeatured === true,
     ...(typeof raw.prestigeLevel === 'number' ? { prestigeLevel: raw.prestigeLevel } : {}),
     ...(raw.leagueTop10 === true ? { leagueTop10: true } : {}),
+    ...(raw.leagueChampion === true ? { leagueChampion: true } : {}),
     reservationMode: parseCompanyReservationMode(raw.reservationMode),
     canReserve: raw.canReserve === true,
   }

@@ -12,6 +12,8 @@ import FavoriteButton from './FavoriteButton'
 import { getAmenityLabel, getVenueTypeLabel } from '../data/companyProfileFacilities'
 import { trackAppEvent } from '../utils/appEvents'
 import styles from './RestaurantDiscoveryCard.module.css'
+import frameStyles from './cardFrames.module.css'
+import { cardFrameFor } from '../data/cardFrames'
 
 interface RestaurantDiscoveryCardProps {
   restaurant: PublicDiscoveryRestaurant
@@ -42,6 +44,7 @@ function RestaurantDiscoveryCard({
   ].slice(0, 3)
   const ratingBadge = formatDiscoveryRatingBadge(restaurant)
   const prestige = cardPrestige(restaurant.prestigeLevel)
+  const frame = cardFrameFor(restaurant)
 
   useEffect(() => {
     if (restaurant.id) {
@@ -52,7 +55,7 @@ function RestaurantDiscoveryCard({
   return (
     <article className={styles.card}>
       <div
-        className={styles.imageWrap}
+        className={`${styles.imageWrap} ${frame !== 'none' ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''}`.trim()}
         style={imageUrl ? { backgroundImage: `url(${imageUrl})` } : undefined}
       >
         <button
@@ -93,6 +96,11 @@ function RestaurantDiscoveryCard({
         </div>
 
         <div className={styles.footerOverlay}>
+          {frame === 'champion' ? (
+            <span className={frameStyles.championRibbon} title="1.º de su ciudad el mes pasado en la Liga Adelia">
+              🔥 Campeón
+            </span>
+          ) : null}
           {restaurant.discoveryFeatured ? (
             // Obligatorio indicar que el orden se ve influido por un pago (Ley de Competencia Desleal, art. 26.2).
             <span
@@ -102,7 +110,7 @@ function RestaurantDiscoveryCard({
               Patrocinado
             </span>
           ) : null}
-          {prestige ? (
+          {prestige && frame !== 'champion' ? (
             <span
               className={`${styles.prestige} ${styles[`prestige_${prestige.id}`]}`}
               title="Nivel en la Liga Adelia: sube con reservas, premios y valoraciones. Los niveles altos salen antes en las búsquedas."

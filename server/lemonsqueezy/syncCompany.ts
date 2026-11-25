@@ -17,6 +17,7 @@ interface LemonSubscriptionAttributes {
   customer_id?: unknown
   status?: unknown
   ends_at?: unknown
+  pause?: { mode?: unknown; resumes_at?: unknown } | null
   urls?: { customer_portal?: unknown; update_payment_method?: unknown } | null
 }
 
@@ -29,6 +30,8 @@ interface ParsedSubscription {
   portalUrl: string
   status: string
   endsAt: Date | null
+  /** Pausa activa: «free» = sigue con el plan sin pagar (p. ej. el mes gratis del campeón). */
+  pauseMode: string
 }
 
 export function parseLemonSubscription(data: unknown): ParsedSubscription | null {
@@ -56,6 +59,7 @@ export function parseLemonSubscription(data: unknown): ParsedSubscription | null
       || '',
     status: String(attrs.status ?? ''),
     endsAt: endsRaw && !Number.isNaN(endsRaw.getTime()) ? endsRaw : null,
+    pauseMode: attrs.pause && typeof attrs.pause.mode === 'string' ? attrs.pause.mode : '',
   }
 }
 
@@ -181,7 +185,8 @@ export async function syncCompanyFromLemonSubscription(data: unknown, customComp
 
   const cancelledOrGone = sub.status === 'expired'
   const stillPayingButAtRisk = sub.status === 'past_due'
-  const lostAccess = sub.status === 'unpaid' || sub.status === 'paused'
+  // Una pausa «free» es un mes regalado (premio de Compite): el local conserva el plan.
+  const lostAccess = sub.status === 'unpaid' || (sub.status === 'paused' && sub.pauseMode !== 'free')
   const scheduledToEnd = sub.status === 'cancelled'
 
   if (!company) {

@@ -6,11 +6,13 @@ import { fetchCompanyLeague, type CompanyLeagueView, type LeagueId } from '../..
 import type { CompanyTab } from '../../../types/company'
 import ArenaHome from './ArenaHome'
 import { ArenaChallenges, ArenaShowcase, ArenaStandings } from './ArenaViews'
+import { ArenaRewards } from './ArenaRewards'
 import { monthName, type ArenaView } from './arenaUtils'
 import styles from './Arena.module.css'
 
 const VIEWS: Array<{ id: ArenaView; label: string }> = [
   { id: 'arena', label: 'Arena' },
+  { id: 'rewards', label: 'Premios' },
   { id: 'standings', label: 'Clasificaciones' },
   { id: 'challenges', label: 'Retos' },
   { id: 'showcase', label: 'Vitrina' },
@@ -101,10 +103,15 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
             onView={openView}
             onOpenTab={onOpenTab}
           />
+        ) : view === 'rewards' ? (
+          <ArenaRewards data={data} onOpenShowcase={() => openView('showcase')} />
         ) : view === 'standings' ? (
           <ArenaStandings key={league ?? 'all'} initial={data} league={league} />
         ) : (
-          <ArenaShowcase data={data} />
+          <ArenaShowcase
+            data={data}
+            onShowcaseChange={(showcase) => setData((current) => (current ? { ...current, showcase } : current))}
+          />
         )}
       </div>
     </div>

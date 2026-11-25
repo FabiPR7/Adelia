@@ -5,8 +5,8 @@ import { COLLECTIONS } from '../data/collections.ts'
 import { readCompanyGamificationState } from '../gamification/companyProgress.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { companyGamificationRef } from '../notifications/companyNotifications.ts'
-import { computeLeague, currentMonthKey, isMonthKey, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
-import { computeCompanyBadges } from '../league/companyBadges.ts'
+import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
+import { COMPANY_BADGE_IDS, SHOWCASE_MAX, computeCompanyBadges } from '../league/companyBadges.ts'
 import {
   companyGamificationPayload,
   syncCompanyGamificationDoc,
@@ -140,6 +140,36 @@ router.get('/gamification/ranking', async (req: Request, res: Response) => {
 })
 
 
+/** Insignias que el local luce en su ficha (hasta 3, de las que ya tiene). */
+router.post('/gamification/showcase', async (req: Request, res: Response) => {
+  try {
+    const account = await verifyCompanyAccount(req)
+    const raw = Array.isArray((req.body as { badgeIds?: unknown })?.badgeIds) ? (req.body as { badgeIds: unknown[] }).badgeIds : null
+    if (!raw) {
+      res.status(400).json({ error: 'Elige qué insignias quieres lucir.' })
+      return
+    }
+    const wanted = [...new Set(raw.filter((id): id is string => typeof id === 'string' && COMPANY_BADGE_IDS.has(id)))]
+    if (wanted.length > SHOWCASE_MAX) {
+      res.status(400).json({ error: `Puedes lucir como mucho ${SHOWCASE_MAX} insignias.` })
+      return
+    }
+    // Solo las que ya ha conseguido: no se puede presumir de lo que no se tiene.
+    const earned = new Set((await computeCompanyBadges(account.companyId)).filter((badge) => badge.tier).map((badge) => badge.id))
+    const showcase = wanted.filter((id) => earned.has(id))
+    await companyGamificationRef(account.companyId).set({ showcaseBadgeIds: showcase }, { merge: true })
+    res.json({ showcase })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    if (/sesión|autoriz|Perfil no encontrado/i.test(message)) {
+      res.status(401).json({ error: message })
+      return
+    }
+    console.error('company showcase error:', error)
+    res.status(500).json({ error: 'No se pudo guardar la vitrina.' })
+  }
+})
+
 /**
  * Liga Adelia del local: sus puestos en las 4 clasificaciones del mes (su ciudad
  * y España), el top 10 de cada una, su nivel con el rango de prestigio y sus trofeos.
@@ -161,7 +191,13 @@ router.get('/league', async (req: Request, res: Response) => {
       cityKey ? computeLeague(previous, cityKey).catch(() => null) : Promise.resolve(null),
       computeLeague(previous, null).catch(() => null),
     ])
-    const badges = await computeCompanyBadges(account.companyId).catch(() => [])
+    const [badges, boosts] = await Promise.all([
+      computeCompanyBadges(account.companyId).catch(() => []),
+      discoveryBoosts().catch(() => null),
+    ])
+    const showcase = Array.isArray(statsSnap.data()?.showcaseBadgeIds)
+      ? (statsSnap.data()?.showcaseBadgeIds as unknown[]).filter((id): id is string => typeof id === 'string')
+      : []
     type Boards = Awaited<ReturnType<typeof computeLeague>> | null
     const shape = (boards: Boards, prevBoards: Boards) => boards?.map((board) => {
       const meIndex = board.entries.findIndex((entry) => entry.companyId === account.companyId)
@@ -196,6 +232,8 @@ router.get('/league', async (req: Request, res: Response) => {
       level: { level: level.level, title: level.title, xp, prestige: prestigeForLevel(level.level) },
       trophies,
       badges,
+      showcase,
+      champion: boosts?.get(account.companyId)?.champion === true,
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : ''

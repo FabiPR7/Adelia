@@ -1,7 +1,7 @@
 import type { CompanyLeagueView, LeagueBoardView, LeagueId } from '../../../services/companyGamification'
 import { formatNumber } from '../../../utils/formatNumber'
 
-export type ArenaView = 'arena' | 'standings' | 'challenges' | 'showcase'
+export type ArenaView = 'arena' | 'rewards' | 'standings' | 'challenges' | 'showcase'
 
 export type Tone = 'gold' | 'silver' | 'bronze' | 'diamond' | 'plain'
 
@@ -108,3 +108,6 @@ export const TIERS = [
   { id: 'gold', label: 'Oro', levels: [7, 8], perks: ['Sección «Casas ilustres» de la app', 'Prioridad en las búsquedas'] },
   { id: 'diamond', label: 'Diamante', levels: [9, 10], perks: ['Los primeros de Explorar', 'Lo máximo en prestigio'] },
 ] as const
+
+/** Para los textos: mínimo de locales en la liga para el mes gratis del campeón (igual que el servidor). */
+export const CHAMPION_MIN_RESTAURANTS_LABEL = 5

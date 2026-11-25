@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ShieldCheck, Trophy } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Check, ShieldCheck, Trophy } from 'lucide-react'
+import BadgeMedal from '../../../components/BadgeMedal'
+import { useCompanyDemo } from '../../../context/CompanyDemoContext'
+import { friendlyErrorMessage } from '../../../utils/friendlyError'
+import { LeaguePodium, TrophyTag, rewardStyles } from './ArenaRewards'
 import MissionIcon from '../../../components/MissionIcon'
 import { COMPANY_LEVELS, COMPANY_WEEKLY_BONUS_TARGET, getCompanyLevelForXp } from '../../../data/companyGamificationCatalog'
 import type { useCompanyGamification } from '../../../hooks/useCompanyGamification'
-import { fetchCompanyLeague, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
+import { fetchCompanyLeague, saveCompanyShowcase, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
 import type { MissionProgress } from '../../../types/gamification'
 import {
   LEAGUE_SHORT,
   TIERS,
-  initials,
   monthLabel,
   monthName,
-  placeTone,
   prestigeTone,
   shiftMonth,
 } from './arenaUtils'
@@ -21,10 +23,10 @@ import { formatNumber } from '../../../utils/formatNumber'
 type Gamification = ReturnType<typeof useCompanyGamification>
 
 const PRIZES = [
-  { place: '1', tone: 'gold', text: 'Trofeo de oro en tu ficha, primero en «Lo mejor del mes» y +500 XP.' },
-  { place: '2', tone: 'silver', text: 'Trofeo de plata, podio en la app y +300 XP.' },
-  { place: '3', tone: 'bronze', text: 'Trofeo de bronce, podio en la app y +200 XP.' },
-  { place: '10', tone: 'plain', text: 'Top 10: más arriba en las búsquedas de tu ciudad y +50 XP.' },
+  { place: 1, text: 'Campeón: borde de fuego en tu tarjeta, un mes gratis de tu plan, prioridad en tu ciudad y +500 XP.' },
+  { place: 2, text: 'Trofeo de plata en tu ficha, podio en la app y +300 XP.' },
+  { place: 3, text: 'Trofeo de bronce en tu ficha, podio en la app y +200 XP.' },
+  { place: 10, text: 'Top 10: más arriba en las búsquedas de tu ciudad y +50 XP.' },
 ] as const
 
 /* ---------- Clasificaciones ---------- */
@@ -105,6 +107,8 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
           {!board || board.top.length === 0 ? (
             <p className={styles.empty}>Todavía nadie puntúa en esta liga. ¡El primero en moverse se lleva el podio!</p>
           ) : (
+            <>
+            <LeaguePodium rows={board.top} />
             <div className={styles.tableWrap}>
               <table className={styles.table}>
                 <thead>
@@ -118,7 +122,7 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
                 <tbody>
                   {board.top.map((row) => (
                     <tr key={row.companyId} className={row.isMe ? styles.rowMe : ''}>
-                      <td><span className={`${styles.place} ${styles[`place_${placeTone(row.rank)}`] ?? ''}`}>{row.rank}</span></td>
+                      <td><span className={rewardStyles.rankNum}>{row.rank}.º</span></td>
                       <td>
                         <span className={styles.restName}>{row.name}{row.isMe ? ' (tú)' : ''}</span>
                         <span className={styles.restMeta}>{row.municipality}</span>
@@ -132,6 +136,7 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
                 </tbody>
               </table>
             </div>
+            </>
           )}
           {board?.me && board.me.rank > 10 ? (
             <p className={styles.small}>Tú vas <strong>{board.me.rank}.º</strong> con {board.me.display}.</p>
@@ -144,7 +149,7 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
             <ul className={styles.prizeList}>
               {PRIZES.map((prize) => (
                 <li key={prize.place}>
-                  <span className={`${styles.medal} ${styles[`medal_${prize.tone}`]}`}>{prize.place}</span>
+                  {prize.place === 10 ? <span className={rewardStyles.rankNum}>Top 10</span> : <TrophyTag rank={prize.place} />}
                   <span>{prize.text}</span>
                 </li>
               ))}
@@ -243,11 +248,41 @@ export function ArenaChallenges({ gamification }: { gamification: Gamification }
 
 /* ---------- Vitrina ---------- */
 
-export function ArenaShowcase({ data }: { data: CompanyLeagueView }) {
+export function ArenaShowcase({
+  data,
+  onShowcaseChange,
+}: {
+  data: CompanyLeagueView
+  onShowcaseChange: (showcase: string[]) => void
+}) {
   const level = getCompanyLevelForXp(data.level.xp)
   const badges = data.badges ?? []
   const earned = badges.filter((badge) => badge.tier).length
   const tierName = { bronze: 'Bronce', silver: 'Plata', gold: 'Oro' } as const
+  const demo = useCompanyDemo()
+  const showcase = data.showcase ?? []
+  const [saving, setSaving] = useState(false)
+  const [showcaseError, setShowcaseError] = useState<string | null>(null)
+
+  // Lucir (o dejar de lucir) una insignia en la ficha: como mucho 3.
+  const toggleShowcase = useCallback(async (badgeId: string) => {
+    const next = showcase.includes(badgeId)
+      ? showcase.filter((id) => id !== badgeId)
+      : [...showcase, badgeId].slice(-3)
+    setShowcaseError(null)
+    if (demo) {
+      onShowcaseChange(next)
+      return
+    }
+    setSaving(true)
+    try {
+      onShowcaseChange(await saveCompanyShowcase(next))
+    } catch (error) {
+      setShowcaseError(friendlyErrorMessage(error, 'No se pudo guardar. Inténtalo de nuevo.'))
+    } finally {
+      setSaving(false)
+    }
+  }, [demo, onShowcaseChange, showcase])
 
   return (
     <>
@@ -262,7 +297,7 @@ export function ArenaShowcase({ data }: { data: CompanyLeagueView }) {
           <div className={styles.medalGrid}>
             {data.trophies.map((trophy) => (
               <div key={`${trophy.month}-${trophy.league}-${trophy.scope}`} className={styles.medalCard}>
-                <span className={`${styles.medal} ${styles[`medal_${placeTone(trophy.rank)}`]}`}>{trophy.rank}</span>
+                <TrophyTag rank={trophy.rank} />
                 <span className={styles.medalLabel}>{LEAGUE_SHORT[trophy.league]}</span>
                 <span className={styles.medalWhen}>
                   {monthName(trophy.month)} · {trophy.scope === 'spain' ? 'España' : data.city?.name || 'Ciudad'}
@@ -276,8 +311,11 @@ export function ArenaShowcase({ data }: { data: CompanyLeagueView }) {
       <section className={styles.card}>
         <div className={styles.cardHead}>
           <span className={styles.kicker}>Insignias</span>
-          <span className={styles.muted}>{earned} de {badges.length} conseguidas · bronce, plata y oro</span>
+          <span className={styles.muted}>
+            {earned} de {badges.length} conseguidas · elige hasta 3 para lucirlas en tu ficha
+          </span>
         </div>
+        {showcaseError ? <p className={styles.small} role="alert">{showcaseError}</p> : null}
         <div className={styles.badgeGrid}>
           {badges.map((badge) => {
             const target = badge.next ?? badge.thresholds[2]
@@ -286,7 +324,7 @@ export function ArenaShowcase({ data }: { data: CompanyLeagueView }) {
             return (
               <div key={badge.id} className={`${styles.badge} ${badge.tier ? '' : styles.badgeLocked}`}>
                 <div className={styles.badgeHead}>
-                  <span className={`${styles.medal} ${styles[`medal_${badge.tier ?? 'plain'}`]}`}>{initials(badge.name)}</span>
+                  <BadgeMedal id={badge.id} tier={badge.tier} size={54} />
                   <div>
                     <strong>{badge.name}</strong>
                     <span>{badge.tier ? tierName[badge.tier] : 'Sin conseguir'}</span>
@@ -301,6 +339,21 @@ export function ArenaShowcase({ data }: { data: CompanyLeagueView }) {
                     ? 'Oro conseguido'
                     : `${formatNumber(badge.value)} / ${formatNumber(badge.next)} para ${nextName}`}
                 </span>
+                {badge.tier ? (
+                  <button
+                    type="button"
+                    className={`${showcase.includes(badge.id) ? styles.segBtnOn : styles.segBtn} ${rewardStyles.showcaseToggle}`}
+                    aria-pressed={showcase.includes(badge.id)}
+                    disabled={saving}
+                    onClick={() => void toggleShowcase(badge.id)}
+                  >
+                    {showcase.includes(badge.id) ? (
+                      <><Check size={13} aria-hidden="true" /> En tu ficha</>
+                    ) : (
+                      'Lucir en mi ficha'
+                    )}
+                  </button>
+                ) : null}
               </div>
             )
           })}

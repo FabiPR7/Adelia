@@ -1,0 +1,169 @@
+/*
+ * Marcos de la tarjeta del restaurante (premios de Compite). Se ponen sobre
+ * cualquier caja con position: relative y border-radius: el borde se pinta con
+ * un ::after recortado (máscara), así no cambia el tamaño ni tapa la foto.
+ */
+
+@property --frame-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.frame {
+  isolation: isolate;
+}
+
+.frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  padding: var(--frame-width, 3px);
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Bronce: cobre mate. */
+.frame_bronze::after {
+  --frame-width: 2px;
+  background: linear-gradient(135deg, #e0a372, #8a4f2a 45%, #d18f5c 70%, #7a4321);
+}
+
+/* Plata: un brillo que cruza el borde cada pocos segundos. */
+.frame_silver::after {
+  background: linear-gradient(
+    115deg,
+    #9aa3ad 0%,
+    #eef2f6 18%,
+    #9aa3ad 32%,
+    #c9d0d8 50%,
+    #8b939c 68%,
+    #f6f8fa 84%,
+    #9aa3ad 100%
+  );
+  background-size: 250% 100%;
+  animation: frameSheen 4.5s ease-in-out infinite;
+}
+
+/* Oro: dorado con destellos y un leve halo. */
+.frame_gold {
+  box-shadow: 0 0 0 1px rgba(214, 170, 72, 0.25), 0 10px 30px -8px rgba(212, 160, 40, 0.55);
+}
+
+.frame_gold::after {
+  --frame-width: 3px;
+  background: linear-gradient(
+    115deg,
+    #9c6b12 0%,
+    #ffe8a3 16%,
+    #c99528 30%,
+    #fff4cc 46%,
+    #b8841e 62%,
+    #ffe08a 80%,
+    #8f5f0c 100%
+  );
+  background-size: 250% 100%;
+  animation: frameSheen 3.6s ease-in-out infinite;
+}
+
+/* Diamante: tornasolado que gira. */
+.frame_diamond {
+  box-shadow: 0 0 0 1px rgba(160, 220, 255, 0.3), 0 12px 34px -8px rgba(120, 170, 255, 0.55);
+}
+
+.frame_diamond::after {
+  --frame-width: 3px;
+  background: conic-gradient(
+    from var(--frame-angle),
+    #9be7ff,
+    #c9b6ff,
+    #ffd1f0,
+    #fff6c2,
+    #a8ffd9,
+    #9be7ff
+  );
+  animation: frameSpin 6s linear infinite;
+}
+
+/* Campeón: borde de fuego que respira. */
+.frame_champion {
+  box-shadow: 0 0 0 1px rgba(255, 120, 40, 0.35), 0 12px 34px -6px rgba(255, 90, 20, 0.6);
+  animation: frameEmber 2.8s ease-in-out infinite;
+}
+
+.frame_champion::after {
+  --frame-width: 3px;
+  background: conic-gradient(
+    from var(--frame-angle),
+    #ff3d00,
+    #ffb000,
+    #ffe27a,
+    #ff7a00,
+    #d62800,
+    #ff3d00
+  );
+  animation: frameSpin 4s linear infinite;
+}
+
+/* Cinta «Campeón» para poner encima de la foto. */
+.championRibbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.55rem 0.2rem 0.45rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff7a00, #d62800);
+  box-shadow: 0 4px 14px rgba(214, 40, 0, 0.45);
+  color: #fff7e6;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@keyframes frameSheen {
+  0%,
+  100% {
+    background-position: 100% 0;
+  }
+  50% {
+    background-position: 0% 0;
+  }
+}
+
+@keyframes frameSpin {
+  to {
+    --frame-angle: 360deg;
+  }
+}
+
+@keyframes frameEmber {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(255, 120, 40, 0.35), 0 12px 30px -8px rgba(255, 90, 20, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(255, 150, 60, 0.5), 0 14px 38px -6px rgba(255, 110, 20, 0.75);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame_silver::after,
+  .frame_gold::after,
+  .frame_diamond::after,
+  .frame_champion::after,
+  .frame_champion {
+    animation: none;
+  }
+}

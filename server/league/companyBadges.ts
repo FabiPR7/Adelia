@@ -32,6 +32,12 @@ const DEFS: Array<Omit<CompanyBadge, 'value' | 'tier' | 'next'>> = [
   { id: 'favorito', name: 'Favorito', description: 'Clientes que te guardan en favoritos', unit: 'clientes', thresholds: [25, 100, 300] },
 ]
 
+/** Ids de las insignias (para validar cuáles quiere lucir el local en su ficha). */
+export const COMPANY_BADGE_IDS: ReadonlySet<string> = new Set(DEFS.map((def) => def.id))
+
+/** Máximo de insignias en la vitrina de la ficha. */
+export const SHOWCASE_MAX = 3
+
 function toMillis(value: unknown): number {
   if (value instanceof Timestamp) return value.toMillis()
   if (value && typeof value === 'object' && 'toMillis' in value) return (value as { toMillis: () => number }).toMillis()

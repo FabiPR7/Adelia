@@ -267,6 +267,15 @@ describe('Lemon Squeezy company sync', () => {
     expect(store.companies.get('c1')?.planId).toBe('free')
   })
 
+  it('una pausa normal quita el plan; la pausa gratis del campeón lo mantiene', async () => {
+    store.companies.set('c1', { lemonSqueezySubscriptionId: 'sub-1', planId: 'premium' })
+    await syncCompanyFromLemonSubscription(subscription({ status: 'paused', pause: { mode: 'free', resumes_at: '2027-01-01T00:00:00Z' } }))
+    expect(store.companies.get('c1')?.planId).toBe('premium')
+
+    await syncCompanyFromLemonSubscription(subscription({ status: 'paused', pause: { mode: 'void' } }))
+    expect(store.companies.get('c1')?.planId).toBe('free')
+  })
+
   it('una devolución total de la cuota quita el plan pero deja la suscripción enlazada', async () => {
     store.companies.set('c1', { lemonSqueezySubscriptionId: 'sub-1', planId: 'premium' })
 

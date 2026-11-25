@@ -14,7 +14,7 @@ import {
 
 const API_BASE = import.meta.env.VITE_API_URL ?? ''
 
-async function companyApi<T>(path: string, method: 'GET' | 'POST' = 'GET'): Promise<T> {
+async function companyApi<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
   const token = await getIdToken()
   if (!token) {
     throw new Error('Debes iniciar sesión como restaurante.')
@@ -23,7 +23,9 @@ async function companyApi<T>(path: string, method: 'GET' | 'POST' = 'GET'): Prom
     method,
     headers: {
       Authorization: `Bearer ${token}`,
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   })
   const data = await response.json().catch(() => ({})) as T & { error?: string }
   if (!response.ok) {
@@ -195,6 +197,10 @@ export interface CompanyLeagueView {
   level: { level: number; title: string; xp: number; prestige: { id: 'bronze' | 'silver' | 'gold' | 'diamond'; label: string } }
   trophies: Array<{ month: string; league: LeagueId; rank: number; scope: 'city' | 'spain' }>
   badges?: CompanyBadgeView[]
+  /** Insignias que luce en su ficha (hasta 3). */
+  showcase?: string[]
+  /** 1.º de su ciudad el mes pasado: lleva el borde de Campeón. */
+  champion?: boolean
 }
 
 export interface CompanyBadgeView {
@@ -235,7 +241,30 @@ function demoLeague(): CompanyLeagueView {
     city: { name: 'Madrid', boards }, spain: { boards },
     level: { level: 6, title: 'Estrella de la Villa', xp: 3926, prestige: { id: 'silver', label: 'Plata' } },
     trophies: [{ month: '2026-10', league: 'reservations', rank: 1, scope: 'city' }],
+    badges: DEMO_BADGES,
+    showcase: ['leyenda', 'impecable', 'favorito'],
+    champion: true,
   }
+}
+
+const DEMO_BADGES: CompanyBadgeView[] = [
+  { id: 'centenario', name: 'Centenario', description: 'Asistencias en un solo mes', unit: 'asistencias en un mes', thresholds: [50, 100, 200], value: 94, tier: 'bronze', next: 100 },
+  { id: 'impecable', name: 'Impecable', description: 'Reseñas seguidas de 4★ o más', unit: 'reseñas seguidas', thresholds: [10, 30, 60], value: 34, tier: 'silver', next: 60 },
+  { id: 'iman', name: 'Imán de clientes', description: 'Clientes nuevos en un solo mes', unit: 'clientes nuevos en un mes', thresholds: [20, 50, 100], value: 27, tier: 'bronze', next: 50 },
+  { id: 'sin_faltas', name: 'Sin faltas', description: 'Meses seguidos sin ningún «no vino» (con 10 asistencias o más)', unit: 'meses seguidos', thresholds: [3, 6, 12], value: 2, tier: null, next: 3 },
+  { id: 'podio', name: 'Rey del podio', description: 'Meses seguidos en el Top 3 de tu ciudad', unit: 'meses seguidos', thresholds: [2, 3, 6], value: 2, tier: 'bronze', next: 3 },
+  { id: 'leyenda', name: 'Leyenda local', description: 'Veces 1.º de tu ciudad en una liga', unit: 'victorias', thresholds: [1, 3, 6], value: 1, tier: 'bronze', next: 3 },
+  { id: 'respuesta', name: 'Respuesta rápida', description: 'Reseñas respondidas en menos de 48 h', unit: 'respuestas rápidas', thresholds: [10, 50, 150], value: 58, tier: 'silver', next: 150 },
+  { id: 'favorito', name: 'Favorito', description: 'Clientes que te guardan en favoritos', unit: 'clientes', thresholds: [25, 100, 300], value: 310, tier: 'gold', next: null },
+]
+
+/** Guarda las insignias (hasta 3) que el local luce en su ficha. */
+export async function saveCompanyShowcase(badgeIds: string[]): Promise<string[]> {
+  if (isCompanyDemoSession()) {
+    throw new Error('Esta vista de ejemplo es de solo lectura.')
+  }
+  const result = await companyApi<{ showcase: string[] }>('/gamification/showcase', 'POST', { badgeIds })
+  return result.showcase
 }
 
 export async function fetchCompanyLeague(month?: string): Promise<CompanyLeagueView> {

@@ -34,6 +34,8 @@ export interface PublicDiscoveryRestaurant {
   prestigeLevel?: number
   /** Top 10 de su ciudad en alguna liga este mes o el anterior. */
   leagueTop10?: boolean
+  /** 1.º de su ciudad el mes pasado: borde de Campeón en su tarjeta. */
+  leagueChampion?: boolean
   reservationMode: import('../data/companyReservationMode').CompanyReservationMode
   /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
@@ -348,10 +350,10 @@ export function buildRestaurantGeocodeQuery(restaurant: PublicDiscoveryRestauran
 }
 
 /** Igual que en el servidor: 3 Diamante, 2 Oro, 1 Plata o Top 10, 0 el resto. */
-export function discoveryBoostTier(restaurant: Pick<PublicDiscoveryRestaurant, 'prestigeLevel' | 'leagueTop10'>): number {
+export function discoveryBoostTier(restaurant: Pick<PublicDiscoveryRestaurant, 'prestigeLevel' | 'leagueTop10' | 'leagueChampion'>): number {
   const level = restaurant.prestigeLevel ?? 0
   if (level >= 9) return 3
-  if (level >= 7) return 2
+  if (level >= 7 || restaurant.leagueChampion === true) return 2
   return level >= 4 || restaurant.leagueTop10 === true ? 1 : 0
 }
 
