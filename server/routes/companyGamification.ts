@@ -6,7 +6,8 @@ import { readCompanyGamificationState } from '../gamification/companyProgress.ts
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { companyGamificationRef } from '../notifications/companyNotifications.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
-import { COMPANY_BADGE_IDS, SHOWCASE_MAX, computeCompanyBadges, loadCompanyHistory } from '../league/companyBadges.ts'
+import { computeCompanyBadges, loadCompanyHistory } from '../league/companyBadges.ts'
+import { SHOWCASE_MAX, cleanShowcaseKeys, normalizeShowcaseKey, showcaseCandidates } from '../../src/data/showcase.ts'
 import { isCardFrameId, publicCardFrame } from '../league/cardFrames.ts'
 import { frameHistoryFrom } from '../league/frameChallenges.ts'
 import { claimCardFrame, evaluateCardFrames, frameStatusViews, readFrameCollection, wearableFrames } from '../league/frameCollection.ts'
@@ -143,23 +144,27 @@ router.get('/gamification/ranking', async (req: Request, res: Response) => {
 })
 
 
-/** Insignias que el local luce en su ficha (hasta 3, de las que ya tiene). */
+/** Vitrina de la ficha: hasta 5 insignias o trofeos que ya tiene, en su orden. */
 router.post('/gamification/showcase', async (req: Request, res: Response) => {
   try {
     const account = await verifyCompanyAccount(req)
-    const raw = Array.isArray((req.body as { badgeIds?: unknown })?.badgeIds) ? (req.body as { badgeIds: unknown[] }).badgeIds : null
+    const body = (req.body ?? {}) as { items?: unknown; badgeIds?: unknown }
+    const raw = Array.isArray(body.items) ? body.items : Array.isArray(body.badgeIds) ? body.badgeIds : null
     if (!raw) {
-      res.status(400).json({ error: 'Elige qué insignias quieres lucir.' })
+      res.status(400).json({ error: 'Elige qué quieres lucir en tu vitrina.' })
       return
     }
-    const wanted = [...new Set(raw.filter((id): id is string => typeof id === 'string' && COMPANY_BADGE_IDS.has(id)))]
+    const wanted = [...new Set(raw.map(normalizeShowcaseKey).filter(Boolean))]
     if (wanted.length > SHOWCASE_MAX) {
-      res.status(400).json({ error: `Puedes lucir como mucho ${SHOWCASE_MAX} insignias.` })
+      res.status(400).json({ error: `Puedes lucir como mucho ${SHOWCASE_MAX} piezas en tu vitrina.` })
       return
     }
-    // Solo las que ya ha conseguido: no se puede presumir de lo que no se tiene.
-    const earned = new Set((await computeCompanyBadges(account.companyId)).filter((badge) => badge.tier).map((badge) => badge.id))
-    const showcase = wanted.filter((id) => earned.has(id))
+    // Solo lo que ya ha conseguido: no se puede presumir de lo que no se tiene.
+    const [badges, trophies] = await Promise.all([
+      computeCompanyBadges(account.companyId),
+      trophiesForCompany(account.companyId).catch(() => []),
+    ])
+    const showcase = cleanShowcaseKeys(wanted, showcaseCandidates(badges, trophies))
     await companyGamificationRef(account.companyId).set({ showcaseBadgeIds: showcase }, { merge: true })
     res.json({ showcase })
   } catch (error) {
@@ -263,9 +268,7 @@ router.get('/league', async (req: Request, res: Response) => {
       computeCompanyBadges(account.companyId, history ?? undefined).catch(() => []),
       discoveryBoosts().catch(() => null),
     ])
-    const showcase = Array.isArray(statsSnap.data()?.showcaseBadgeIds)
-      ? (statsSnap.data()?.showcaseBadgeIds as unknown[]).filter((id): id is string => typeof id === 'string')
-      : []
+    const showcase = cleanShowcaseKeys(statsSnap.data()?.showcaseBadgeIds, showcaseCandidates(badges, trophies))
     type Boards = Awaited<ReturnType<typeof computeLeague>> | null
     const shape = (boards: Boards, prevBoards: Boards) => boards?.map((board) => {
       const meIndex = board.entries.findIndex((entry) => entry.companyId === account.companyId)

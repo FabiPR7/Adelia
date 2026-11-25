@@ -1,0 +1,130 @@
+/* Elegir la vitrina: la balda arriba y las piezas para elegir debajo. */
+
+.picker {
+  gap: 1rem;
+}
+
+.stage {
+  padding: 1.1rem 1rem 0.6rem;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 120% at 50% 0%, rgba(255, 236, 200, 0.65), transparent 60%),
+    #fffaf2;
+  border: 1px solid #f0e4d2;
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--a-muted);
+}
+
+.error {
+  color: #a4452a;
+  font-weight: 600;
+}
+
+.subTitle {
+  margin: 0.2rem 0 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--a-text);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 60px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--a-border);
+  border-radius: 14px;
+  background: var(--a-surface);
+  color: var(--a-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.option:hover:not(:disabled) {
+  border-color: #e7c79c;
+  background: #fffaf2;
+}
+
+.option:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.option:focus-visible {
+  outline: 2px solid #e0662a;
+  outline-offset: 2px;
+}
+
+.option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.optionOn {
+  border-color: #e0a24a;
+  background: #fff4e3;
+}
+
+.optionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.optionText strong {
+  font-size: 0.85rem;
+}
+
+.optionText small {
+  font-size: 0.72rem;
+  color: var(--a-muted);
+}
+
+.optionState {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--a-border);
+  color: var(--a-muted);
+}
+
+.optionOn .optionState {
+  border-color: transparent;
+  background: linear-gradient(135deg, #f0a040, #e0662a);
+  color: #fff;
+}
+
+@media (max-width: 520px) {
+  .stage {
+    padding: 0.9rem 0.5rem 0.4rem;
+  }
+
+  .options {
+    grid-template-columns: 1fr;
+  }
+}

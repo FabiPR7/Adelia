@@ -46,75 +46,29 @@
   color: var(--color-text-muted);
 }
 
-.trophies {
+/* Vitrina: hasta 5 medallas (insignias y trofeos) sobre su balda. */
+.vitrina {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trophies li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid #e8d6a8;
-  border-radius: 999px;
-  background: #fff8e6;
-  color: #6b4a00;
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.trophies .rank_2 {
-  border-color: #d9dee6;
-  background: #f3f5f8;
-  color: #3f4b5c;
-}
-
-.trophies .rank_3 {
-  border-color: #e5cdbe;
-  background: #fbf1ea;
-  color: #7a3f1d;
-}
-
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem 1.1rem;
-  margin: 0 0 0 auto;
-  padding: 0;
-  list-style: none;
-}
-
-.badges li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.badges li > span:last-child {
-  display: flex;
+  flex: 1 1 380px;
   flex-direction: column;
-  line-height: 1.2;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 560px;
+  margin-left: auto;
 }
 
-.badges strong {
-  font-size: 0.8rem;
-  color: var(--color-text);
-}
-
-.badges small {
-  font-size: 0.7rem;
-  color: var(--color-text-muted);
-  text-transform: capitalize;
+.vitrinaTitle {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8f6678;
 }
 
 @media (max-width: 640px) {
-  .badges {
+  .vitrina {
+    flex-basis: 100%;
+    max-width: none;
     margin-left: 0;
   }
 }

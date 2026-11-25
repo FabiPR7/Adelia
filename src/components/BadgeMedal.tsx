@@ -7,6 +7,7 @@ import {
   Magnet,
   MessageCircleReply,
   Star,
+  Trophy,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -24,6 +25,8 @@ const BADGE_ICONS: Record<string, LucideIcon> = {
   leyenda: Flame,
   respuesta: MessageCircleReply,
   favorito: Heart,
+  /** Trofeo del podio de la liga (oro, plata o bronce según el puesto). */
+  trophy: Trophy,
 }
 
 const METALS = {

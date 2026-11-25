@@ -7,6 +7,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { useCompanyDemo } from '../../../context/CompanyDemoContext'
 import { CARD_FRAMES, CARD_FRAME_GROUPS, cardFrameFor, cardFrameName, frameHasOrnaments, type CardFrameId } from '../../../data/cardFrames'
 import { cardFrameArt, frameArtOverhang, frameStandsOut } from '../../../data/cardFrameArt'
+import { resolveShowcase, showcaseCandidates } from '../../../data/showcase'
 import {
   claimCompanyCardFrame,
   saveCompanyCardFrame,
@@ -175,9 +176,8 @@ export function ArenaRewards({
       setSaving(null)
     }
   }
-  const showcase = (data.showcase ?? [])
-    .map((id) => data.badges?.find((badge) => badge.id === id))
-    .filter((badge): badge is NonNullable<typeof badge> => Boolean(badge && badge.tier))
+  // La vitrina tal como sale en la ficha (lo elegido o, si no hay nada elegido, lo mejor).
+  const showcase = resolveShowcase(data.showcase, showcaseCandidates(data.badges ?? [], data.trophies))
 
   return (
     <>
@@ -198,16 +198,16 @@ export function ArenaRewards({
           </p>
           {showcase.length > 0 ? (
             <div className={styles.heroBadges}>
-              {showcase.map((badge) => (
-                <BadgeMedal key={badge.id} id={badge.id} tier={badge.tier} size={40} label={badge.name} />
+              {showcase.map((item) => (
+                <BadgeMedal key={item.key} id={item.medal} tier={item.tier} size={40} label={item.name} />
               ))}
               <button type="button" className={styles.linkButton} onClick={onOpenShowcase}>
-                Cambiar las insignias que luces
+                Cambiar tu vitrina
               </button>
             </div>
           ) : (
             <button type="button" className={styles.linkButton} onClick={onOpenShowcase}>
-              Elige las insignias que luces en tu ficha
+              Elige qué luces en tu vitrina (hasta 5)
             </button>
           )}
         </div>

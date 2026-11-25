@@ -197,7 +197,7 @@ export interface CompanyLeagueView {
   level: { level: number; title: string; xp: number; prestige: { id: 'bronze' | 'silver' | 'gold' | 'diamond'; label: string } }
   trophies: Array<{ month: string; league: LeagueId; rank: number; scope: 'city' | 'spain' }>
   badges?: CompanyBadgeView[]
-  /** Insignias que luce en su ficha (hasta 3). */
+  /** Vitrina de su ficha: hasta 5 claves «badge:…» o «trophy:…». */
   showcase?: string[]
   /** 1.º de su ciudad el mes pasado: lleva el borde de Campeón. */
   champion?: boolean
@@ -268,7 +268,7 @@ function demoLeague(): CompanyLeagueView {
     level: { level: 6, title: 'Estrella de la Villa', xp: 3926, prestige: { id: 'silver', label: 'Plata' } },
     trophies: [{ month: '2026-10', league: 'reservations', rank: 1, scope: 'city' }],
     badges: DEMO_BADGES,
-    showcase: ['leyenda', 'impecable', 'favorito'],
+    showcase: ['trophy:2026-10:reservations', 'badge:leyenda', 'badge:impecable', 'badge:favorito'],
     champion: true,
     unlockedFrames: ['bronze', 'silver', 'champion', ...DEMO_FRAMES.filter((frame) => frame.status === 'owned').map((frame) => frame.id)],
     frames: DEMO_FRAMES,
@@ -346,12 +346,12 @@ export async function claimCompanyCardFrame(frameId: string): Promise<void> {
   await companyApi<{ claimed: boolean }>('/gamification/card-frame/claim', 'POST', { frameId })
 }
 
-/** Guarda las insignias (hasta 3) que el local luce en su ficha. */
-export async function saveCompanyShowcase(badgeIds: string[]): Promise<string[]> {
+/** Guarda la vitrina de la ficha: hasta 5 insignias o trofeos («badge:…», «trophy:…»). */
+export async function saveCompanyShowcase(items: string[]): Promise<string[]> {
   if (isCompanyDemoSession()) {
     throw new Error('Esta vista de ejemplo es de solo lectura.')
   }
-  const result = await companyApi<{ showcase: string[] }>('/gamification/showcase', 'POST', { badgeIds })
+  const result = await companyApi<{ showcase: string[] }>('/gamification/showcase', 'POST', { items })
   return result.showcase
 }
 

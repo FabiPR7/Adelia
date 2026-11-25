@@ -7,6 +7,7 @@ import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { adminDb } from '../firebase-admin.ts'
 import { mapPublicReview } from './public.ts'
 import { pickHighestRatedReview, type FeaturedReviewLike } from '../../src/utils/featuredReviewHighlight.ts'
+import { cleanShowcaseKeys, resolveShowcase, showcaseCandidates } from '../../src/data/showcase.ts'
 
 const router = Router()
 
@@ -254,11 +255,10 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
       discoveryBoosts().catch(() => null),
     ])
     const earned = badges.filter((badge) => badge.tier)
-    const chosen = Array.isArray(statsSnap.data()?.showcaseBadgeIds) ? (statsSnap.data()?.showcaseBadgeIds as unknown[]) : []
-    // La vitrina que eligió el local (si las sigue teniendo); si no eligió, sus mejores.
-    const showcase = chosen
-      .map((id) => earned.find((badge) => badge.id === id))
-      .filter((badge): badge is (typeof earned)[number] => Boolean(badge))
+    // La vitrina que eligió el local (si lo sigue teniendo); si no eligió, lo mejor que tiene.
+    const candidates = showcaseCandidates(badges, trophies)
+    const chosenKeys = cleanShowcaseKeys(statsSnap.data()?.showcaseBadgeIds, candidates)
+    const showcaseItems = resolveShowcase(statsSnap.data()?.showcaseBadgeIds, candidates)
     const level = getCompanyLevelForXp(Number(statsSnap.data()?.xp) || 0)
     allowPublicCache(res, 600)
     res.json({
@@ -267,7 +267,8 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
       prestige: prestigeForLevel(level.level),
       trophies: trophies.filter((trophy) => trophy.scope === 'city').slice(0, 6),
       badges: earned.map((badge) => ({ id: badge.id, name: badge.name, tier: badge.tier })),
-      showcase: showcase.map((badge) => badge.id),
+      showcase: chosenKeys,
+      showcaseItems,
       champion: boosts?.get(companyId)?.champion === true,
       cardFrame: boosts?.get(companyId)?.cardFrame ?? null,
     })

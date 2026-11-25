@@ -35,8 +35,6 @@ const DEFS: Array<Omit<CompanyBadge, 'value' | 'tier' | 'next'>> = [
 /** Ids de las insignias (para validar cuáles quiere lucir el local en su ficha). */
 export const COMPANY_BADGE_IDS: ReadonlySet<string> = new Set(DEFS.map((def) => def.id))
 
-/** Máximo de insignias en la vitrina de la ficha. */
-export const SHOWCASE_MAX = 3
 
 export function toMillis(value: unknown): number {
   if (value instanceof Timestamp) return value.toMillis()

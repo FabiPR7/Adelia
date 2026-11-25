@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, ShieldCheck, Trophy } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ShieldCheck, Trophy } from 'lucide-react'
 import BadgeMedal from '../../../components/BadgeMedal'
-import { useCompanyDemo } from '../../../context/CompanyDemoContext'
-import { friendlyErrorMessage } from '../../../utils/friendlyError'
 import { LeaguePodium, TrophyTag, rewardStyles } from './ArenaRewards'
 import MissionIcon from '../../../components/MissionIcon'
 import { COMPANY_LEVELS, COMPANY_WEEKLY_BONUS_TARGET, getCompanyLevelForXp } from '../../../data/companyGamificationCatalog'
 import type { useCompanyGamification } from '../../../hooks/useCompanyGamification'
-import { fetchCompanyLeague, saveCompanyShowcase, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
+import { fetchCompanyLeague, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
+import ArenaShowcasePicker from './ArenaShowcasePicker'
 import type { MissionProgress } from '../../../types/gamification'
 import {
   LEAGUE_SHORT,
@@ -259,33 +258,11 @@ export function ArenaShowcase({
   const badges = data.badges ?? []
   const earned = badges.filter((badge) => badge.tier).length
   const tierName = { bronze: 'Bronce', silver: 'Plata', gold: 'Oro' } as const
-  const demo = useCompanyDemo()
-  const showcase = data.showcase ?? []
-  const [saving, setSaving] = useState(false)
-  const [showcaseError, setShowcaseError] = useState<string | null>(null)
-
-  // Lucir (o dejar de lucir) una insignia en la ficha: como mucho 3.
-  const toggleShowcase = useCallback(async (badgeId: string) => {
-    const next = showcase.includes(badgeId)
-      ? showcase.filter((id) => id !== badgeId)
-      : [...showcase, badgeId].slice(-3)
-    setShowcaseError(null)
-    if (demo) {
-      onShowcaseChange(next)
-      return
-    }
-    setSaving(true)
-    try {
-      onShowcaseChange(await saveCompanyShowcase(next))
-    } catch (error) {
-      setShowcaseError(friendlyErrorMessage(error, 'No se pudo guardar. Inténtalo de nuevo.'))
-    } finally {
-      setSaving(false)
-    }
-  }, [demo, onShowcaseChange, showcase])
 
   return (
     <>
+      <ArenaShowcasePicker data={data} onShowcaseChange={onShowcaseChange} />
+
       <section className={styles.card}>
         <div className={styles.cardHead}>
           <span className={styles.kicker}><Trophy size={13} aria-hidden="true" /> Trofeos de la Liga</span>
@@ -312,10 +289,9 @@ export function ArenaShowcase({
         <div className={styles.cardHead}>
           <span className={styles.kicker}>Insignias</span>
           <span className={styles.muted}>
-            {earned} de {badges.length} conseguidas · elige hasta 3 para lucirlas en tu ficha
+            {earned} de {badges.length} conseguidas · las de bronce, plata u oro puedes ponerlas en tu vitrina
           </span>
         </div>
-        {showcaseError ? <p className={styles.small} role="alert">{showcaseError}</p> : null}
         <div className={styles.badgeGrid}>
           {badges.map((badge) => {
             const target = badge.next ?? badge.thresholds[2]
@@ -339,21 +315,6 @@ export function ArenaShowcase({
                     ? 'Oro conseguido'
                     : `${formatNumber(badge.value)} / ${formatNumber(badge.next)} para ${nextName}`}
                 </span>
-                {badge.tier ? (
-                  <button
-                    type="button"
-                    className={`${showcase.includes(badge.id) ? styles.segBtnOn : styles.segBtn} ${rewardStyles.showcaseToggle}`}
-                    aria-pressed={showcase.includes(badge.id)}
-                    disabled={saving}
-                    onClick={() => void toggleShowcase(badge.id)}
-                  >
-                    {showcase.includes(badge.id) ? (
-                      <><Check size={13} aria-hidden="true" /> En tu ficha</>
-                    ) : (
-                      'Lucir en mi ficha'
-                    )}
-                  </button>
-                ) : null}
               </div>
             )
           })}
