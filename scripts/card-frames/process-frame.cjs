@@ -4,13 +4,15 @@
  *  - mide la «ventana» (el hueco del centro) para alinear la foto debajo;
  *  - guarda un WebP con transparencia y devuelve las medidas.
  *
- * Uso: node process-frame.cjs <entrada> <salida.webp> <#RRGGBB del fondo>
+ * Uso: node process-frame.cjs <entrada> <salida.webp> <#RRGGBB del fondo> [fuerte]
+ * «fuerte»: quita también el tinte del fondo en brillos y halos (solo fondo magenta).
  */
 const path = require('path')
 const sharp = require(path.resolve(process.cwd(), 'node_modules/sharp'))
 
 async function main() {
-  const [input, output, hex] = process.argv.slice(2)
+  const [input, output, hex, mode] = process.argv.slice(2)
+  const strong = mode === 'fuerte'
   const key = [1, 3, 5].map((i) => parseInt(hex.replace('#', '').slice(i - 1, i + 1), 16))
   const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   const { width, height } = info
@@ -67,6 +69,22 @@ async function main() {
       if (key[0] > 200) out[i * 4] = Math.round(r - (r - grey) * k)
       if (key[1] > 200) out[i * 4 + 1] = Math.round(g - (g - grey) * k)
       if (key[2] > 200) out[i * 4 + 2] = Math.round(b - (b - grey) * k)
+    }
+  }
+
+  // Limpieza fuerte (fondo magenta): en brillos y halos el rosa sobrante
+  // (rojo y azul por encima del verde) se convierte en dorado/gris y se aclara.
+  if (strong && key[0] > 200 && key[2] > 200 && key[1] < 60) {
+    for (let i = 0; i < px; i += 1) {
+      if (out[i * 4 + 3] === 0) continue
+      const r = out[i * 4], g = out[i * 4 + 1], b = out[i * 4 + 2]
+      const spill = Math.min(r, b) - g
+      if (spill <= 20) continue
+      out[i * 4] = Math.max(0, r - spill * 0.15)
+      out[i * 4 + 2] = Math.max(0, b - spill)
+      // Cuanto más rosa, más transparente (es halo del fondo, no del marco).
+      const fade = Math.min(1, spill / 140)
+      out[i * 4 + 3] = Math.round(out[i * 4 + 3] * (1 - fade * 0.85))
     }
   }
 

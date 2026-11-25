@@ -248,7 +248,7 @@ function demoLeague(): CompanyLeagueView {
     badges: DEMO_BADGES,
     showcase: ['leyenda', 'impecable', 'favorito'],
     champion: true,
-    unlockedFrames: ['bronze', 'silver', 'champion', 'wood', 'crown', 'chef', 'vineyard', 'confetti', 'star', 'wreath', 'laurel_trophy'],
+    unlockedFrames: ['bronze', 'silver', 'champion', 'wood', 'crown', 'elegant', 'chef', 'vineyard', 'confetti', 'star', 'wreath', 'laurel_trophy', 'place_1', 'place_2', 'spicy', 'tacos', 'sushi', 'pizza', 'burger', 'coffee', 'tapas', 'seafood', 'garden', 'dessert', 'cocktails', 'beer', 'christmas', 'new_year'],
     cardFrame: 'laurel_trophy',
   }
 }

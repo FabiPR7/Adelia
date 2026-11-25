@@ -609,3 +609,47 @@
 .frameItem > .card {
   margin-top: 2.9rem;
 }
+
+/* Colección agrupada: de nivel, logros, podio, temporada y cocina. */
+.frameGroup + .frameGroup {
+  margin-top: 1.6rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--a-border);
+}
+
+.frameGroupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.frameGroupHead h4 {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--a-text);
+}
+
+.frameGroupHead span {
+  font-size: 0.8rem;
+  color: var(--a-muted);
+}
+
+/* Móvil: dos marcos por fila, centrados (los adornos sobresalen por los lados). */
+@media (max-width: 520px) {
+  .frames {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.25rem;
+  }
+
+  .frameItem {
+    align-items: center;
+    text-align: center;
+  }
+
+  .frameItem .cardSm {
+    width: 92px;
+  }
+}

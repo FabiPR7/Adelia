@@ -192,6 +192,7 @@ router.post('/gamification/card-frame', async (req: Request, res: Response) => {
         level: level.level,
         badgeIds: badges.filter((badge) => badge.tier).map((badge) => badge.id),
         podium: trophies.some((trophy) => trophy.scope === 'city' && trophy.rank <= 3),
+        podiumRanks: trophies.filter((trophy) => trophy.scope === 'city').map((trophy) => trophy.rank),
         champion: boosts?.get(account.companyId)?.champion === true,
       })
       if (!unlocked.includes(raw)) {
@@ -271,6 +272,7 @@ router.get('/league', async (req: Request, res: Response) => {
       level: level.level,
       badgeIds: badges.filter((badge) => badge.tier).map((badge) => badge.id),
       podium: trophies.some((trophy) => trophy.scope === 'city' && trophy.rank <= 3),
+      podiumRanks: trophies.filter((trophy) => trophy.scope === 'city').map((trophy) => trophy.rank),
       champion,
     })
     res.json({

@@ -5,7 +5,7 @@ import FrameOrnaments from '../../../components/FrameOrnaments'
 import frameStyles from '../../../components/cardFrames.module.css'
 import { useAuth } from '../../../context/AuthContext'
 import { useCompanyDemo } from '../../../context/CompanyDemoContext'
-import { CARD_FRAMES, cardFrameFor, cardFrameName, frameHasOrnaments, type CardFrameId } from '../../../data/cardFrames'
+import { CARD_FRAMES, CARD_FRAME_GROUPS, cardFrameFor, cardFrameName, frameHasOrnaments, type CardFrameId } from '../../../data/cardFrames'
 import { cardFrameArt, frameArtOverhang, frameStandsOut } from '../../../data/cardFrameArt'
 import { saveCompanyCardFrame, type CompanyLeagueView, type LeagueRow } from '../../../services/companyGamification'
 import { friendlyErrorMessage } from '../../../utils/friendlyError'
@@ -164,8 +164,14 @@ export function ArenaRewards({
           </p>
         </header>
         {frameError ? <p className={styles.frameError} role="alert">{frameError}</p> : null}
+        {CARD_FRAME_GROUPS.map((group) => (
+        <div key={group.id} className={styles.frameGroup}>
+        <div className={styles.frameGroupHead}>
+          <h4>{group.title}</h4>
+          <span>{group.hint}</span>
+        </div>
         <div className={styles.frames}>
-          {CARD_FRAMES.map((frame) => {
+          {CARD_FRAMES.filter((frame) => frame.group === group.id).map((frame) => {
             const owned = unlocked.has(frame.id)
             const wearing = frame.id === current
             return (
@@ -191,6 +197,8 @@ export function ArenaRewards({
             )
           })}
         </div>
+        </div>
+        ))}
         {data.cardFrame ? (
           <button type="button" className={styles.linkButton} disabled={saving !== null} onClick={() => void chooseFrame(null)}>
             Volver al marco automático (nivel o campeón)
