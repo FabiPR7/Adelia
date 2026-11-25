@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ADELIA_LOGO_URL } from '../constants/brand'
 import LegalLinks from '../components/LegalLinks'
@@ -13,11 +13,9 @@ import {
   getCompanyPlan,
   isPaidCompanyPlan,
 } from '../data/companyPlans'
-import { DemoCompanyAuthProvider } from '../context/CompanyDemoContext'
 import { lemonSqueezyCheckoutUrl, type BillingPeriod } from '../data/lemonSqueezyCheckout'
 import styles from './CompanyPlansPage.module.css'
 
-const CompanyDashboard = lazy(() => import('./CompanyDashboard'))
 
 function CheckIcon() {
   return (
@@ -95,7 +93,7 @@ function CompanyPlansPage() {
           <p className={styles.eyebrow}>Planes para restaurantes</p>
           <h1>Tres planes. Sin comisión por reserva.</h1>
           <p className={styles.demoJump}>
-            <a href="#demo-panel">Prueba el panel con datos de ejemplo</a>
+            <Link to="/empresa#demo-panel">Prueba el panel con datos de ejemplo</Link>
           </p>
         </header>
 
@@ -304,28 +302,6 @@ function CompanyPlansPage() {
           </li>
         </ul>
       </main>
-
-      <section className={styles.demoBand} id="demo-panel" aria-labelledby="demo-panel-title">
-        <div className={styles.demoInner}>
-          <header className={styles.demoIntro}>
-            <p className={styles.eyebrow}>Prueba el panel</p>
-            <h2 id="demo-panel-title">Así se trabaja un restaurante en Adelia</h2>
-            <p>
-              Entra en reservas, carta, clientes, informes y Compite. Es el panel real, con un local de
-              ejemplo: puedes navegar, no se guarda nada y no hay alta, edición ni borrado.
-            </p>
-          </header>
-          <Suspense
-            fallback={
-              <p className={styles.demoFallback}>Cargando el panel de ejemplo…</p>
-            }
-          >
-            <DemoCompanyAuthProvider>
-              <CompanyDashboard demo />
-            </DemoCompanyAuthProvider>
-          </Suspense>
-        </div>
-      </section>
 
       <footer className={styles.siteFooter}>
         <LegalLinks from="/empresa/planes" />

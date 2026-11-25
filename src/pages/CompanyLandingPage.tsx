@@ -14,6 +14,7 @@ import cardEmail from '../assets/landing-card-email.webp'
 import cardProfile from '../assets/landing-card-profile.webp'
 import LegalLinks from '../components/LegalLinks'
 import styles from './CompanyLandingPage.module.css'
+import CompanyDemoSection, { COMPANY_DEMO_ANCHOR } from '../components/CompanyDemoSection'
 
 const STATS = [
   { value: 'Gratis', label: 'para empezar con Mesa' },
@@ -191,6 +192,9 @@ function CompanyLandingPage() {
             <p className={styles.heroNote}>
               Sin tarjeta · Te das de alta tú · Empiezas en minutos
             </p>
+            <a href={`#${COMPANY_DEMO_ANCHOR}`} className={styles.heroDemoLink}>
+              Prueba el panel con datos de ejemplo →
+            </a>
           </div>
         </section>
 
@@ -328,6 +332,8 @@ function CompanyLandingPage() {
             ))}
           </div>
         </section>
+
+        <CompanyDemoSection />
 
         <section className={styles.compare}>
           <div className={styles.compareCol}>

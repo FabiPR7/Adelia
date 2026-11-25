@@ -660,7 +660,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
         </nav>
 
         <div className={styles.sidebarFooter}>
-          <LegalLinks variant="sidebar" from={demo ? '/empresa/planes' : '/panel'} />
+          <LegalLinks variant="sidebar" from={demo ? '/empresa' : '/panel'} />
           <div className={styles.meta}>
             <span>{company.phone || '—'}</span>
             <span>{company.contactEmail || company.website || '—'}</span>

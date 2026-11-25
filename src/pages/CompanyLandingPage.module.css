@@ -1246,3 +1246,22 @@
   margin: 0.55rem 0 0;
   font-size: 0.72rem;
 }
+
+/* Enlace discreto a la demo del panel, bajo los botones de la portada. */
+.heroDemoLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0.15rem;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-color: rgba(255, 255, 255, 0.5);
+  transition: text-decoration-color 0.15s ease;
+}
+
+.heroDemoLink:hover {
+  text-decoration-color: #fff;
+}
