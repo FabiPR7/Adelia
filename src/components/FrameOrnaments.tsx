@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { ChefHat, Crown, Grape, PartyPopper, Star, Trophy, UtensilsCrossed, Wine } from 'lucide-react'
 import type { CardFrameId } from '../data/cardFrames'
 import styles from './FrameOrnaments.module.css'
+import { cardFrameArt } from '../data/cardFrameArt'
 
 /** Rama de laurel dorado (hojas a lo largo de un tallo curvo). */
 function LaurelBranch({ className, flip = false }: { className?: string; flip?: boolean }) {
@@ -66,7 +67,43 @@ function VineLeaf({ className }: { className?: string }) {
  * Se pone dentro de la caja de la tarjeta (position: relative) y escala con
  * su ancho. Los marcos de nivel no llevan adornos.
  */
-function FrameOrnaments({ frame }: { frame: CardFrameId }) {
+/** Marco ilustrado: la imagen se escala para que su hueco coincida con la tarjeta. */
+export function FrameArtImage({ frame }: { frame: CardFrameId }) {
+  const art = cardFrameArt(frame)
+  if (!art) return null
+  const { left, top, right, bottom } = art.window
+  const width = right - left
+  const height = bottom - top
+  const box = {
+    width: `${100 / width}%`,
+    height: `${100 / height}%`,
+    left: `${(-left / width) * 100}%`,
+    top: `${(-top / height) * 100}%`,
+  }
+  return (
+    <span className={styles.layer} aria-hidden="true">
+      <img
+        src={art.src}
+        alt=""
+        className={`${styles.art} ${frame === 'champion' ? styles.artFire : ''}`}
+        loading="lazy"
+        decoding="async"
+        style={box}
+      />
+      {/* Brillo que cruza el marco: recortado con la propia imagen para no salirse. */}
+      {frame !== 'champion' ? (
+        <span
+          className={styles.artShine}
+          style={{ ...box, WebkitMaskImage: `url(${art.src})`, maskImage: `url(${art.src})` }}
+        />
+      ) : null}
+    </span>
+  )
+}
+
+function FrameOrnaments({ frame, allowArt = true }: { frame: CardFrameId; allowArt?: boolean }) {
+  // Si hay ilustración del marco, va ella; si no, los adornos dibujados.
+  if (allowArt && cardFrameArt(frame)) return <FrameArtImage frame={frame} />
   switch (frame) {
     case 'laurel_trophy':
       return (

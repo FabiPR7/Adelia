@@ -6,6 +6,7 @@ import frameStyles from '../../../components/cardFrames.module.css'
 import { useAuth } from '../../../context/AuthContext'
 import { useCompanyDemo } from '../../../context/CompanyDemoContext'
 import { CARD_FRAMES, cardFrameFor, cardFrameName, frameHasOrnaments, type CardFrameId } from '../../../data/cardFrames'
+import { cardFrameArt, frameArtOverhang, frameStandsOut } from '../../../data/cardFrameArt'
 import { saveCompanyCardFrame, type CompanyLeagueView, type LeagueRow } from '../../../services/companyGamification'
 import { friendlyErrorMessage } from '../../../utils/friendlyError'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../../utils/cloudinaryUrl'
@@ -32,7 +33,7 @@ export function CardPreview({
 }) {
   const photo = photoUrl ? optimizeCloudinaryUrl(photoUrl, CLOUDINARY_DISPLAY.photoPreview) : ''
   const card = (
-    <div className={`${styles.card} ${size === 'sm' ? styles.cardSm : ''} ${frameClass(frame)}`}>
+    <div className={`${styles.card} ${size === 'sm' ? styles.cardSm : ''} ${cardFrameArt(frame) ? '' : frameClass(frame)}`}>
       {photo ? (
         <img src={photo} alt="" className={styles.cardPhoto} loading="lazy" />
       ) : (
@@ -46,10 +47,16 @@ export function CardPreview({
       {caption ? <span className={styles.cardCaption}>{caption}</span> : null}
     </div>
   )
-  if (!frameHasOrnaments(frame)) return card
+  if (!frameStandsOut(frame, frameHasOrnaments)) return card
   // Los adornos sobresalen de la foto: van en una caja aparte, sin recortar.
+  // Hueco abajo según lo que sobresale la ilustración (la cinta de la corona de laurel, por ejemplo).
+  const cardWidth = size === 'sm' ? 112 : 168
+  const overhang = frameArtOverhang(frame)
   return (
-    <div className={`${styles.ornateWrap} ${size === 'sm' ? styles.ornateWrapSm : ''}`}>
+    <div
+      className={`${styles.ornateWrap} ${size === 'sm' ? styles.ornateWrapSm : ''}`}
+      style={overhang.bottom > 0 ? { marginBottom: Math.ceil(cardWidth * overhang.bottom) + 6 } : undefined}
+    >
       {card}
       <FrameOrnaments frame={frame} />
     </div>

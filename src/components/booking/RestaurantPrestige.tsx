@@ -72,7 +72,7 @@ function RestaurantPrestige({ slug }: { slug: string }) {
 
   return (
     <section className={`${styles.showcase} ${frameClass} ${frameHasOrnaments(frame) ? styles.showcaseOrnate : ''}`} aria-label="Prestigio del restaurante">
-      {frameHasOrnaments(frame) ? <FrameOrnaments frame={frame} /> : null}
+      {frameHasOrnaments(frame) ? <FrameOrnaments frame={frame} allowArt={false} /> : null}
       <div className={styles.head}>
         <span className={styles.kicker}>Liga Adelia</span>
         <strong className={styles.levelLine}>

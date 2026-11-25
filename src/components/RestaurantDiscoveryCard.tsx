@@ -14,6 +14,7 @@ import { trackAppEvent } from '../utils/appEvents'
 import styles from './RestaurantDiscoveryCard.module.css'
 import frameStyles from './cardFrames.module.css'
 import { cardFrameFor, frameHasOrnaments } from '../data/cardFrames'
+import { cardFrameArt, frameStandsOut } from '../data/cardFrameArt'
 import FrameOrnaments from './FrameOrnaments'
 
 interface RestaurantDiscoveryCardProps {
@@ -46,6 +47,9 @@ function RestaurantDiscoveryCard({
   const ratingBadge = formatDiscoveryRatingBadge(restaurant)
   const prestige = cardPrestige(restaurant.prestigeLevel)
   const frame = cardFrameFor(restaurant)
+  // Con ilustración, el marco es la imagen (sin el borde dibujado debajo).
+  const hasArt = Boolean(cardFrameArt(frame))
+  const standsOut = frameStandsOut(frame, frameHasOrnaments)
 
   useEffect(() => {
     if (restaurant.id) {
@@ -54,10 +58,10 @@ function RestaurantDiscoveryCard({
   }, [restaurant.id])
 
   return (
-    <article className={`${styles.card} ${frameHasOrnaments(frame) ? styles.cardOrnate : ''}`.trim()}>
-      {frameHasOrnaments(frame) ? <FrameOrnaments frame={frame} /> : null}
+    <article className={`${styles.card} ${standsOut ? styles.cardOrnate : ''}`.trim()}>
+      {standsOut ? <FrameOrnaments frame={frame} /> : null}
       <div
-        className={`${styles.imageWrap} ${frame !== 'none' ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''}`.trim()}
+        className={`${styles.imageWrap} ${frame !== 'none' && !hasArt ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''}`.trim()}
         style={imageUrl ? { backgroundImage: `url(${imageUrl})` } : undefined}
       >
         <button

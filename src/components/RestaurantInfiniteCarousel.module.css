@@ -71,3 +71,18 @@
 .viewportOrnate {
   padding-top: clamp(1.4rem, 6vw, 2.2rem);
 }
+
+/* Las ilustraciones de marco (copa, llamas…) sobresalen hasta un tercio de la tarjeta. */
+.viewportOrnate {
+  padding-top: clamp(3.4rem, 15vw, 5.4rem);
+  padding-bottom: 1.2rem;
+}
+
+/* Más aire entre tarjetas: las ilustraciones sobresalen también por los lados. */
+.viewportOrnate .track {
+  gap: clamp(1.6rem, 6vw, 2.8rem);
+}
+
+.viewportOrnate .group {
+  gap: clamp(1.6rem, 6vw, 2.8rem);
+}
