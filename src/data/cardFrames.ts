@@ -143,3 +143,29 @@ export function cardFrameName(id: CardFrameId): string {
 export function frameHasOrnaments(id: CardFrameId): id is CollectionFrameId {
   return CARD_FRAMES.some((frame) => frame.id === id && frame.kind === 'collection')
 }
+
+/** Rareza de cada marco (como en los juegos): de común a legendaria. */
+export type FrameRarity = 'common' | 'rare' | 'epic' | 'legendary'
+
+export const FRAME_RARITY_LABEL: Record<FrameRarity, string> = {
+  common: 'Común',
+  rare: 'Rara',
+  epic: 'Épica',
+  legendary: 'Legendaria',
+}
+
+export const FRAME_RARITY_ORDER: FrameRarity[] = ['legendary', 'epic', 'rare', 'common']
+
+const LEGENDARY = new Set<string>(['champion', 'diamond', 'place_1', 'grand_trophy', 'laurel_trophy'])
+const EPIC = new Set<string>([
+  'gold', 'place_2', 'place_3', 'wreath', 'crown', 'elegant', 'ribbon',
+  'halloween', 'christmas', 'new_year', 'valentine', 'summer',
+])
+const COMMON = new Set<string>(['bronze', 'wood'])
+
+export function frameRarity(id: string): FrameRarity {
+  if (LEGENDARY.has(id)) return 'legendary'
+  if (EPIC.has(id)) return 'epic'
+  if (COMMON.has(id)) return 'common'
+  return 'rare'
+}

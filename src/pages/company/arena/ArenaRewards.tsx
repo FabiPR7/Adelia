@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarHeart, Check, Gift, Lock, Search, Sparkles, Trophy, UtensilsCrossed } from 'lucide-react'
+import { CalendarHeart, Gift, Search, Sparkles, Trophy, UtensilsCrossed } from 'lucide-react'
 import BadgeMedal from '../../../components/BadgeMedal'
 import FrameOrnaments from '../../../components/FrameOrnaments'
 import frameStyles from '../../../components/cardFrames.module.css'
@@ -12,13 +12,13 @@ import {
   claimCompanyCardFrame,
   saveCompanyCardFrame,
   type CompanyLeagueView,
-  type FrameGoalView,
   type FrameStatusView,
   type LeagueRow,
 } from '../../../services/companyGamification'
 import { friendlyErrorMessage } from '../../../utils/friendlyError'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../../utils/cloudinaryUrl'
 import { CHAMPION_MIN_RESTAURANTS_LABEL } from './arenaUtils'
+import FrameCollection from './FrameCollection'
 import styles from './ArenaRewards.module.css'
 
 function frameClass(frame: CardFrameId): string {
@@ -71,31 +71,6 @@ export function CardPreview({
   )
 }
 
-/** Progreso del reto de un marco: «7 / 10 reseñas de 5★» con su barra. */
-function FrameGoals({ goals }: { goals: FrameGoalView[] }) {
-  const show = (goal: FrameGoalView, value: number) =>
-    goal.stars
-      ? `${(value / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}★`
-      : String(value)
-  return (
-    <ul className={styles.frameGoals}>
-      {goals.map((goal) => {
-        const value = Math.min(goal.value, goal.target)
-        return (
-          <li key={goal.label}>
-            <span className={styles.frameGoalText}>
-              <b>{show(goal, value)} / {show(goal, goal.target)}</b> {goal.label.toLowerCase()}
-            </span>
-            <span className={styles.frameGoalBar} aria-hidden="true">
-              <span style={{ transform: `scaleX(${goal.target > 0 ? value / goal.target : 0})` }} />
-            </span>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 const CHAMPION_PRIZES = [
   { icon: Sparkles, title: 'Borde de fuego', text: 'Tu tarjeta brilla en llamas en Explorar, en el mapa y en tu ficha todo el mes siguiente.' },
   { icon: Gift, title: 'Un mes gratis de tu plan', text: `Si tienes Sala o Local, no pagas el mes siguiente (en ligas con ${CHAMPION_MIN_RESTAURANTS_LABEL} locales o más).` },
@@ -143,15 +118,6 @@ export function ArenaRewards({
   }
   const current = cardFrameFor({ prestigeLevel: level, leagueChampion: data.champion, cardFrame: data.cardFrame })
   const unlockedCount = CARD_FRAMES.filter((frame) => unlocked.has(frame.id)).length
-  const claimable = CARD_FRAMES.filter((frame) => statusOf(frame.id) === 'claimable')
-  // Todos seguidos: el puesto primero, luego por reclamar, los tuyos y al final los que faltan.
-  const rank = (id: string) =>
-    id === current ? 0 : statusOf(id) === 'claimable' ? 1 : statusOf(id) === 'owned' ? 2 : 3
-  const orderedFrames = CARD_FRAMES
-    .map((frame, index) => ({ frame, index }))
-    .sort((a, b) => rank(a.frame.id) - rank(b.frame.id) || a.index - b.index)
-    .map((item) => item.frame)
-
   // Reclamar un marco ganado o regalado.
   const claimFrame = async (frameId: string) => {
     setFrameError(null)
@@ -220,107 +186,19 @@ export function ArenaRewards({
         </div>
       </section>
 
-      <section className={styles.block}>
-        <header className={styles.blockHead}>
-          <span className={styles.kicker}>Marcos de tarjeta</span>
-          <h3>Tu colección de marcos</h3>
-          <p>
-            Cada marco se gana con su reto y algunos te los regalamos. Cuando consigues uno, te avisamos: lo reclamas y
-            ya puedes lucirlo en tu tarjeta de Explorar, en el mapa y en tu ficha.
-          </p>
-        </header>
-        {claimable.length > 0 ? (
-          <div className={styles.claimBanner} role="status">
-            <Gift size={18} aria-hidden="true" />
-            <span>
-              <strong>
-                {claimable.length === 1 ? 'Tienes 1 marco por reclamar' : `Tienes ${claimable.length} marcos por reclamar`}
-              </strong>
-              {claimable.map((frame) => frame.name).join(' · ')}
-            </span>
-          </div>
-        ) : null}
-        {frameError ? <p className={styles.frameError} role="alert">{frameError}</p> : null}
-        <div className={styles.frames}>
-          {orderedFrames.map((frame) => {
-            const status = statusOf(frame.id)
-            const view = statusById.get(frame.id)
-            const owned = status === 'owned'
-            const wearing = frame.id === current
-            const outOfSeason = Boolean(frame.when) && view?.inSeason === false
-            return (
-              <div
-                key={frame.id}
-                className={[
-                  styles.frameItem,
-                  owned || status === 'claimable' ? '' : styles.frameLocked,
-                  status === 'claimable' ? styles.frameClaimable : '',
-                  justClaimed === frame.id ? styles.frameJustClaimed : '',
-                  wearing ? styles.frameWearing : '',
-                ].filter(Boolean).join(' ')}
-              >
-                <CardPreview name={name} photoUrl={photo} frame={frame.id} size="sm" />
-                <strong>{frame.name}</strong>
-                {status === 'claimable' ? (
-                  <>
-                    <span>{view?.source === 'gift' ? (view.note ?? 'Un regalo de Adelia') : '¡Reto conseguido!'}</span>
-                    <button
-                      type="button"
-                      className={styles.claimButton}
-                      disabled={saving !== null}
-                      onClick={() => void claimFrame(frame.id)}
-                    >
-                      <Gift size={14} aria-hidden="true" />
-                      {saving === `claim:${frame.id}` ? 'Reclamando…' : 'Reclamar'}
-                    </button>
-                  </>
-                ) : owned ? (
-                  <>
-                    <span>
-                      {justClaimed === frame.id
-                        ? '¡Ya es tuyo!'
-                        : view?.source === 'gift' ? (view.note ?? 'Regalo de Adelia') : frame.unlock}
-                    </span>
-                    {outOfSeason ? <span className={styles.frameWhen}>Se luce: {frame.when?.toLowerCase()}</span> : null}
-                    {wearing ? (
-                      <span className={styles.wearingTag}><Check size={13} aria-hidden="true" /> Puesto</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={styles.wearButton}
-                        disabled={saving !== null}
-                        onClick={() => void chooseFrame(frame.id)}
-                      >
-                        {saving === frame.id ? 'Poniendo…' : 'Ponérmelo'}
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span>{frame.unlock}</span>
-                    {frame.when ? (
-                      <span className={styles.frameWhen}>
-                        {outOfSeason ? `Disponible: ${frame.when.toLowerCase()}` : `¡Ahora! ${frame.when}`}
-                      </span>
-                    ) : null}
-                    {view && !outOfSeason && view.goals.some((goal) => goal.target > 1) ? (
-                      <FrameGoals goals={view.goals} />
-                    ) : null}
-                    <span className={styles.stateOff}>
-                      <Lock size={12} aria-hidden="true" /> {view?.giftOnly ? 'Solo de regalo' : 'Por conseguir'}
-                    </span>
-                  </>
-                )}
-              </div>
-            )
-          })}
-        </div>
-        {data.cardFrame ? (
-          <button type="button" className={styles.linkButton} disabled={saving !== null} onClick={() => void chooseFrame(null)}>
-            Volver al marco automático (nivel o campeón)
-          </button>
-        ) : null}
-      </section>
+      <FrameCollection
+        photo={photo}
+        current={current}
+        statusOf={statusOf}
+        statusById={statusById}
+        saving={saving}
+        justClaimed={justClaimed}
+        error={frameError}
+        hasCustomFrame={Boolean(data.cardFrame)}
+        onClaim={(id) => void claimFrame(id)}
+        onWear={(id) => void chooseFrame(id)}
+        renderPreview={(frame) => <CardPreview name={name} photoUrl={photo} frame={frame} />}
+      />
 
       <section className={`${styles.block} ${styles.championBlock}`}>
         <header className={styles.blockHead}>
