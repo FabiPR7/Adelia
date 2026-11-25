@@ -1,6 +1,7 @@
 import RestaurantDiscoveryCard from './RestaurantDiscoveryCard'
 import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
 import styles from './FavoriteRestaurantsRow.module.css'
+import { cardFrameFor, frameHasOrnaments } from '../data/cardFrames'
 
 interface FavoriteRestaurantsRowProps {
   restaurants: PublicDiscoveryRestaurant[]
@@ -23,7 +24,11 @@ function FavoriteRestaurantsRow({
         <h2>Tus favoritos</h2>
         <span>{restaurants.length}</span>
       </div>
-      <div className={styles.scroller}>
+      <div
+        className={styles.scroller}
+        // Hueco arriba si algún favorito lleva un marco con adornos que sobresalen.
+        style={restaurants.some((restaurant) => frameHasOrnaments(cardFrameFor(restaurant))) ? { paddingTop: '2rem' } : undefined}
+      >
         {restaurants.map((restaurant) => (
           <RestaurantDiscoveryCard
             key={restaurant.id}

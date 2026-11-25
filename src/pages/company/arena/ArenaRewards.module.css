@@ -504,3 +504,80 @@
   gap: 0.35rem;
   min-height: 40px;
 }
+
+
+/* ---------- Colección de marcos ---------- */
+
+.ornateWrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 168px;
+  margin-top: 2.2rem;
+}
+
+.ornateWrapSm {
+  width: 112px;
+  margin-top: 1.6rem;
+}
+
+.ornateWrap > .card {
+  width: 100%;
+}
+
+.frames {
+  row-gap: 1.6rem;
+}
+
+.wearButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin-top: 0.15rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--a-border);
+  border-radius: 999px;
+  background: var(--a-surface-2);
+  color: var(--a-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.wearButton:hover:not(:disabled) {
+  background: #fbeee6;
+  border-color: var(--flame);
+}
+
+.wearButton:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.wearButton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.wearButton:focus-visible {
+  outline: 2px solid var(--flame);
+  outline-offset: 2px;
+}
+
+.stateOn,
+.stateOff {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.stateOn {
+  color: #2f7a4b !important;
+}
+
+.frameError {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--down);
+}

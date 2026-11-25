@@ -8,6 +8,7 @@ import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { CHAMPION_MIN_RESTAURANTS, championRewardMessage, grantChampionFreeMonth } from './championRewards.ts'
+import { publicCardFrame, type CardFrameId } from './cardFrames.ts'
 
 export type LeagueId = 'reservations' | 'promotions' | 'rating' | 'rising'
 
@@ -35,6 +36,8 @@ export interface LeagueRestaurant {
   level: number
   levelTitle: string
   isNew: boolean
+  /** Marco de colección que eligió el local (sin validar el de campeón). */
+  cardFrame?: string
 }
 
 export interface LeagueEntry extends LeagueRestaurant {
@@ -162,9 +165,12 @@ async function loadMonthData(month: string): Promise<MonthData> {
   ])
 
   const xpByCompany = new Map<string, number>()
+  const frameByCompany = new Map<string, string>()
   for (const doc of gamificationSnap.docs) {
     const xp = Number(doc.data().xp)
     xpByCompany.set(doc.id, Number.isFinite(xp) ? xp : 0)
+    const frame = doc.data().cardFrame
+    if (typeof frame === 'string' && frame) frameByCompany.set(doc.id, frame)
   }
   const companyMeta = new Map(companiesSnap.docs.map((doc) => [doc.id, doc.data()]))
   const newSince = to.getTime() - 75 * 24 * 60 * 60 * 1000
@@ -186,6 +192,7 @@ async function loadMonthData(month: string): Promise<MonthData> {
       level: level.level,
       levelTitle: level.title,
       isNew: toMillis(meta?.createdAt) >= newSince,
+      ...(frameByCompany.has(companyId) ? { cardFrame: frameByCompany.get(companyId) } : {}),
     })
   }
 
@@ -435,6 +442,8 @@ export interface DiscoveryBoost {
   top10: boolean
   /** 1.º de su ciudad en alguna liga el mes pasado: lleva el borde de Campeón todo este mes. */
   champion: boolean
+  /** Marco que eligió el local (ya validado: el de campeón solo si lo es). */
+  cardFrame: CardFrameId | null
 }
 
 let boostCache: { at: number; promise: Promise<Map<string, DiscoveryBoost>> } | null = null
@@ -445,7 +454,7 @@ async function loadDiscoveryBoosts(): Promise<Map<string, DiscoveryBoost>> {
   const boosts = new Map<string, DiscoveryBoost>()
   const cities = new Set<string>()
   for (const restaurant of data.restaurants.values()) {
-    boosts.set(restaurant.companyId, { level: restaurant.level, top10: false, champion: false })
+    boosts.set(restaurant.companyId, { level: restaurant.level, top10: false, champion: false, cardFrame: null })
     if (restaurant.municipalityKey) cities.add(restaurant.municipalityKey)
   }
   for (const key of [month, previousMonthKey(month)]) {
@@ -469,6 +478,10 @@ async function loadDiscoveryBoosts(): Promise<Map<string, DiscoveryBoost>> {
         if (boost && rank === 1) boost.champion = true
       }
     }
+  }
+  for (const restaurant of data.restaurants.values()) {
+    const boost = boosts.get(restaurant.companyId)
+    if (boost) boost.cardFrame = publicCardFrame(restaurant.cardFrame, boost.champion)
   }
   return boosts
 }

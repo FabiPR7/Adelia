@@ -1340,3 +1340,347 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+
+/* =====================================================================
+   Compite en claro (crema y marrón), como el resto del panel. Se cambian
+   los colores de la arena y solo las piezas pensadas para fondo oscuro.
+   ===================================================================== */
+
+.arena {
+  --a-bg: #f6f1ea;
+  --a-surface: #fffdf9;
+  --a-surface-2: #f4ede4;
+  --a-border: #ebe1d5;
+  --a-text: #2c241d;
+  --a-soft: #5b4a3d;
+  --a-muted: #8a7867;
+  --a-faint: #cdbfb0;
+  --gold: #c8901c;
+  --gold-ink: #fffaf0;
+  --flame: #b5592b;
+  --flame-ink: #fff8f2;
+  --silver: #8d97a3;
+  --silver-ink: #ffffff;
+  --bronze: #b06a3b;
+  --bronze-ink: #ffffff;
+  --diamond: #2a93ad;
+  --diamond-ink: #ffffff;
+  --up: #2f8a52;
+  --down: #b8433a;
+  --brown: #6b4a33;
+}
+
+.card {
+  box-shadow: 0 1px 2px rgba(60, 45, 35, 0.04), 0 10px 30px -22px rgba(60, 45, 35, 0.35);
+}
+
+/* ---------- Banner de la temporada ---------- */
+
+.banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding: 1.35rem 1.6rem;
+  border-radius: 20px;
+  background:
+    radial-gradient(60% 140% at 85% 30%, rgba(255, 214, 140, 0.35), transparent 60%),
+    linear-gradient(110deg, #5a3c28 0%, #7a5236 55%, #a27149 100%);
+  color: #fff8ef;
+  box-shadow: 0 14px 34px -20px rgba(60, 35, 20, 0.6);
+}
+
+.bannerTrophy {
+  position: absolute;
+  right: 9rem;
+  top: -18px;
+  color: #ffd98a;
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.bannerBrand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.bannerIcon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #ffe39a, #d79a2a);
+  color: #5a3a0c;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.5);
+}
+
+.bannerTitle {
+  font-family: 'Cormorant Garamond', Georgia, serif !important;
+  font-size: 2.4rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #fffaf2;
+}
+
+.bannerSub {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.92rem;
+  color: rgba(255, 245, 232, 0.85);
+}
+
+.bannerStats {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.bannerStat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding-left: 1.25rem;
+  border-left: 1px solid rgba(255, 240, 220, 0.28);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: rgba(255, 245, 232, 0.9);
+}
+
+.bannerStat strong {
+  color: #fffaf2;
+}
+
+.bannerLive {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: #e9f6ec;
+  color: #1f6b3f;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.bannerLive > span {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: #24a25a;
+  box-shadow: 0 0 0 4px rgba(36, 162, 90, 0.18);
+}
+
+/* ---------- Pestañas con icono ---------- */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border: 1px solid var(--a-border);
+  border-radius: 16px;
+  background: var(--a-surface);
+}
+
+.tab,
+.tabOn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0 1.15rem;
+  border: none;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.tab {
+  background: transparent;
+  color: var(--a-soft);
+}
+
+.tab:hover {
+  background: var(--a-surface-2);
+  color: var(--a-text);
+}
+
+.tabOn {
+  background: linear-gradient(135deg, #a4552a, #7d3f1f);
+  color: #fff8f2;
+  box-shadow: 0 6px 16px -8px rgba(125, 63, 31, 0.7);
+}
+
+.tab:active,
+.tabOn:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Piezas que eran para fondo oscuro ---------- */
+
+.hero {
+  border: 1px solid var(--a-border);
+  background:
+    radial-gradient(80% 120% at 100% 0%, rgba(255, 214, 150, 0.35), transparent 60%),
+    var(--a-surface);
+  color: var(--a-text);
+  box-shadow: 0 10px 30px -22px rgba(60, 45, 35, 0.35);
+}
+
+.heroFlame {
+  color: var(--flame);
+  opacity: 0.08;
+}
+
+.heroKicker {
+  color: var(--a-muted);
+}
+
+.heroRank {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  color: var(--a-text);
+}
+
+.heroTrend {
+  background: var(--a-surface-2);
+}
+
+.heroTrend_flat,
+.heroTrend_new {
+  color: var(--a-soft);
+}
+
+.countdownCell {
+  background: linear-gradient(160deg, #7a5236, #5a3c28);
+  color: #fff8ef;
+}
+
+.countdownCell span {
+  color: #ffd9a8;
+}
+
+.heroHighlight {
+  background: rgba(181, 89, 43, 0.12);
+  color: var(--flame);
+}
+
+.btnDark {
+  background: linear-gradient(135deg, #a4552a, #7d3f1f);
+  color: #fff8f2;
+}
+
+.btnOutline {
+  border-color: var(--brown);
+  color: var(--brown);
+}
+
+.btnOutline:hover {
+  background: rgba(107, 74, 51, 0.08);
+}
+
+.link {
+  color: var(--flame);
+}
+
+.link:hover {
+  color: #8a3f1c;
+}
+
+.pill_up { background: #e6f4ea; color: var(--up); }
+.pill_down { background: #fbe9e6; color: var(--down); }
+.pill_new { background: #e3f3f7; color: var(--diamond); }
+.pill_flame { background: #fbeee6; color: var(--flame); }
+.pill_gold { background: #fbf1dc; color: #9a6a10; }
+
+@media (max-width: 720px) {
+  .banner {
+    padding: 1.15rem;
+  }
+
+  .bannerTrophy {
+    right: -20px;
+  }
+
+  .bannerStat {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab,
+  .tabOn {
+    flex: 0 0 auto;
+    padding: 0 0.9rem;
+  }
+}
+
+/* Resto de piezas que tenían colores de fondo oscuro. */
+.duelText strong,
+.note strong,
+.chest strong,
+.tierLevels .tierLevelOn,
+.ladderNumOn {
+  color: var(--a-text);
+}
+
+.podiumNameMe {
+  color: var(--flame);
+}
+
+.ladderCurrent {
+  box-shadow: 0 0 0 2px var(--a-bg), 0 0 0 4px var(--flame);
+}
+
+.missionIcon {
+  background: #fbeee6;
+}
+
+.missionDone .missionIcon {
+  background: #e6f4ea;
+}
+
+.track {
+  background: #efe6db;
+}
+
+.chest {
+  border-color: #e2cfae;
+}
+
+.chestOpen {
+  background: #fdf4e2;
+}
+
+.tierOn {
+  box-shadow: 0 0 0 2px var(--flame);
+}
+
+.rowMe td {
+  background: #fbeee6;
+}
+
+/* «2.º» con letra de imprenta: el ordinal en línea, más pequeño. */
+.heroRank .ordinal {
+  font-size: 0.55em;
+  vertical-align: baseline;
+  top: 0;
+}

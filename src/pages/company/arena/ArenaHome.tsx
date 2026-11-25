@@ -168,7 +168,7 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
                 Tu puesto en «{star ? LEAGUE_SHORT[star.id] : 'Más reservas'}» · {scopeName}
               </span>
               <div className={styles.heroRankRow}>
-                <span className={styles.heroRank}>{star?.me ? <>{star.me.rank}<sup className={styles.ordinal}>º</sup></> : '—'}</span>
+                <span className={styles.heroRank}>{star?.me ? <>{star.me.rank}<span className={styles.ordinal}>.º</span></> : '—'}</span>
                 {starTrend ? (
                   <span className={`${styles.heroTrend} ${styles[`heroTrend_${starTrend.dir}`]}`}>
                     {starTrend.dir === 'new' ? 'Primera vez' : `${starTrend.text} vs ${monthName(data.currentMonth === data.month ? shiftPrev(data.month) : data.month)}`}

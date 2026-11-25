@@ -257,3 +257,8 @@
   background: rgba(238, 247, 250, 0.95);
   color: #0e5566;
 }
+
+/* Con marco de colección: los adornos sobresalen (el hueco lo deja el carrusel). */
+.cardOrnate {
+  z-index: 1;
+}

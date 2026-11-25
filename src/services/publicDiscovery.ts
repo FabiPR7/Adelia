@@ -81,6 +81,7 @@ export function mapApiRestaurant(raw: Record<string, unknown>): PublicDiscoveryR
     ...(typeof raw.prestigeLevel === 'number' ? { prestigeLevel: raw.prestigeLevel } : {}),
     ...(raw.leagueTop10 === true ? { leagueTop10: true } : {}),
     ...(raw.leagueChampion === true ? { leagueChampion: true } : {}),
+    ...(typeof raw.cardFrame === 'string' && raw.cardFrame ? { cardFrame: raw.cardFrame } : {}),
     reservationMode: parseCompanyReservationMode(raw.reservationMode),
     canReserve: raw.canReserve === true,
   }

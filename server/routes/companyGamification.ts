@@ -7,6 +7,7 @@ import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { companyGamificationRef } from '../notifications/companyNotifications.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
 import { COMPANY_BADGE_IDS, SHOWCASE_MAX, computeCompanyBadges } from '../league/companyBadges.ts'
+import { isCardFrameId, publicCardFrame, unlockedCardFrames } from '../league/cardFrames.ts'
 import {
   companyGamificationPayload,
   syncCompanyGamificationDoc,
@@ -170,6 +171,47 @@ router.post('/gamification/showcase', async (req: Request, res: Response) => {
   }
 })
 
+/** Marco que lleva el local en su tarjeta (uno de los que tiene desbloqueados, o ninguno = automático). */
+router.post('/gamification/card-frame', async (req: Request, res: Response) => {
+  try {
+    const account = await verifyCompanyAccount(req)
+    const raw = (req.body as { frameId?: unknown })?.frameId
+    if (raw !== null && !isCardFrameId(raw)) {
+      res.status(400).json({ error: 'Ese marco no existe.' })
+      return
+    }
+    if (raw !== null) {
+      const [statsSnap, badges, trophies, boosts] = await Promise.all([
+        companyGamificationRef(account.companyId).get(),
+        computeCompanyBadges(account.companyId).catch(() => []),
+        trophiesForCompany(account.companyId).catch(() => []),
+        discoveryBoosts().catch(() => null),
+      ])
+      const level = getCompanyLevelForXp(Number(statsSnap.data()?.xp) || 0)
+      const unlocked = unlockedCardFrames({
+        level: level.level,
+        badgeIds: badges.filter((badge) => badge.tier).map((badge) => badge.id),
+        podium: trophies.some((trophy) => trophy.scope === 'city' && trophy.rank <= 3),
+        champion: boosts?.get(account.companyId)?.champion === true,
+      })
+      if (!unlocked.includes(raw)) {
+        res.status(403).json({ error: 'Todavía no has conseguido ese marco.' })
+        return
+      }
+    }
+    await companyGamificationRef(account.companyId).set({ cardFrame: raw }, { merge: true })
+    res.json({ cardFrame: raw })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    if (/sesión|autoriz|Perfil no encontrado/i.test(message)) {
+      res.status(401).json({ error: message })
+      return
+    }
+    console.error('company card frame error:', error)
+    res.status(500).json({ error: 'No se pudo guardar el marco.' })
+  }
+})
+
 /**
  * Liga Adelia del local: sus puestos en las 4 clasificaciones del mes (su ciudad
  * y España), el top 10 de cada una, su nivel con el rango de prestigio y sus trofeos.
@@ -224,6 +266,13 @@ router.get('/league', async (req: Request, res: Response) => {
     }) ?? null
     const xp = Number(statsSnap.data()?.xp) || 0
     const level = getCompanyLevelForXp(xp)
+    const champion = boosts?.get(account.companyId)?.champion === true
+    const unlockedFrames = unlockedCardFrames({
+      level: level.level,
+      badgeIds: badges.filter((badge) => badge.tier).map((badge) => badge.id),
+      podium: trophies.some((trophy) => trophy.scope === 'city' && trophy.rank <= 3),
+      champion,
+    })
     res.json({
       month,
       currentMonth: currentMonthKey(),
@@ -233,7 +282,9 @@ router.get('/league', async (req: Request, res: Response) => {
       trophies,
       badges,
       showcase,
-      champion: boosts?.get(account.companyId)?.champion === true,
+      champion,
+      unlockedFrames,
+      cardFrame: publicCardFrame(statsSnap.data()?.cardFrame, champion),
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : ''

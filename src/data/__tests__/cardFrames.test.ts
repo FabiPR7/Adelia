@@ -10,4 +10,9 @@ describe('marco de la tarjeta', () => {
     expect(cardFrameFor({ prestigeLevel: 10 })).toBe('diamond')
     expect(cardFrameFor({ prestigeLevel: 1, leagueChampion: true })).toBe('champion')
   })
+
+  it('el marco elegido manda; uno desconocido se ignora', () => {
+    expect(cardFrameFor({ prestigeLevel: 8, leagueChampion: true, cardFrame: 'vineyard' })).toBe('vineyard')
+    expect(cardFrameFor({ prestigeLevel: 8, cardFrame: 'inventado' })).toBe('gold')
+  })
 })

@@ -1,9 +1,13 @@
-import { CalendarHeart, Crown, Gift, Search, Sparkles, Trophy, UtensilsCrossed } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarHeart, Check, Gift, Lock, Search, Sparkles, Trophy, UtensilsCrossed } from 'lucide-react'
 import BadgeMedal from '../../../components/BadgeMedal'
+import FrameOrnaments from '../../../components/FrameOrnaments'
 import frameStyles from '../../../components/cardFrames.module.css'
 import { useAuth } from '../../../context/AuthContext'
-import { CARD_FRAMES, cardFrameFor, cardFrameName, type CardFrameId } from '../../../data/cardFrames'
-import type { CompanyLeagueView, LeagueRow } from '../../../services/companyGamification'
+import { useCompanyDemo } from '../../../context/CompanyDemoContext'
+import { CARD_FRAMES, cardFrameFor, cardFrameName, frameHasOrnaments, type CardFrameId } from '../../../data/cardFrames'
+import { saveCompanyCardFrame, type CompanyLeagueView, type LeagueRow } from '../../../services/companyGamification'
+import { friendlyErrorMessage } from '../../../utils/friendlyError'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../../utils/cloudinaryUrl'
 import { CHAMPION_MIN_RESTAURANTS_LABEL } from './arenaUtils'
 import styles from './ArenaRewards.module.css'
@@ -27,7 +31,7 @@ export function CardPreview({
   caption?: string
 }) {
   const photo = photoUrl ? optimizeCloudinaryUrl(photoUrl, CLOUDINARY_DISPLAY.photoPreview) : ''
-  return (
+  const card = (
     <div className={`${styles.card} ${size === 'sm' ? styles.cardSm : ''} ${frameClass(frame)}`}>
       {photo ? (
         <img src={photo} alt="" className={styles.cardPhoto} loading="lazy" />
@@ -40,6 +44,14 @@ export function CardPreview({
       <span className={styles.cardName}>{name}</span>
       {frame === 'champion' ? <span className={`${frameStyles.championRibbon} ${styles.cardRibbon}`}>🔥 Campeón</span> : null}
       {caption ? <span className={styles.cardCaption}>{caption}</span> : null}
+    </div>
+  )
+  if (!frameHasOrnaments(frame)) return card
+  // Los adornos sobresalen de la foto: van en una caja aparte, sin recortar.
+  return (
+    <div className={`${styles.ornateWrap} ${size === 'sm' ? styles.ornateWrapSm : ''}`}>
+      {card}
+      <FrameOrnaments frame={frame} />
     </div>
   )
 }
@@ -61,13 +73,42 @@ const PODIUM_PRIZES = [
  * «Premios»: qué se gana en Compite y cómo se ve. Todo lo que se consigue se
  * ve fuera: en la tarjeta del local, en el mapa y en su ficha.
  */
-export function ArenaRewards({ data, onOpenShowcase }: { data: CompanyLeagueView; onOpenShowcase: () => void }) {
+export function ArenaRewards({
+  data,
+  onOpenShowcase,
+  onFrameChange,
+}: {
+  data: CompanyLeagueView
+  onOpenShowcase: () => void
+  onFrameChange: (frame: string | null) => void
+}) {
   const { company } = useAuth()
+  const demo = useCompanyDemo()
+  const [saving, setSaving] = useState<string | null>(null)
+  const [frameError, setFrameError] = useState<string | null>(null)
   const name = company?.name ?? 'Tu restaurante'
   const photo = company?.photos?.[0] ?? company?.logoUrl ?? null
   const level = data.level.level
-  const current = cardFrameFor({ prestigeLevel: level, leagueChampion: data.champion })
-  const nextLevelFrame = CARD_FRAMES.find((frame) => frame.minLevel != null && frame.minLevel > level)
+  const unlocked = new Set(data.unlockedFrames ?? [])
+  const current = cardFrameFor({ prestigeLevel: level, leagueChampion: data.champion, cardFrame: data.cardFrame })
+  const unlockedCount = CARD_FRAMES.filter((frame) => unlocked.has(frame.id)).length
+
+  // Ponerse un marco (o volver al automático con null).
+  const chooseFrame = async (frameId: string | null) => {
+    setFrameError(null)
+    if (demo) {
+      onFrameChange(frameId)
+      return
+    }
+    setSaving(frameId ?? 'auto')
+    try {
+      onFrameChange(await saveCompanyCardFrame(frameId))
+    } catch (error) {
+      setFrameError(friendlyErrorMessage(error, 'No se pudo cambiar el marco. Inténtalo de nuevo.'))
+    } finally {
+      setSaving(null)
+    }
+  }
   const showcase = (data.showcase ?? [])
     .map((id) => data.badges?.find((badge) => badge.id === id))
     .filter((badge): badge is NonNullable<typeof badge> => Boolean(badge && badge.tier))
@@ -85,12 +126,10 @@ export function ArenaRewards({ data, onOpenShowcase }: { data: CompanyLeagueView
             Todo lo que ganas en Compite se ve fuera: en tu tarjeta de Explorar, en el mapa y en tu ficha. Cuanto más
             subes, más destaca tu local frente a los demás.
           </p>
-          {nextLevelFrame && current !== 'champion' ? (
-            <p className={styles.next}>
-              <Crown size={15} aria-hidden="true" /> Siguiente: <strong>{nextLevelFrame.name}</strong> al llegar al nivel{' '}
-              {nextLevelFrame.minLevel} (vas por el {level}).
-            </p>
-          ) : null}
+          <p className={styles.next}>
+            <Sparkles size={15} aria-hidden="true" /> Tienes <strong>{unlockedCount} de {CARD_FRAMES.length}</strong> marcos.
+            Elige abajo cuál llevas puesto.
+          </p>
           {showcase.length > 0 ? (
             <div className={styles.heroBadges}>
               {showcase.map((badge) => (
@@ -111,23 +150,45 @@ export function ArenaRewards({ data, onOpenShowcase }: { data: CompanyLeagueView
       <section className={styles.block}>
         <header className={styles.blockHead}>
           <span className={styles.kicker}>Marcos de tarjeta</span>
-          <h3>Bordes que se ganan</h3>
+          <h3>Tu colección de marcos</h3>
+          <p>
+            Se ven en tu tarjeta de Explorar, en el mapa y en tu ficha. Los de nivel y el de campeón se ponen solos si no
+            eliges ninguno.
+          </p>
         </header>
+        {frameError ? <p className={styles.frameError} role="alert">{frameError}</p> : null}
         <div className={styles.frames}>
           {CARD_FRAMES.map((frame) => {
-            const unlocked = frame.id === 'champion' ? data.champion === true : level >= (frame.minLevel ?? 99)
+            const owned = unlocked.has(frame.id)
+            const wearing = frame.id === current
             return (
-              <div key={frame.id} className={`${styles.frameItem} ${unlocked ? '' : styles.frameLocked}`}>
+              <div key={frame.id} className={`${styles.frameItem} ${owned ? '' : styles.frameLocked}`}>
                 <CardPreview name={name} photoUrl={photo} frame={frame.id} size="sm" />
                 <strong>{frame.name}</strong>
                 <span>{frame.unlock}</span>
-                <span className={unlocked ? styles.stateOn : styles.stateOff}>
-                  {unlocked ? (frame.id === current ? 'Lo llevas puesto' : 'Conseguido') : 'Por conseguir'}
-                </span>
+                {wearing ? (
+                  <span className={styles.stateOn}><Check size={13} aria-hidden="true" /> Lo llevas puesto</span>
+                ) : owned ? (
+                  <button
+                    type="button"
+                    className={styles.wearButton}
+                    disabled={saving !== null}
+                    onClick={() => void chooseFrame(frame.id)}
+                  >
+                    {saving === frame.id ? 'Poniendo…' : 'Ponérmelo'}
+                  </button>
+                ) : (
+                  <span className={styles.stateOff}><Lock size={12} aria-hidden="true" /> Por conseguir</span>
+                )}
               </div>
             )
           })}
         </div>
+        {data.cardFrame ? (
+          <button type="button" className={styles.linkButton} disabled={saving !== null} onClick={() => void chooseFrame(null)}>
+            Volver al marco automático (nivel o campeón)
+          </button>
+        ) : null}
       </section>
 
       <section className={`${styles.block} ${styles.championBlock}`}>

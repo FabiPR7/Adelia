@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Trophy } from 'lucide-react'
 import BadgeMedal from '../BadgeMedal'
 import frameStyles from '../cardFrames.module.css'
-import { cardFrameFor, cardFrameName } from '../../data/cardFrames'
+import { cardFrameFor, cardFrameName, frameHasOrnaments } from '../../data/cardFrames'
+import FrameOrnaments from '../FrameOrnaments'
 import styles from './RestaurantPrestige.module.css'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? ''
@@ -16,6 +17,7 @@ interface PrestigeData {
   /** Las que el local eligió lucir (hasta 3). */
   showcase?: string[]
   champion?: boolean
+  cardFrame?: string | null
 }
 
 const LEAGUE_NAME: Record<string, string> = {
@@ -65,11 +67,12 @@ function RestaurantPrestige({ slug }: { slug: string }) {
     ? chosen
     : [...data.badges].sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier))
   ).slice(0, 3)
-  const frame = cardFrameFor({ prestigeLevel: data.level, leagueChampion: data.champion })
+  const frame = cardFrameFor({ prestigeLevel: data.level, leagueChampion: data.champion, cardFrame: data.cardFrame })
   const frameClass = frame !== 'none' ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''
 
   return (
-    <section className={`${styles.showcase} ${frameClass}`} aria-label="Prestigio del restaurante">
+    <section className={`${styles.showcase} ${frameClass} ${frameHasOrnaments(frame) ? styles.showcaseOrnate : ''}`} aria-label="Prestigio del restaurante">
+      {frameHasOrnaments(frame) ? <FrameOrnaments frame={frame} /> : null}
       <div className={styles.head}>
         <span className={styles.kicker}>Liga Adelia</span>
         <strong className={styles.levelLine}>

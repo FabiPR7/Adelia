@@ -201,6 +201,10 @@ export interface CompanyLeagueView {
   showcase?: string[]
   /** 1.º de su ciudad el mes pasado: lleva el borde de Campeón. */
   champion?: boolean
+  /** Marcos que puede ponerse. */
+  unlockedFrames?: string[]
+  /** Marco elegido (null = automático por nivel). */
+  cardFrame?: string | null
 }
 
 export interface CompanyBadgeView {
@@ -244,6 +248,8 @@ function demoLeague(): CompanyLeagueView {
     badges: DEMO_BADGES,
     showcase: ['leyenda', 'impecable', 'favorito'],
     champion: true,
+    unlockedFrames: ['bronze', 'silver', 'champion', 'wood', 'crown', 'chef', 'vineyard', 'confetti', 'star', 'wreath', 'laurel_trophy'],
+    cardFrame: 'laurel_trophy',
   }
 }
 
@@ -257,6 +263,15 @@ const DEMO_BADGES: CompanyBadgeView[] = [
   { id: 'respuesta', name: 'Respuesta rápida', description: 'Reseñas respondidas en menos de 48 h', unit: 'respuestas rápidas', thresholds: [10, 50, 150], value: 58, tier: 'silver', next: 150 },
   { id: 'favorito', name: 'Favorito', description: 'Clientes que te guardan en favoritos', unit: 'clientes', thresholds: [25, 100, 300], value: 310, tier: 'gold', next: null },
 ]
+
+/** Guarda el marco que lleva el local en su tarjeta (null = el automático). */
+export async function saveCompanyCardFrame(frameId: string | null): Promise<string | null> {
+  if (isCompanyDemoSession()) {
+    throw new Error('Esta vista de ejemplo es de solo lectura.')
+  }
+  const result = await companyApi<{ cardFrame: string | null }>('/gamification/card-frame', 'POST', { frameId })
+  return result.cardFrame
+}
 
 /** Guarda las insignias (hasta 3) que el local luce en su ficha. */
 export async function saveCompanyShowcase(badgeIds: string[]): Promise<string[]> {

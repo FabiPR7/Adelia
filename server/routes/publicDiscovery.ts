@@ -269,6 +269,7 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
       badges: earned.map((badge) => ({ id: badge.id, name: badge.name, tier: badge.tier })),
       showcase: showcase.map((badge) => badge.id),
       champion: boosts?.get(companyId)?.champion === true,
+      cardFrame: boosts?.get(companyId)?.cardFrame ?? null,
     })
   } catch (error) {
     console.error('public prestige error:', error)

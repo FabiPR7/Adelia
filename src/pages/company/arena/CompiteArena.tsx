@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Trophy } from 'lucide-react'
+import { BarChart3, CalendarDays, Gift, LayoutDashboard, Star, Target, Trophy, Users, type LucideIcon } from 'lucide-react'
 import { useCompanyGamification } from '../../../hooks/useCompanyGamification'
 import { useCompanyNotifications } from '../../../hooks/useCompanyNotifications'
 import { fetchCompanyLeague, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
@@ -10,13 +10,20 @@ import { ArenaRewards } from './ArenaRewards'
 import { monthName, type ArenaView } from './arenaUtils'
 import styles from './Arena.module.css'
 
-const VIEWS: Array<{ id: ArenaView; label: string }> = [
-  { id: 'arena', label: 'Arena' },
-  { id: 'rewards', label: 'Premios' },
-  { id: 'standings', label: 'Clasificaciones' },
-  { id: 'challenges', label: 'Retos' },
-  { id: 'showcase', label: 'Vitrina' },
+const VIEWS: Array<{ id: ArenaView; label: string; icon: LucideIcon }> = [
+  { id: 'arena', label: 'Resumen', icon: LayoutDashboard },
+  { id: 'standings', label: 'Clasificación', icon: BarChart3 },
+  { id: 'challenges', label: 'Retos', icon: Target },
+  { id: 'rewards', label: 'Premios', icon: Gift },
+  { id: 'showcase', label: 'Vitrina', icon: Star },
 ]
+
+/** «30/11/2026»: último día de la temporada (el mes en curso). */
+function seasonEnd(month: string): string {
+  const [year, mon] = month.split('-').map(Number)
+  const last = new Date(year, mon, 0)
+  return last.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
 
 interface CompiteArenaProps {
   initialView?: ArenaView
@@ -56,34 +63,51 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
   }
 
   const cityName = data?.city?.name || 'España'
+  // Locales que compiten este mes en tu zona (el mayor de las 4 ligas).
+  const competitors = data
+    ? Math.max(0, ...((data.city?.boards ?? data.spain.boards ?? []).map((board) => board.total)))
+    : 0
 
   return (
     <div className={styles.arena}>
       <div className={styles.inner}>
-        <header className={styles.header}>
-          <div className={styles.brand}>
-            <span className={styles.brandIcon}><Trophy size={24} aria-hidden="true" /></span>
+        <header className={styles.banner}>
+          <Trophy size={170} strokeWidth={1} className={styles.bannerTrophy} aria-hidden="true" />
+          <div className={styles.bannerBrand}>
+            <span className={styles.bannerIcon}><Trophy size={30} aria-hidden="true" /></span>
             <div>
-              <span className={styles.brandKicker}>Liga Adelia · {cityName}</span>
-              <h1 className={styles.brandTitle}>
-                Temporada de {data ? monthName(data.currentMonth) : '…'}
-              </h1>
+              <h1 className={styles.bannerTitle}>Arena</h1>
+              <span className={styles.bannerSub}>
+                Temporada {data ? `${monthName(data.currentMonth)} de ${data.currentMonth.slice(0, 4)}` : '…'} · {cityName}
+              </span>
             </div>
           </div>
-          <nav className={styles.nav} aria-label="Secciones de Compite">
-            {VIEWS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={view === item.id ? 'page' : undefined}
-                className={view === item.id ? styles.navBtnOn : styles.navBtn}
-                onClick={() => openView(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
+          <div className={styles.bannerStats}>
+            <span className={styles.bannerStat}>
+              <Users size={20} aria-hidden="true" />
+              <span><strong>{competitors}</strong> {competitors === 1 ? 'restaurante' : 'restaurantes'}<br />en competición</span>
+            </span>
+            <span className={styles.bannerStat}>
+              <CalendarDays size={20} aria-hidden="true" />
+              <span>Finaliza el<br /><strong>{data ? seasonEnd(data.currentMonth) : '…'}</strong></span>
+            </span>
+            <span className={styles.bannerLive}><span aria-hidden="true" /> En marcha</span>
+          </div>
         </header>
+        <nav className={styles.tabs} aria-label="Secciones de Compite">
+          {VIEWS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={view === item.id ? 'page' : undefined}
+              className={view === item.id ? styles.tabOn : styles.tab}
+              onClick={() => openView(item.id)}
+            >
+              <item.icon size={18} aria-hidden="true" />
+              {item.label}
+            </button>
+          ))}
+        </nav>
 
         {view === 'challenges' ? (
           gamification.loading ? (
@@ -104,7 +128,11 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
             onOpenTab={onOpenTab}
           />
         ) : view === 'rewards' ? (
-          <ArenaRewards data={data} onOpenShowcase={() => openView('showcase')} />
+          <ArenaRewards
+            data={data}
+            onOpenShowcase={() => openView('showcase')}
+            onFrameChange={(cardFrame) => setData((current) => (current ? { ...current, cardFrame } : current))}
+          />
         ) : view === 'standings' ? (
           <ArenaStandings key={league ?? 'all'} initial={data} league={league} />
         ) : (

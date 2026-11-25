@@ -3,6 +3,7 @@ import RestaurantDiscoveryCard from './RestaurantDiscoveryCard'
 import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
 import { restaurantCarouselItemKey, wrapCarouselOffset } from '../utils/restaurantCarousel'
 import styles from './RestaurantInfiniteCarousel.module.css'
+import { cardFrameFor, frameHasOrnaments } from '../data/cardFrames'
 
 interface RestaurantInfiniteCarouselProps {
   restaurants: PublicDiscoveryRestaurant[]
@@ -233,6 +234,8 @@ function RestaurantInfiniteCarousel({
   }
 
   const carouselRestaurants = duplicateUntilMinimum(restaurants)
+  // Si algún local lleva un marco con adornos (copa, corona…), hueco arriba para que se vean.
+  const hasOrnate = restaurants.some((restaurant) => frameHasOrnaments(cardFrameFor(restaurant)))
 
   const renderGroup = (prefix: string) =>
     carouselRestaurants.map((restaurant, index) => (
@@ -247,7 +250,7 @@ function RestaurantInfiniteCarousel({
   return (
     <div
       ref={viewportRef}
-      className={styles.viewport}
+      className={`${styles.viewport} ${hasOrnate ? styles.viewportOrnate : ''}`.trim()}
       aria-label="Carrusel de restaurantes"
     >
       <div className={styles.track} ref={trackRef}>

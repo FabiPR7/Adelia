@@ -65,3 +65,9 @@
     will-change: auto;
   }
 }
+
+
+/* Hueco para los adornos de los marcos de colección, que sobresalen por arriba. */
+.viewportOrnate {
+  padding-top: clamp(1.4rem, 6vw, 2.2rem);
+}

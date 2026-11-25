@@ -13,7 +13,8 @@ import { getAmenityLabel, getVenueTypeLabel } from '../data/companyProfileFacili
 import { trackAppEvent } from '../utils/appEvents'
 import styles from './RestaurantDiscoveryCard.module.css'
 import frameStyles from './cardFrames.module.css'
-import { cardFrameFor } from '../data/cardFrames'
+import { cardFrameFor, frameHasOrnaments } from '../data/cardFrames'
+import FrameOrnaments from './FrameOrnaments'
 
 interface RestaurantDiscoveryCardProps {
   restaurant: PublicDiscoveryRestaurant
@@ -53,7 +54,8 @@ function RestaurantDiscoveryCard({
   }, [restaurant.id])
 
   return (
-    <article className={styles.card}>
+    <article className={`${styles.card} ${frameHasOrnaments(frame) ? styles.cardOrnate : ''}`.trim()}>
+      {frameHasOrnaments(frame) ? <FrameOrnaments frame={frame} /> : null}
       <div
         className={`${styles.imageWrap} ${frame !== 'none' ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''}`.trim()}
         style={imageUrl ? { backgroundImage: `url(${imageUrl})` } : undefined}

@@ -36,6 +36,8 @@ export interface PublicDiscoveryRestaurant {
   leagueTop10?: boolean
   /** 1.º de su ciudad el mes pasado: borde de Campeón en su tarjeta. */
   leagueChampion?: boolean
+  /** Marco de la tarjeta que eligió el local en Compite. */
+  cardFrame?: string
   reservationMode: import('../data/companyReservationMode').CompanyReservationMode
   /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
