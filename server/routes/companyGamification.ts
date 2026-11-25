@@ -9,7 +9,8 @@ import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, prestigeFo
 import { computeCompanyBadges, loadCompanyHistory } from '../league/companyBadges.ts'
 import { SHOWCASE_MAX, cleanShowcaseKeys, normalizeShowcaseKey, showcaseCandidates } from '../../src/data/showcase.ts'
 import { isCardFrameId, publicCardFrame } from '../league/cardFrames.ts'
-import { frameHistoryFrom } from '../league/frameChallenges.ts'
+import { frameChallengeProgress, frameHistoryFrom } from '../league/frameChallenges.ts'
+import { ALL_FRAME_IDS, allGoldBadges, fullFrameCollection, isExampleAccount } from '../league/exampleAccount.ts'
 import { claimCardFrame, evaluateCardFrames, frameStatusViews, readFrameCollection, wearableFrames } from '../league/frameCollection.ts'
 import {
   companyGamificationPayload,
@@ -160,10 +161,12 @@ router.post('/gamification/showcase', async (req: Request, res: Response) => {
       return
     }
     // Solo lo que ya ha conseguido: no se puede presumir de lo que no se tiene.
-    const [badges, trophies] = await Promise.all([
+    const [rawBadges, trophies, statsSnap] = await Promise.all([
       computeCompanyBadges(account.companyId),
       trophiesForCompany(account.companyId).catch(() => []),
+      companyGamificationRef(account.companyId).get(),
     ])
+    const badges = isExampleAccount(statsSnap.data()) ? allGoldBadges(rawBadges) : rawBadges
     const showcase = cleanShowcaseKeys(wanted, showcaseCandidates(badges, trophies))
     await companyGamificationRef(account.companyId).set({ showcaseBadgeIds: showcase }, { merge: true })
     res.json({ showcase })
@@ -198,7 +201,7 @@ router.post('/gamification/card-frame', async (req: Request, res: Response) => {
         champion: boosts?.get(account.companyId)?.champion === true,
         collection: readFrameCollection(statsSnap.data()?.frameCollection),
       })
-      if (!wearable.includes(raw)) {
+      if (!wearable.includes(raw) && !isExampleAccount(statsSnap.data())) {
         res.status(403).json({ error: 'Todavía no tienes ese marco: gánalo con su reto y reclámalo.' })
         return
       }
@@ -264,10 +267,13 @@ router.get('/league', async (req: Request, res: Response) => {
       computeLeague(previous, null).catch(() => null),
     ])
     const history = await loadCompanyHistory(account.companyId).catch(() => null)
-    const [badges, boosts] = await Promise.all([
+    const example = isExampleAccount(statsSnap.data())
+    const [rawBadges, boosts] = await Promise.all([
       computeCompanyBadges(account.companyId, history ?? undefined).catch(() => []),
       discoveryBoosts().catch(() => null),
     ])
+    // El local de ejemplo (Carolina) lo tiene todo: insignias en oro y todos los marcos.
+    const badges = example ? allGoldBadges(rawBadges) : rawBadges
     const showcase = cleanShowcaseKeys(statsSnap.data()?.showcaseBadgeIds, showcaseCandidates(badges, trophies))
     type Boards = Awaited<ReturnType<typeof computeLeague>> | null
     const shape = (boards: Boards, prevBoards: Boards) => boards?.map((board) => {
@@ -298,7 +304,15 @@ router.get('/league', async (req: Request, res: Response) => {
     const champion = boosts?.get(account.companyId)?.champion === true
     // Retos de marcos: guarda los recién ganados (por reclamar) y avisa.
     const now = new Date()
-    const { collection, progress } = history
+    const frameCtx = {
+      now,
+      level: level.level,
+      badgeIds: new Set(badges.filter((badge) => badge.tier).map((badge) => badge.id)),
+      podiumRanks: new Set(trophies.filter((trophy) => trophy.scope === 'city' && trophy.rank <= 3).map((trophy) => trophy.rank)),
+    }
+    const { collection, progress } = example
+      ? { collection: fullFrameCollection(), progress: history ? frameChallengeProgress(frameHistoryFrom(history, now), frameCtx) : [] }
+      : history
       ? await evaluateCardFrames(account.companyId, frameHistoryFrom(history, now), {
         now,
         level: level.level,
@@ -309,7 +323,7 @@ router.get('/league', async (req: Request, res: Response) => {
         return { collection: readFrameCollection(statsSnap.data()?.frameCollection), progress: [] }
       })
       : { collection: readFrameCollection(statsSnap.data()?.frameCollection), progress: [] }
-    const unlockedFrames = wearableFrames({ level: level.level, champion, collection })
+    const unlockedFrames = example ? ALL_FRAME_IDS : wearableFrames({ level: level.level, champion, collection })
     res.json({
       month,
       currentMonth: currentMonthKey(),

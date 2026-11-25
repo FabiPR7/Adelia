@@ -18,6 +18,8 @@ export async function evaluateAllCompanyFrames(maxCompanies = 400): Promise<numb
   for (const doc of snap.docs) {
     try {
       const data = doc.data()
+      // El local de ejemplo ya lo tiene todo: sin retos ni avisos.
+      if (data.exampleAccount === true) continue
       const history = await loadCompanyHistory(doc.id)
       const [badges, trophies] = await Promise.all([
         computeCompanyBadges(doc.id, history).catch(() => []),

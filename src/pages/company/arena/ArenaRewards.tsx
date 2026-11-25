@@ -5,7 +5,7 @@ import FrameOrnaments from '../../../components/FrameOrnaments'
 import frameStyles from '../../../components/cardFrames.module.css'
 import { useAuth } from '../../../context/AuthContext'
 import { useCompanyDemo } from '../../../context/CompanyDemoContext'
-import { CARD_FRAMES, CARD_FRAME_GROUPS, cardFrameFor, cardFrameName, frameHasOrnaments, type CardFrameId } from '../../../data/cardFrames'
+import { CARD_FRAMES, cardFrameFor, cardFrameName, frameHasOrnaments, type CardFrameId } from '../../../data/cardFrames'
 import { cardFrameArt, frameArtOverhang, frameStandsOut } from '../../../data/cardFrameArt'
 import { resolveShowcase, showcaseCandidates } from '../../../data/showcase'
 import {
@@ -144,6 +144,13 @@ export function ArenaRewards({
   const current = cardFrameFor({ prestigeLevel: level, leagueChampion: data.champion, cardFrame: data.cardFrame })
   const unlockedCount = CARD_FRAMES.filter((frame) => unlocked.has(frame.id)).length
   const claimable = CARD_FRAMES.filter((frame) => statusOf(frame.id) === 'claimable')
+  // Todos seguidos: el puesto primero, luego por reclamar, los tuyos y al final los que faltan.
+  const rank = (id: string) =>
+    id === current ? 0 : statusOf(id) === 'claimable' ? 1 : statusOf(id) === 'owned' ? 2 : 3
+  const orderedFrames = CARD_FRAMES
+    .map((frame, index) => ({ frame, index }))
+    .sort((a, b) => rank(a.frame.id) - rank(b.frame.id) || a.index - b.index)
+    .map((item) => item.frame)
 
   // Reclamar un marco ganado o regalado.
   const claimFrame = async (frameId: string) => {
@@ -234,14 +241,8 @@ export function ArenaRewards({
           </div>
         ) : null}
         {frameError ? <p className={styles.frameError} role="alert">{frameError}</p> : null}
-        {CARD_FRAME_GROUPS.map((group) => (
-        <div key={group.id} className={styles.frameGroup}>
-        <div className={styles.frameGroupHead}>
-          <h4>{group.title}</h4>
-          <span>{group.hint}</span>
-        </div>
         <div className={styles.frames}>
-          {CARD_FRAMES.filter((frame) => frame.group === group.id).map((frame) => {
+          {orderedFrames.map((frame) => {
             const status = statusOf(frame.id)
             const view = statusById.get(frame.id)
             const owned = status === 'owned'
@@ -255,6 +256,7 @@ export function ArenaRewards({
                   owned || status === 'claimable' ? '' : styles.frameLocked,
                   status === 'claimable' ? styles.frameClaimable : '',
                   justClaimed === frame.id ? styles.frameJustClaimed : '',
+                  wearing ? styles.frameWearing : '',
                 ].filter(Boolean).join(' ')}
               >
                 <CardPreview name={name} photoUrl={photo} frame={frame.id} size="sm" />
@@ -281,7 +283,7 @@ export function ArenaRewards({
                     </span>
                     {outOfSeason ? <span className={styles.frameWhen}>Se luce: {frame.when?.toLowerCase()}</span> : null}
                     {wearing ? (
-                      <span className={styles.stateOn}><Check size={13} aria-hidden="true" /> Lo llevas puesto</span>
+                      <span className={styles.wearingTag}><Check size={13} aria-hidden="true" /> Puesto</span>
                     ) : (
                       <button
                         type="button"
@@ -313,8 +315,6 @@ export function ArenaRewards({
             )
           })}
         </div>
-        </div>
-        ))}
         {data.cardFrame ? (
           <button type="button" className={styles.linkButton} disabled={saving !== null} onClick={() => void chooseFrame(null)}>
             Volver al marco automático (nivel o campeón)

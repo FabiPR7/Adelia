@@ -8,6 +8,7 @@ import { adminDb } from '../firebase-admin.ts'
 import { mapPublicReview } from './public.ts'
 import { pickHighestRatedReview, type FeaturedReviewLike } from '../../src/utils/featuredReviewHighlight.ts'
 import { cleanShowcaseKeys, resolveShowcase, showcaseCandidates } from '../../src/data/showcase.ts'
+import { allGoldBadges, isExampleAccount } from '../league/exampleAccount.ts'
 
 const router = Router()
 
@@ -248,12 +249,14 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'No encontrado.' })
       return
     }
-    const [statsSnap, trophies, badges, boosts] = await Promise.all([
+    const [statsSnap, trophies, rawBadges, boosts] = await Promise.all([
       adminDb.collection('companyGamification').doc(companyId).get(),
       trophiesForCompany(companyId).catch(() => []),
       computeCompanyBadges(companyId).catch(() => []),
       discoveryBoosts().catch(() => null),
     ])
+    // El local de ejemplo (Carolina) luce todas las insignias en oro.
+    const badges = isExampleAccount(statsSnap.data()) ? allGoldBadges(rawBadges) : rawBadges
     const earned = badges.filter((badge) => badge.tier)
     // La vitrina que eligió el local (si lo sigue teniendo); si no eligió, lo mejor que tiene.
     const candidates = showcaseCandidates(badges, trophies)
