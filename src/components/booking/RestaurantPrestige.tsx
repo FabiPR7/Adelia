@@ -1,6 +1,5 @@
 import frameStyles from '../cardFrames.module.css'
-import { cardFrameFor, cardFrameName, frameHasOrnaments } from '../../data/cardFrames'
-import FrameOrnaments from '../FrameOrnaments'
+import { cardFrameFor, cardFrameName } from '../../data/cardFrames'
 import ShowcaseShelf from '../showcase/ShowcaseShelf'
 import { useRestaurantPrestige } from '../../hooks/useRestaurantPrestige'
 import { resolveShowcase, showcaseCandidates } from '../../data/showcase'
@@ -20,12 +19,10 @@ function RestaurantPrestige({ slug, themed = false }: { slug: string; themed?: b
   // El servidor ya manda la vitrina resuelta; si es una versión anterior, se calcula aquí.
   const items = data.showcaseItems ?? resolveShowcase(data.showcase, showcaseCandidates([], data.trophies))
   const frame = cardFrameFor({ prestigeLevel: data.level, leagueChampion: data.champion, cardFrame: data.cardFrame })
-  const ornate = !themed && frameHasOrnaments(frame)
   const frameClass = frame !== 'none' && !themed ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''
 
   return (
-    <section className={`${styles.showcase} ${frameClass} ${ornate ? styles.showcaseOrnate : ''}`} aria-label="Prestigio del restaurante">
-      {ornate ? <FrameOrnaments frame={frame} allowArt={false} /> : null}
+    <section className={`${styles.showcase} ${frameClass}`} aria-label="Prestigio del restaurante">
       <div className={styles.head}>
         <span className={styles.kicker}>Liga Adelia</span>
         <strong className={styles.levelLine}>
