@@ -12,18 +12,20 @@ import styles from './RestaurantPrestige.module.css'
  * Vitrina del local en su ficha: su marco de Compite, el nivel, si es el
  * campeón del mes, sus trofeos y las insignias que ha elegido lucir.
  */
-function RestaurantPrestige({ slug }: { slug: string }) {
+/** themed: la ficha ya va vestida con el tema del marco; sin adornos repetidos en la vitrina. */
+function RestaurantPrestige({ slug, themed = false }: { slug: string; themed?: boolean }) {
   const data = useRestaurantPrestige(slug)
 
   if (!data) return null
   // El servidor ya manda la vitrina resuelta; si es una versión anterior, se calcula aquí.
   const items = data.showcaseItems ?? resolveShowcase(data.showcase, showcaseCandidates([], data.trophies))
   const frame = cardFrameFor({ prestigeLevel: data.level, leagueChampion: data.champion, cardFrame: data.cardFrame })
-  const frameClass = frame !== 'none' ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''
+  const ornate = !themed && frameHasOrnaments(frame)
+  const frameClass = frame !== 'none' && !themed ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''
 
   return (
-    <section className={`${styles.showcase} ${frameClass} ${frameHasOrnaments(frame) ? styles.showcaseOrnate : ''}`} aria-label="Prestigio del restaurante">
-      {frameHasOrnaments(frame) ? <FrameOrnaments frame={frame} allowArt={false} /> : null}
+    <section className={`${styles.showcase} ${frameClass} ${ornate ? styles.showcaseOrnate : ''}`} aria-label="Prestigio del restaurante">
+      {ornate ? <FrameOrnaments frame={frame} allowArt={false} /> : null}
       <div className={styles.head}>
         <span className={styles.kicker}>Liga Adelia</span>
         <strong className={styles.levelLine}>

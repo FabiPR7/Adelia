@@ -311,7 +311,7 @@ export default function BookingRestaurantLanding({
         </div>
       </div>
 
-      <RestaurantPrestige slug={company.slug} />
+      <RestaurantPrestige slug={company.slug} themed={Boolean(profileTheme)} />
 
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
