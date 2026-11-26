@@ -54,7 +54,7 @@ const TILE_PHOTO = 60
 const TILE_PHOTO_TOP = 23
 
 /** Miniatura de la casilla: el marco con la foto del local dentro. */
-function TileArt({ frame, photo }: { frame: CardFrameId; photo: string | null }) {
+export function TileArt({ frame, photo }: { frame: CardFrameId; photo: string | null }) {
   const art = cardFrameArt(frame)
   const src = photo ? optimizeCloudinaryUrl(photo, CLOUDINARY_DISPLAY.photoThumb) : null
   // La foto mide lo mismo en todas las casillas (como la tarjeta real) y el

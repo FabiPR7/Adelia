@@ -159,6 +159,7 @@ const TAB_CAPABILITY: Partial<Record<CompanyTab, string>> = {
   'compite-notifications': 'compite',
   'compite-missions': 'compite',
   'compite-ranking': 'compite',
+  'compite-profile': 'compite',
 }
 
 const TAB_FEATURE_LABEL: Partial<Record<CompanyTab, string>> = {
@@ -171,6 +172,7 @@ const TAB_FEATURE_LABEL: Partial<Record<CompanyTab, string>> = {
   'compite-notifications': 'Compite',
   'compite-missions': 'Compite',
   'compite-ranking': 'Compite',
+  'compite-profile': 'Compite',
 }
 
 export function lockedCapabilityForTab(tab: CompanyTab, planId: CompanyPlanId): string | null {

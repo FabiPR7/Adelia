@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { BarChart3, CalendarDays, Gift, LayoutDashboard, Star, Target, Trophy, Users, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarDays, Crown, LayoutDashboard, Target, Trophy, Users, type LucideIcon } from 'lucide-react'
 import { useCompanyGamification } from '../../../hooks/useCompanyGamification'
 import { useCompanyNotifications } from '../../../hooks/useCompanyNotifications'
 import { fetchCompanyLeague, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
 import type { CompanyTab } from '../../../types/company'
 import ArenaHome from './ArenaHome'
-import { ArenaChallenges, ArenaShowcase, ArenaStandings } from './ArenaViews'
-import { ArenaRewards } from './ArenaRewards'
+import { ArenaBadges, ArenaChallenges, ArenaStandings } from './ArenaViews'
+import { ChampionPrizes } from './ArenaRewards'
+import CompetitorProfile from './CompetitorProfile'
 import { monthName, type ArenaView } from './arenaUtils'
-import { takePendingArenaView } from './arenaLinks'
 import styles from './Arena.module.css'
 
 const VIEWS: Array<{ id: ArenaView; label: string; icon: LucideIcon }> = [
   { id: 'arena', label: 'Resumen', icon: LayoutDashboard },
   { id: 'standings', label: 'Clasificación', icon: BarChart3 },
   { id: 'challenges', label: 'Retos', icon: Target },
-  { id: 'rewards', label: 'Premios', icon: Gift },
-  { id: 'showcase', label: 'Vitrina', icon: Star },
 ]
 
 /** «30/11/2026»: último día de la temporada (el mes en curso). */
@@ -33,7 +31,7 @@ interface CompiteArenaProps {
 
 /** Compite: la Liga Adelia vista como una arena, aparte del resto del panel. */
 export default function CompiteArena({ initialView = 'arena', onOpenTab }: CompiteArenaProps) {
-  const [view, setView] = useState<ArenaView>(() => takePendingArenaView() ?? initialView)
+  const [view, setView] = useState<ArenaView>(initialView)
   const [league, setLeague] = useState<LeagueId | null>(null)
   const [data, setData] = useState<CompanyLeagueView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +43,7 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
   useEffect(() => {
     if (shownInitial.current === initialView) return
     shownInitial.current = initialView
-    setView(takePendingArenaView() ?? initialView)
+    setView(initialView)
   }, [initialView])
 
   useEffect(() => {
@@ -63,9 +61,15 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
   }, [])
 
   const openView = (next: ArenaView, nextLeague?: LeagueId) => {
+    // Marcos y vitrina viven ahora en «Perfil competidor».
+    if (next === 'rewards' || next === 'showcase' || next === 'profile') {
+      onOpenTab('compite-profile')
+      return
+    }
     if (nextLeague) setLeague(nextLeague)
     setView(next)
   }
+  const isProfile = view === 'profile'
 
   const cityName = data?.city?.name || 'España'
   // Locales que compiten este mes en tu zona (el mayor de las 4 ligas).
@@ -79,9 +83,9 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
         <header className={styles.banner}>
           <Trophy size={170} strokeWidth={1} className={styles.bannerTrophy} aria-hidden="true" />
           <div className={styles.bannerBrand}>
-            <span className={styles.bannerIcon}><Trophy size={30} aria-hidden="true" /></span>
+            <span className={styles.bannerIcon}>{isProfile ? <Crown size={30} aria-hidden="true" /> : <Trophy size={30} aria-hidden="true" />}</span>
             <div>
-              <h1 className={styles.bannerTitle}>Arena</h1>
+              <h1 className={styles.bannerTitle}>{isProfile ? 'Perfil competidor' : 'Arena'}</h1>
               <span className={styles.bannerSub}>
                 Temporada {data ? `${monthName(data.currentMonth)} de ${data.currentMonth.slice(0, 4)}` : '…'} · {cityName}
               </span>
@@ -99,7 +103,7 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
             <span className={styles.bannerLive}><span aria-hidden="true" /> En marcha</span>
           </div>
         </header>
-        <nav className={styles.tabs} aria-label="Secciones de Compite">
+        {isProfile ? null : <nav className={styles.tabs} aria-label="Secciones de Compite">
           {VIEWS.map((item) => (
             <button
               key={item.id}
@@ -112,7 +116,7 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
               {item.label}
             </button>
           ))}
-        </nav>
+        </nav>}
 
         {data?.fraudBan ? (
           <div className={styles.error} role="alert">
@@ -140,19 +144,18 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
             onView={openView}
             onOpenTab={onOpenTab}
           />
-        ) : view === 'rewards' ? (
-          <ArenaRewards
-            data={data}
-            onOpenShowcase={() => openView('showcase')}
-            onFrameChange={(cardFrame) => setData((current) => (current ? { ...current, cardFrame } : current))}
-          />
-        ) : view === 'standings' ? (
-          <ArenaStandings key={league ?? 'all'} initial={data} league={league} />
+        ) : isProfile ? (
+          <>
+            <CompetitorProfile
+              data={data}
+              onFrameChange={(cardFrame) => setData((current) => (current ? { ...current, cardFrame } : current))}
+              onShowcaseChange={(showcase) => setData((current) => (current ? { ...current, showcase } : current))}
+            />
+            <ChampionPrizes />
+            <ArenaBadges data={data} />
+          </>
         ) : (
-          <ArenaShowcase
-            data={data}
-            onShowcaseChange={(showcase) => setData((current) => (current ? { ...current, showcase } : current))}
-          />
+          <ArenaStandings key={league ?? 'all'} initial={data} league={league} />
         )}
       </div>
     </div>

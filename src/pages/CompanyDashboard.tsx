@@ -16,6 +16,7 @@ import {
   LifeBuoy,
   MailCheck,
   Medal,
+  Crown,
   MessageSquareText,
   ShoppingBasket,
   Smartphone,
@@ -164,6 +165,7 @@ const TAB_ICONS: Partial<Record<CompanyTab, LucideIcon>> = {
   'compite-notifications': Bell,
   'compite-missions': Trophy,
   'compite-ranking': Medal,
+  'compite-profile': Crown,
   help: LifeBuoy,
 }
 
@@ -711,7 +713,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
 
         <main
           className={`${styles.main} ${demo ? styles.demoReadOnly : ''} ${
-            !lockedTabCap && (activeTab === 'compite-ranking' || activeTab === 'compite-missions') ? styles.mainArena : ''
+            !lockedTabCap && (activeTab === 'compite-ranking' || activeTab === 'compite-missions' || activeTab === 'compite-profile') ? styles.mainArena : ''
           }`}
         >
           {company.deactivated ? (
@@ -767,9 +769,9 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
                 {activeTab === 'compite-notifications' ? (
                   <CompanyCompiteNotifications onOpenTab={attemptNavigate} />
                 ) : null}
-                {activeTab === 'compite-ranking' || activeTab === 'compite-missions' ? (
+                {activeTab === 'compite-ranking' || activeTab === 'compite-missions' || activeTab === 'compite-profile' ? (
                   <CompiteArena
-                    initialView={activeTab === 'compite-missions' ? 'challenges' : 'arena'}
+                    initialView={activeTab === 'compite-missions' ? 'challenges' : activeTab === 'compite-profile' ? 'profile' : 'arena'}
                     onOpenTab={attemptNavigate}
                   />
                 ) : null}

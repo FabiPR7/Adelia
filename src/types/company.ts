@@ -1013,7 +1013,7 @@ export type ReportsSection =
   | 'reports-reviews'
   | 'reports-app'
 
-export type CompiteSection = 'compite-notifications' | 'compite-missions' | 'compite-ranking'
+export type CompiteSection = 'compite-notifications' | 'compite-missions' | 'compite-ranking' | 'compite-profile'
 
 /** Ajustes del panel: cuenta, plan y pagos, y apariencia. */
 export type AccountSection = 'account' | 'plan' | 'appearance'
@@ -1038,6 +1038,7 @@ export const REPORTS_SECTIONS: { id: ReportsSection; label: string; hint: string
 
 export const COMPITE_SECTIONS: { id: CompiteSection; label: string; hint: string }[] = [
   { id: 'compite-ranking', label: 'Arena', hint: 'Tu liga del mes, rivales y podio' },
+  { id: 'compite-profile', label: 'Perfil competidor', hint: 'Tu marco y tu vitrina' },
   { id: 'compite-missions', label: 'Retos', hint: 'Semana, mes, cofre y logros' },
   { id: 'compite-notifications', label: 'Notificaciones', hint: 'Reservas, misiones y puntuación' },
 ]
@@ -1080,6 +1081,7 @@ export function isCompiteTab(tab: CompanyTab): tab is CompiteSection {
   return tab === 'compite-notifications'
     || tab === 'compite-missions'
     || tab === 'compite-ranking'
+    || tab === 'compite-profile'
 }
 
 export function isSettingsTab(tab: CompanyTab): tab is SettingsSection {

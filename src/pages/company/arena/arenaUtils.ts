@@ -1,7 +1,7 @@
 import type { CompanyLeagueView, LeagueBoardView, LeagueId } from '../../../services/companyGamification'
 import { formatNumber } from '../../../utils/formatNumber'
 
-export type ArenaView = 'arena' | 'rewards' | 'standings' | 'challenges' | 'showcase'
+export type ArenaView = 'arena' | 'rewards' | 'standings' | 'challenges' | 'showcase' | 'profile'
 
 export type Tone = 'gold' | 'silver' | 'bronze' | 'diamond' | 'plain'
 

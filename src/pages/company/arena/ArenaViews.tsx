@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ShieldCheck, Trophy } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import BadgeMedal from '../../../components/BadgeMedal'
 import { LeaguePodium, TrophyTag, rewardStyles } from './ArenaRewards'
 import MissionIcon from '../../../components/MissionIcon'
 import { COMPANY_LEVELS, COMPANY_WEEKLY_BONUS_TARGET, getCompanyLevelForXp } from '../../../data/companyGamificationCatalog'
 import type { useCompanyGamification } from '../../../hooks/useCompanyGamification'
 import { fetchCompanyLeague, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
-import ArenaShowcasePicker from './ArenaShowcasePicker'
 import type { MissionProgress } from '../../../types/gamification'
 import {
   LEAGUE_SHORT,
   TIERS,
   monthLabel,
-  monthName,
   prestigeTone,
   shiftMonth,
 } from './arenaUtils'
@@ -245,15 +243,9 @@ export function ArenaChallenges({ gamification }: { gamification: Gamification }
   )
 }
 
-/* ---------- Vitrina ---------- */
+/* ---------- Insignias y niveles (en «Perfil competidor») ---------- */
 
-export function ArenaShowcase({
-  data,
-  onShowcaseChange,
-}: {
-  data: CompanyLeagueView
-  onShowcaseChange: (showcase: string[]) => void
-}) {
+export function ArenaBadges({ data }: { data: CompanyLeagueView }) {
   const level = getCompanyLevelForXp(data.level.xp)
   const badges = data.badges ?? []
   const earned = badges.filter((badge) => badge.tier).length
@@ -261,30 +253,6 @@ export function ArenaShowcase({
 
   return (
     <>
-      <ArenaShowcasePicker data={data} onShowcaseChange={onShowcaseChange} />
-
-      <section className={styles.card}>
-        <div className={styles.cardHead}>
-          <span className={styles.kicker}><Trophy size={13} aria-hidden="true" /> Trofeos de la Liga</span>
-          <span className={styles.muted}>Tus clientes los ven en tu ficha al reservar</span>
-        </div>
-        {data.trophies.length === 0 ? (
-          <p className={styles.empty}>Aún no tienes trofeos. Entra en el podio de tu ciudad y el día 1 tendrás el primero.</p>
-        ) : (
-          <div className={styles.medalGrid}>
-            {data.trophies.map((trophy) => (
-              <div key={`${trophy.month}-${trophy.league}-${trophy.scope}`} className={styles.medalCard}>
-                <TrophyTag rank={trophy.rank} />
-                <span className={styles.medalLabel}>{LEAGUE_SHORT[trophy.league]}</span>
-                <span className={styles.medalWhen}>
-                  {monthName(trophy.month)} · {trophy.scope === 'spain' ? 'España' : data.city?.name || 'Ciudad'}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
       <section className={styles.card}>
         <div className={styles.cardHead}>
           <span className={styles.kicker}>Insignias</span>
