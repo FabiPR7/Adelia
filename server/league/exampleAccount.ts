@@ -27,7 +27,8 @@ const AUTO = new Set<CardFrameId>(['bronze', 'silver', 'gold', 'diamond', 'champ
 export function fullFrameCollection(): FrameCollection {
   const out: FrameCollection = {}
   for (const id of CARD_FRAME_IDS) {
-    if (!AUTO.has(id)) out[id] = { earnedAt: 1, claimedAt: 1, source: 'gift', note: 'Local de ejemplo de Adelia' }
+    // Como ganados con su reto: así cada uno enseña cómo se consigue.
+    if (!AUTO.has(id)) out[id] = { earnedAt: 1, claimedAt: 1, source: 'challenge' }
   }
   return out
 }

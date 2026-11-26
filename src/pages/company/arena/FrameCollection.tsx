@@ -49,28 +49,54 @@ function GoalBars({ goals }: { goals: FrameGoalView[] }) {
   )
 }
 
+/** Tamaño de la foto en la casilla (% del lado) y su altura: un poco abajo, porque los adornos suelen ir arriba. */
+const TILE_PHOTO = 60
+const TILE_PHOTO_TOP = 23
+
 /** Miniatura de la casilla: el marco con la foto del local dentro. */
 function TileArt({ frame, photo }: { frame: CardFrameId; photo: string | null }) {
   const art = cardFrameArt(frame)
   const src = photo ? optimizeCloudinaryUrl(photo, CLOUDINARY_DISPLAY.photoThumb) : null
+  // La foto mide lo mismo en todas las casillas (como la tarjeta real) y el
+  // marco se coloca alrededor según su hueco: así todos cuadran igual.
+  const photoBox = { left: 50 - TILE_PHOTO / 2, top: TILE_PHOTO_TOP, width: TILE_PHOTO, height: TILE_PHOTO }
+  const photoEl = (
+    <span
+      className={styles.tilePhoto}
+      style={{ left: `${photoBox.left}%`, top: `${photoBox.top}%`, width: `${photoBox.width}%`, height: `${photoBox.height}%` }}
+    >
+      {src ? <img src={src} alt="" loading="lazy" /> : null}
+    </span>
+  )
   if (art) {
     const { left, top, right, bottom } = art.window
+    const frameWidth = TILE_PHOTO / (right - left)
+    const frameHeight = TILE_PHOTO / (bottom - top)
     return (
       <span className={styles.tileArt}>
-        <span
-          className={styles.tilePhoto}
-          style={{ left: `${left * 100}%`, top: `${top * 100}%`, width: `${(right - left) * 100}%`, height: `${(bottom - top) * 100}%` }}
-        >
-          {src ? <img src={src} alt="" loading="lazy" /> : null}
-        </span>
-        <img className={styles.tileFrame} src={art.src} alt="" loading="lazy" />
+        {photoEl}
+        <img
+          className={styles.tileFrame}
+          src={art.src}
+          alt=""
+          loading="lazy"
+          style={{
+            left: `${photoBox.left - left * frameWidth}%`,
+            top: `${photoBox.top - top * frameHeight}%`,
+            width: `${frameWidth}%`,
+            height: `${frameHeight}%`,
+          }}
+        />
       </span>
     )
   }
-  // Marcos dibujados con CSS (bronce, plata, oro, diamante).
+  // Marcos dibujados con CSS (bronce, plata, oro, diamante): el borde va en la propia foto.
   return (
     <span className={styles.tileArt}>
-      <span className={`${styles.tileCss} ${frameStyles.frame} ${frameStyles[`frame_${frame}`]}`}>
+      <span
+        className={`${styles.tileCss} ${frameStyles.frame} ${frameStyles[`frame_${frame}`]}`}
+        style={{ left: `${photoBox.left}%`, top: `${photoBox.top}%`, width: `${photoBox.width}%`, height: `${photoBox.height}%` }}
+      >
         {src ? <img src={src} alt="" loading="lazy" /> : null}
       </span>
     </span>
