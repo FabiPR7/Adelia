@@ -172,6 +172,50 @@ export const PROFILE_THEMES: ProfileTheme[] = [
       scene: '/themes/ribbon/scene.webp',
     },
   },
+  {
+    id: 'elegant',
+    name: 'Elegante',
+    frames: ['elegant'],
+    palette: {
+      page: '#f3f1ec',
+      deep: '#151515',
+      surface: '#ffffff',
+      ink: '#1e1e1e',
+      muted: '#666159',
+      accent: '#1f4d3a',
+      accentStrong: '#153829',
+      metal: '#c9a24a',
+      metalSoft: '#ecd596',
+    },
+    art: {
+      corner: '/themes/elegant/corner.webp',
+      feature: '/themes/elegant/feature.webp',
+      divider: '/themes/elegant/divider.webp',
+      scene: '/themes/elegant/scene.webp',
+    },
+  },
+  {
+    id: 'chef',
+    name: 'Chef',
+    frames: ['chef'],
+    palette: {
+      page: '#f1efea',
+      deep: '#1f2326',
+      surface: '#ffffff',
+      ink: '#23272a',
+      muted: '#62686c',
+      accent: '#b23a2a',
+      accentStrong: '#8f2c1f',
+      metal: '#b8914a',
+      metalSoft: '#e3c98f',
+    },
+    art: {
+      corner: '/themes/chef/corner.webp',
+      feature: '/themes/chef/feature.webp',
+      divider: '/themes/chef/divider.webp',
+      scene: '/themes/chef/scene.webp',
+    },
+  },
 ]
 
 export function profileThemeForFrame(frame: CardFrameId | null | undefined): ProfileTheme | null {

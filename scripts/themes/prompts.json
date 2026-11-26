@@ -139,6 +139,54 @@
    "scene",
    "",
    "an elegant black-tie gala dining room, black marble floor and walls with polished gold details, long flowing gold satin ribbons draped from the ceiling, a sparkling champagne tower, tables set with black and gold tableware, warm candlelight and golden bokeh"
+  ],
+  [
+   "elegant_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: a polished black marble corner piece with fine white veins, framed by rich gold baroque acanthus leaf scrollwork and a small gold fleur ornament at the corner point, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "elegant_feature",
+   "piece",
+   "#0000FF",
+   "a polished gold dome cloche slightly lifted above an elegant white porcelain plate with a refined gourmet dish, beside it a folded white linen napkin with gold cutlery and a crystal wine glass, set on a small round slab of black veined marble, grouped composition"
+  ],
+  [
+   "elegant_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin polished black marble bar with fine white veins and gold edges, with an elegant gold baroque acanthus leaf flourish in the center, wide and short"
+  ],
+  [
+   "elegant_scene",
+   "scene",
+   "",
+   "a luxurious fine dining restaurant interior in the evening, black and white veined marble floors and walls with gold baroque details, round tables dressed in white linen with crystal glasses and gold cloches, deep emerald velvet chairs, large windows with soft city lights"
+  ],
+  [
+   "chef_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: a dark grey slate stone corner piece with polished brass trim and brass scroll ornaments, decorated with fresh green basil leaves, rosemary sprigs and a few red peppercorns, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "chef_feature",
+   "piece",
+   "#0000FF",
+   "a classic white chef toque hat with crossed polished brass fork and knife in front of it, a shiny copper saucepan, ripe cherry tomatoes on the vine, fresh basil and a few red peppercorns, grouped composition"
+  ],
+  [
+   "chef_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin dark grey slate stone bar with polished brass edges, a tiny white chef hat over a crossed brass fork and knife in the center, with a small basil leaf on each side, wide and short"
+  ],
+  [
+   "chef_scene",
+   "scene",
+   "",
+   "a gleaming professional open restaurant kitchen during evening service, dark slate walls and stainless steel counters with brass details, copper pots and pans hanging, flames rising from the stove, fresh herbs and vegetables on wooden boards, beautifully plated dishes waiting on the pass under warm heat lamps"
   ]
  ]
 }
