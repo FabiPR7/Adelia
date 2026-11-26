@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import { useCustomerProductTourOptional } from '../context/CustomerProductTourContext'
 import { useCustomerGamificationContext } from '../context/CustomerGamificationContext'
 import { useCustomerFriends } from '../hooks/useCustomerFriends'
+import { prepareRestaurantTheme, prestigeReady } from '../hooks/useRestaurantPrestige'
 import { createPublicDepositIntent, type PublicDepositIntentResponse } from '../services/publicDepositApi'
 import RecaptchaNotice from '../components/RecaptchaNotice'
 import {
@@ -244,11 +245,14 @@ function PublicBookingPage() {
         setTables(preloaded.tables)
         setBookingRules(preloaded.booking)
       }
-      setIsBootLoading(!preloaded)
+      setIsBootLoading(!preloaded || !prestigeReady(slug))
       setError(null)
 
       try {
-        const data = await fetchPublicBookingPage(slug)
+        // El marco del local y las imágenes de su tema llegan a la vez que sus datos:
+        // la ficha se enseña ya vestida, sin cambiar de golpe un segundo después.
+        const themeReady = prepareRestaurantTheme(slug, new URLSearchParams(window.location.search).get('tema'))
+        const [data] = await Promise.all([fetchPublicBookingPage(slug), themeReady])
         if (cancelled) return
         setCompany(data.company)
         setTables(data.tables)

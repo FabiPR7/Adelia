@@ -30,9 +30,7 @@ import type { BookingRules } from '../../types/bookingRules'
 import RestaurantPrestige from './RestaurantPrestige'
 import { useRestaurantBrowse } from './useRestaurantBrowse'
 import { ThemeHeroDecor, ThemeSceneCta, profileThemeVars } from './ProfileThemeDecor'
-import { useRestaurantPrestige } from '../../hooks/useRestaurantPrestige'
-import { cardFrameFor } from '../../data/cardFrames'
-import { PROFILE_THEMES, profileThemeForFrame } from '../../data/profileThemes'
+import { themeForPrestige, useRestaurantPrestige } from '../../hooks/useRestaurantPrestige'
 import styles from './BookingRestaurantLanding.module.css'
 
 const MAX_TEASER_PROMOTIONS = 3
@@ -164,12 +162,10 @@ export default function BookingRestaurantLanding({
   // Tema de la ficha: el del marco que lleva puesto el local (si tiene tema).
   const prestige = useRestaurantPrestige(company.slug)
   // ?tema=<id> en la dirección: vista previa de un tema (para enseñarlo y revisarlo).
-  const previewTheme = typeof window !== 'undefined'
-    ? PROFILE_THEMES.find((theme) => theme.id === new URLSearchParams(window.location.search).get('tema')) ?? null
-    : null
-  const profileTheme = previewTheme ?? (prestige
-    ? profileThemeForFrame(cardFrameFor({ prestigeLevel: prestige.level, leagueChampion: prestige.champion, cardFrame: prestige.cardFrame }))
-    : null)
+  const profileTheme = themeForPrestige(
+    prestige,
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tema') : null,
+  )
   const teaserPromotions = promotions.slice(0, MAX_TEASER_PROMOTIONS)
   const visibleAmenities = showAllAmenities ? amenityItems : amenityItems.slice(0, VISIBLE_AMENITIES)
   const hiddenAmenityCount = amenityItems.length - visibleAmenities.length
