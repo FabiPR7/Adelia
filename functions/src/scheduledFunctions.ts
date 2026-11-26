@@ -130,7 +130,7 @@ export const cleanupRateLimitsScheduled = onSchedule(
     console.log('Starting Firestore junk cleanup...')
 
     const monthAgo = Timestamp.fromMillis(Date.now() - 30 * 24 * 60 * 60 * 1000)
-    const [rateLimits, resetTokens, stripeEvents, lemonEvents, appEvents, uniqueCompanies, overduePlans, statsDays, oldLogins, oldJobs] =
+    const [rateLimits, resetTokens, stripeEvents, lemonEvents, appEvents, eventDedupe, uniqueCompanies, overduePlans, statsDays, oldLogins, oldJobs] =
       await Promise.all([
         cleanupRateLimits().catch((error) => {
           console.error('Rate limit cleanup failed:', error)
@@ -140,6 +140,8 @@ export const cleanupRateLimitsScheduled = onSchedule(
         deleteExpiredQuery('stripeEvents', 'expireAt', Timestamp.now()),
         deleteExpiredQuery('lemonSqueezyEvents', 'expireAt', Timestamp.now()),
         deleteExpiredQuery('appEvents', 'expireAt', Timestamp.now()),
+        // Huellas de «1 vez al día por dispositivo» de los contadores (no identifican a nadie).
+        deleteExpiredQuery('eventDedupe', 'expireAt', Timestamp.now()),
         rollupAppEventUniques().catch((error) => {
           console.error('App event uniques rollup failed:', error)
           return 0
@@ -161,7 +163,7 @@ export const cleanupRateLimitsScheduled = onSchedule(
 
     console.log(
       `Cleanup completed: rateLimits=${rateLimits.deleted} resetTokens=${resetTokens} ` +
-        `stripeEvents=${stripeEvents} lemonEvents=${lemonEvents} appEvents=${appEvents} ` +
+        `stripeEvents=${stripeEvents} lemonEvents=${lemonEvents} appEvents=${appEvents} eventDedupe=${eventDedupe} ` +
         `uniquesRolledUp=${uniqueCompanies} overduePlans=${overduePlans} statsDays=${statsDays} ` +
         `oldLogins=${oldLogins} oldJobs=${oldJobs}`,
     )

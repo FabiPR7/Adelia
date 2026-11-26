@@ -891,6 +891,11 @@ router.post('/claim', async (req: Request, res: Response) => {
     }
 
     const company = companySnap.data()!
+    // El dueño no puede canjear premios de su propio local (inflaría su liga de premios).
+    if (company.ownerUid === customer.uid) {
+      res.status(403).json({ error: 'No puedes canjear premios de tu propio restaurante.' })
+      return
+    }
     const promotion = promotionSnap.data()!
     const claim = {
       promotionId,

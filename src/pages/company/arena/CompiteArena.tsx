@@ -114,6 +114,14 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
           ))}
         </nav>
 
+        {data?.fraudBan ? (
+          <div className={styles.error} role="alert">
+            ⚠️ Tu Compite está en pausa hasta el {new Date(data.fraudBan.until).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}:
+            {' '}{data.fraudBan.reason}. Mientras tanto no sales en la liga ni se ven tus premios. Si crees que es un error,
+            escríbenos a contacto@adeliareservas.com.
+          </div>
+        ) : null}
+
         {view === 'challenges' ? (
           gamification.loading ? (
             <p className={styles.loading}>Cargando retos…</p>

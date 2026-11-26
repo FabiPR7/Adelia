@@ -19,6 +19,7 @@ import {
 } from './engine.ts'
 import { engineNow, toMadridWall, type CustomerVerifiedConsumption, type Reservation } from './engineSupport.ts'
 import { defaultGamificationState, type CustomerGamificationState, type MissionProgress } from './types.ts'
+import { filterTrustedReservations, loadOwners } from '../../trust/visitTrust.ts'
 
 export interface MissionsCustomer {
   uid: string
@@ -172,19 +173,41 @@ export async function loadMissionInputs(customer: MissionsCustomer, favoriteSlug
   ])
 
   // Igual que «Mis reservas» (forMissions): las de la cuenta; si no hay, las de invitado con su correo.
-  const byAccount = byUidSnap.docs.flatMap((doc) => {
-    const row = mapReservation(doc.id, doc.data())
+  const emailDocs = (byEmailSnap?.docs ?? [])
+    .filter((doc) => doc.data().customerUid == null || doc.data().customerUid === customer.uid)
+  const sourceDocs = byUidSnap.docs.length > 0 ? byUidSnap.docs : emailDocs
+
+  // Filtro de confianza (server/trust/visitTrust.ts): no da XP visitar tu propio
+  // local, ni más de 1 visita al día y 4 al mes en el mismo sitio, ni reservas
+  // que aún no han pasado. Las que no cuentan quedan como «excluded».
+  const consumptionDocs = consumptionsSnap.docs
+  const owners = await loadOwners([
+    ...sourceDocs.map((doc) => String(doc.data().companyId ?? '')),
+    ...consumptionDocs.map((doc) => doc.ref.parent.parent?.id ?? ''),
+  ])
+  const { kept } = filterTrustedReservations(
+    sourceDocs.map((doc) => ({ ...doc.data(), __id: doc.id })),
+    { owners, trust: new Map([[customer.uid, { trusted: true }]]) },
+  )
+  const keptIds = new Set(kept.map((data) => String(data.__id ?? '')))
+  const missionReservations = sourceDocs.flatMap((doc) => {
+    const data = doc.data()
+    const excluded = data.status === 'confirmed' && !keptIds.has(doc.id)
+    const row = mapReservation(doc.id, excluded ? { ...data, status: 'excluded' } : data)
     return row ? [row] : []
   })
-  const byEmail = (byEmailSnap?.docs ?? [])
-    .filter((doc) => doc.data().customerUid == null || doc.data().customerUid === customer.uid)
-    .flatMap((doc) => {
-      const row = mapReservation(doc.id, doc.data())
-      return row ? [row] : []
-    })
-  const missionReservations = byAccount.length > 0 ? byAccount : byEmail
 
-  const consumptions = consumptionsSnap.docs.map((doc) => mapConsumption(doc.id, doc.data(), doc.ref.parent.parent?.id ?? ''))
+  // Consumos validados con PIN: nunca en tu propio local y como mucho 1 al día por local.
+  const consumptionDays = new Set<string>()
+  const consumptions = consumptionDocs
+    .map((doc) => mapConsumption(doc.id, doc.data(), doc.ref.parent.parent?.id ?? ''))
+    .filter((item) => {
+      if (owners.get(item.companyId)?.ownerUid === customer.uid) return false
+      const key = `${item.companyId}|${String(item.visitAt).slice(0, 10)}`
+      if (consumptionDays.has(key)) return false
+      consumptionDays.add(key)
+      return true
+    })
 
   const promotionCompanyIds = new Set(
     promotionsSnap.docs.map((doc) => doc.ref.parent.parent?.id).filter((id): id is string => Boolean(id)),

@@ -32,6 +32,7 @@ for (const slug of slugs.length ? slugs : ['carol']) {
     podiumRanks: new Set(podiumRanks),
   })
   console.log(`\n=== ${slug} (nivel ${level}, reservas ${history.reservations.length}, reseñas ${history.reviews.length}) ===`)
+  console.log('Confianza:', JSON.stringify(history.trust), '· reseñas que cuentan', history.reviews.length, 'de', history.allReviews)
   console.log('Métricas:', JSON.stringify(inputs.metrics))
   console.log('Platos en carta:', inputs.dishNames.length, '· tipos:', inputs.venueTypes.join(', ') || '—', '· podio:', podiumRanks.join(',') || '—')
   console.log('Trofeos ganados:', achievements.filter((a) => a.earned).map((a) => a.id).join(', ') || 'ninguno')

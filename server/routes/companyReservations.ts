@@ -137,6 +137,8 @@ router.post('/:companyId/reservations', async (req: Request<Record<string, strin
       status: reservationStatus,
       cancelToken: randomUUID(),
       schemaVersion: 1,
+      // Metida a mano desde el panel: cuenta para premios con tope (ver server/trust/visitTrust.ts).
+      source: 'panel',
       createdAt: Timestamp.now(),
     }
 

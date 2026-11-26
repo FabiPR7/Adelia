@@ -207,6 +207,14 @@ export interface CompanyLeagueView {
   achievements?: AchievementStatusView[]
   /** Estado de cada marco de colección: suyo, por reclamar o por ganar (con su reto). */
   frames?: FrameStatusView[]
+  /** Compite en pausa por trampa (lo pone el admin). */
+  fraudBan?: { until: number; reason: string; at: number } | null
+  /** Juego limpio: asistencias que cuentan para premios y las que no (y por qué). */
+  trust?: {
+    counted: number
+    excluded: Partial<Record<'owner' | 'untrusted' | 'perDay' | 'perMonth' | 'guestCap' | 'panelCap' | 'future', number>>
+    byKind: { customer: number; guest: number; panel: number }
+  } | null
   /** Marco elegido (null = automático por nivel). */
   cardFrame?: string | null
 }

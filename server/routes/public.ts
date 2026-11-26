@@ -1025,6 +1025,8 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
       reservationData.promotionVisitStatus = promotionVisitStatus
     }
 
+    // Origen: cliente con cuenta o invitado (para el filtro de confianza de premios).
+    reservationData.source = customer ? 'customer' : 'guest'
     if (customer) {
       reservationData.customerUid = customer.uid
     }

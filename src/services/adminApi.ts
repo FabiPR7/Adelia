@@ -253,6 +253,17 @@ export interface AdminSuggestion {
   createdAt: string | null
 }
 
+/** Juego limpio: local con señales de posibles trampas. */
+export interface AdminFraudAlert {
+  companyId: string
+  name: string
+  slug: string
+  score: number
+  signals: Array<{ kind: string; count: number; text: string }>
+  updatedAt: string | null
+  ban: { until: number; reason: string; at: number } | null
+}
+
 export const adminApi = {
   reports: () => request<{ reports: AdminRestaurantReport[] }>('/reports'),
   setReportStatus: (id: string, status: AdminReportStatus, adminNote = '') =>
@@ -289,6 +300,11 @@ export const adminApi = {
     request<{ ok: true }>(`/companies/${encodeURIComponent(companyId)}/must-change-password`, 'POST', { ownerUid }),
   giftCardFrame: (input: { frameId: string; note: string; companyId?: string; all?: boolean }) =>
     request<{ ok: true; gifted: number; total: number }>('/card-frames/gift', 'POST', input),
+  fraudAlerts: () => request<{ alerts: AdminFraudAlert[] }>('/fraud-alerts'),
+  fraudBan: (companyId: string, input: { days: number; reason: string; removeRewards: boolean }) =>
+    request<{ ok: true }>(`/companies/${encodeURIComponent(companyId)}/fraud-ban`, 'POST', input),
+  liftFraudBan: (companyId: string) =>
+    request<{ ok: true }>(`/companies/${encodeURIComponent(companyId)}/fraud-ban/lift`, 'POST', {}),
   syncLoginIndexes: () => request<{ ok: true; synced: number; cleaned: number }>('/login-index/sync', 'POST', {}),
 }
 

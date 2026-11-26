@@ -70,6 +70,45 @@ export function CardPreview({
   )
 }
 
+/**
+ * Juego limpio: qué cuenta para premios y cuánto de lo suyo ha contado. Así el
+ * local entiende por qué algunas reservas no suman (y que no merece la pena inflarlas).
+ */
+function FairPlay({ trust }: { trust: CompanyLeagueView['trust'] }) {
+  const excluded = trust?.excluded ?? {}
+  const waiting = excluded.untrusted ?? 0
+  const capped = (excluded.perDay ?? 0) + (excluded.perMonth ?? 0) + (excluded.guestCap ?? 0) + (excluded.panelCap ?? 0)
+  const owner = excluded.owner ?? 0
+  return (
+    <section className={styles.block}>
+      <header className={styles.blockHead}>
+        <span className={styles.kicker}>Juego limpio</span>
+        <h3>Qué cuenta para tus premios</h3>
+        <p>
+          Trofeos, marcos, liga y nivel cuentan solo clientes de verdad que vinieron a tu local. Así todos compiten igual.
+        </p>
+      </header>
+      <ul className={styles.fairList}>
+        <li>✅ Cuentan las reservas a las que el cliente vino (marcadas «asistió» después de la hora).</li>
+        <li>👤 De una misma persona: como mucho 1 visita al día y 4 al mes en tu local.</li>
+        <li>📞 Las reservas por teléfono o metidas a mano también cuentan, con un tope frente a las de clientes de Adelia.</li>
+        <li>🆕 Las cuentas recién creadas cuentan en cuanto tienen unos días y el correo verificado.</li>
+        <li>🚫 Nunca cuentan las reservas a tu nombre o con tu correo o teléfono, ni reseñas o premios del propio dueño.</li>
+        <li>📱 Escaneos de QR y visitas a tu ficha: 1 por móvil al día.</li>
+        <li>⚠️ Si detectamos trampas, tu Compite se pausa y puedes perder los premios conseguidos así.</li>
+      </ul>
+      {trust ? (
+        <p className={styles.fairStats}>
+          <strong>{trust.counted}</strong> asistencias cuentan para tus premios
+          {waiting > 0 ? ` · ${waiting} en espera (cuentas nuevas)` : ''}
+          {capped > 0 ? ` · ${capped} por encima de los topes` : ''}
+          {owner > 0 ? ` · ${owner} tuyas (no cuentan)` : ''}.
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
 const CHAMPION_PRIZES = [
   { icon: Sparkles, title: 'Borde de fuego', text: 'Tu tarjeta brilla en llamas en Explorar, en el mapa y en tu ficha todo el mes siguiente.' },
   { icon: Gift, title: 'Un mes gratis de tu plan', text: `Si tienes Sala o Local, no pagas el mes siguiente (en ligas con ${CHAMPION_MIN_RESTAURANTS_LABEL} locales o más).` },
@@ -198,6 +237,8 @@ export function ArenaRewards({
         onWear={(id) => void chooseFrame(id)}
         renderPreview={(frame) => <CardPreview name={name} photoUrl={photo} frame={frame} />}
       />
+
+      <FairPlay trust={data.trust ?? null} />
 
       <section className={`${styles.block} ${styles.championBlock}`}>
         <header className={styles.blockHead}>

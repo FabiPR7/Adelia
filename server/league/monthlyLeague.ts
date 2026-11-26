@@ -9,6 +9,8 @@ import { adminDb } from '../firebase-admin.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { CHAMPION_MIN_RESTAURANTS, championRewardMessage, grantChampionFreeMonth } from './championRewards.ts'
 import { publicCardFrame, type CardFrameId } from './cardFrames.ts'
+import { loadCustomerTrust, loadOwners, trustedReservations } from '../trust/visitTrust.ts'
+import { activeFraudBan } from '../trust/fraudSignals.ts'
 
 export type LeagueId = 'reservations' | 'promotions' | 'rating' | 'rising'
 
@@ -20,7 +22,6 @@ export const LEAGUES: Array<{ id: LeagueId; name: string; rule: string; unit: st
 ]
 
 /** Para que nadie infle la liga con reservas de una misma cuenta. */
-const MAX_VISITS_PER_CUSTOMER = 4
 const MIN_REVIEWS_FOR_RATING = 5
 const MIN_VISITS_FOR_RISING = 5
 const CACHE_MS = 10 * 60 * 1000
@@ -111,31 +112,25 @@ function bump(map: Map<string, number>, key: string, by = 1) {
   map.set(key, (map.get(key) ?? 0) + by)
 }
 
-/** Asistencias por local, con tope por cliente, y faltas. */
+/**
+ * Asistencias por local y faltas, pasadas por el filtro de confianza
+ * (server/trust/visitTrust.ts): sin el dueño, sin cuentas falsas recién
+ * creadas, con topes por persona y por reservas metidas a mano.
+ */
 async function countVisits(from: Date, to: Date) {
   const snap = await adminDb.collection('reservations')
     .where('startTime', '>=', Timestamp.fromDate(from))
     .where('startTime', '<', Timestamp.fromDate(to))
     .limit(20000)
     .get()
-  const perCustomer = new Map<string, number>()
+  const { kept } = await trustedReservations(snap.docs.map((doc) => ({ ...doc.data(), __id: doc.id })))
   const visits = new Map<string, number>()
   const noShows = new Map<string, number>()
-  for (const doc of snap.docs) {
-    const data = doc.data()
+  for (const data of kept) {
     const companyId = typeof data.companyId === 'string' ? data.companyId : ''
     if (!companyId) continue
-    if (data.noShow === true) {
-      bump(noShows, companyId)
-      continue
-    }
-    if (data.status !== 'confirmed') continue
-    const who = String(data.customerUid || data.clientEmail || doc.id).toLowerCase()
-    const key = `${companyId}|${who}`
-    const used = perCustomer.get(key) ?? 0
-    if (used >= MAX_VISITS_PER_CUSTOMER) continue
-    perCustomer.set(key, used + 1)
-    bump(visits, companyId)
+    if (data.noShow === true) bump(noShows, companyId)
+    else bump(visits, companyId)
   }
   return { visits, noShows }
 }
@@ -166,7 +161,9 @@ async function loadMonthData(month: string): Promise<MonthData> {
 
   const xpByCompany = new Map<string, number>()
   const frameByCompany = new Map<string, string>()
+  const paused = new Set<string>()
   for (const doc of gamificationSnap.docs) {
+    if (activeFraudBan(doc.data())) paused.add(doc.id)
     const xp = Number(doc.data().xp)
     xpByCompany.set(doc.id, Number.isFinite(xp) ? xp : 0)
     const frame = doc.data().cardFrame
@@ -181,6 +178,8 @@ async function loadMonthData(month: string): Promise<MonthData> {
     const companyId = String(data.companyId || doc.id)
     const meta = companyMeta.get(companyId)
     if (data.deactivated === true || meta?.deactivated === true || !data.name) continue
+    // Compite en pausa por trampa: fuera de la liga mientras dure.
+    if (paused.has(companyId)) continue
     const level = getCompanyLevelForXp(xpByCompany.get(companyId) ?? 0)
     restaurants.set(companyId, {
       companyId,
@@ -196,10 +195,30 @@ async function loadMonthData(month: string): Promise<MonthData> {
     })
   }
 
+  // Premios canjeados y reseñas: sin el dueño ni cuentas falsas, y como mucho
+  // 4 premios al mes por cliente en el mismo local (server/trust/visitTrust.ts).
+  const reviewAuthor = (doc: FirebaseFirestore.QueryDocumentSnapshot) =>
+    String(doc.data().customerUid || doc.id.split('_').slice(1).join('_') || '')
+  const [owners, trust] = await Promise.all([
+    loadOwners([...claimsSnap.docs, ...reviewsSnap.docs].map((doc) => String(doc.data().companyId ?? ''))),
+    loadCustomerTrust([
+      ...claimsSnap.docs.map((doc) => String(doc.data().customerUid ?? '')),
+      ...reviewsSnap.docs.map(reviewAuthor),
+    ]),
+  ])
+  const countsFor = (companyId: string, uid: string) =>
+    Boolean(uid) && owners.get(companyId)?.ownerUid !== uid && trust.get(uid)?.trusted === true
+
   const promotions = new Map<string, number>()
+  const claimsPerCustomer = new Map<string, number>()
   for (const doc of claimsSnap.docs) {
     const companyId = String(doc.data().companyId ?? '')
-    if (companyId) bump(promotions, companyId)
+    const uid = String(doc.data().customerUid ?? '')
+    if (!companyId || !countsFor(companyId, uid)) continue
+    const key = `${companyId}|${uid}`
+    if ((claimsPerCustomer.get(key) ?? 0) >= 4) continue
+    claimsPerCustomer.set(key, (claimsPerCustomer.get(key) ?? 0) + 1)
+    bump(promotions, companyId)
   }
 
   const ratings = new Map<string, { sum: number; count: number }>()
@@ -208,6 +227,7 @@ async function loadMonthData(month: string): Promise<MonthData> {
     const companyId = String(data.companyId ?? '')
     const rating = Number(data.rating)
     if (!companyId || !Number.isFinite(rating)) continue
+    if (!countsFor(companyId, reviewAuthor(doc))) continue
     const current = ratings.get(companyId) ?? { sum: 0, count: 0 }
     current.sum += rating
     current.count += 1

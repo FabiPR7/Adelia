@@ -5,6 +5,7 @@
 import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { currentMonthKey, closedMonthResults } from './monthlyLeague.ts'
+import { filterTrustedReviews, trustedReservations, type TrustReport } from '../trust/visitTrust.ts'
 
 export type BadgeTier = 'bronze' | 'silver' | 'gold'
 
@@ -64,11 +65,19 @@ function tierFor(value: number, thresholds: [number, number, number]): { tier: B
   return { tier: null, next: thresholds[0] }
 }
 
-/** Historial del local (reservas y reseñas) que usan las insignias y los retos de marcos. */
+/**
+ * Historial del local que usan las insignias, los trofeos y los retos de marcos,
+ * ya pasado por el filtro de confianza (server/trust/visitTrust.ts): solo las
+ * asistencias que cuentan (más las faltas) y las reseñas de clientes que vinieron.
+ */
 export interface CompanyHistoryDocs {
   reservations: FirebaseFirestore.DocumentData[]
   reviews: FirebaseFirestore.DocumentData[]
   slug: string
+  /** Cuántas cuentan y cuántas se quedaron fuera (y por qué). */
+  trust?: TrustReport
+  /** Reseñas totales (también las que no cuentan para premios). */
+  allReviews?: number
 }
 
 export async function loadCompanyHistory(companyId: string): Promise<CompanyHistoryDocs> {
@@ -78,10 +87,15 @@ export async function loadCompanyHistory(companyId: string): Promise<CompanyHist
     companyRef.collection('reviews').limit(2000).get(),
     companyRef.get(),
   ])
+  const raw = reservationsSnap.docs.map((doc) => ({ ...doc.data(), __id: doc.id }))
+  const { kept, reports, owners } = await trustedReservations(raw)
+  const allReviews = reviewsSnap.docs.map((doc) => ({ ...doc.data(), __id: doc.id }))
   return {
-    reservations: reservationsSnap.docs.map((doc) => doc.data()),
-    reviews: reviewsSnap.docs.map((doc) => doc.data()),
+    reservations: kept,
+    reviews: filterTrustedReviews(allReviews, kept, owners.get(companyId)),
     slug: String(companySnap.data()?.slug ?? ''),
+    trust: reports.get(companyId) ?? { counted: 0, excluded: {}, byKind: { customer: 0, guest: 0, panel: 0 } },
+    allReviews: allReviews.length,
   }
 }
 

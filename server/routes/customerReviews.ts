@@ -256,6 +256,8 @@ router.post('/', async (req: Request, res: Response) => {
       ])
       if (!companySnap.exists) throw new Error('Restaurante no encontrado.')
       if (reviewSnap.exists) throw new Error('Ya tienes una reseña en este restaurante.')
+      // El dueño no puede reseñar su propio local.
+      if (companySnap.data()?.ownerUid === customer.uid) throw new Error('No puedes reseñar tu propio restaurante.')
 
       const company = companySnap.data()!
       const user = userSnap.data()!

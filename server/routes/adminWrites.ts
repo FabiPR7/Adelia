@@ -7,6 +7,7 @@ import { slugify, slugToAuthEmail } from '../../src/utils/helpers.ts'
 import { computeReviewAdelinas } from '../../src/types/review.ts'
 import { isCardFrameId } from '../league/cardFrames.ts'
 import { giftCardFrame } from '../league/frameCollection.ts'
+import { activeFraudBan, liftFraudBan, setFraudBan } from '../trust/fraudSignals.ts'
 
 // Escrituras del panel de administración. Antes el navegador del admin escribía
 // directamente en la base de datos; ahora pasa por aquí (ya protegido con verifyAdmin
@@ -194,6 +195,79 @@ router.post('/card-frames/gift', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('admin gift frame error:', error)
     res.status(500).json({ error: 'No se pudo regalar el marco.' })
+  }
+})
+
+/** Juego limpio: locales con señales de posibles trampas (las calcula el repaso nocturno). */
+router.get('/fraud-alerts', async (_req: Request, res: Response) => {
+  try {
+    const snap = await adminDb.collection('fraudAlerts').orderBy('score', 'desc').limit(100).get()
+    const ids = snap.docs.map((doc) => doc.id)
+    const stats = ids.length
+      ? await adminDb.getAll(...ids.map((id) => adminDb.collection('companyGamification').doc(id)))
+      : []
+    const banById = new Map(stats.map((doc) => [doc.id, activeFraudBan(doc.data())]))
+    res.json({
+      alerts: snap.docs.map((doc) => {
+        const data = doc.data()
+        return {
+          companyId: doc.id,
+          name: String(data.name ?? ''),
+          slug: String(data.slug ?? ''),
+          score: Number(data.score) || 0,
+          signals: Array.isArray(data.signals) ? data.signals : [],
+          updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() ?? null,
+          ban: banById.get(doc.id) ?? null,
+        }
+      }),
+    })
+  } catch (error) {
+    console.error('admin fraud alerts error:', error)
+    res.status(500).json({ error: 'No se pudieron cargar las alertas.' })
+  }
+})
+
+/** Pausar Compite a un local (trampa confirmada), opcionalmente quitándole los premios. */
+router.post('/companies/:id/fraud-ban', async (req: Request, res: Response) => {
+  try {
+    const companyId = String(req.params.id ?? '').trim()
+    const body = (req.body ?? {}) as { days?: unknown; reason?: unknown; removeRewards?: unknown }
+    const days = Number(body.days)
+    if (!companyId || !Number.isFinite(days) || days < 1) {
+      res.status(400).json({ error: 'Indica cuántos días.' })
+      return
+    }
+    if (!(await adminDb.collection('companies').doc(companyId).get()).exists) {
+      res.status(404).json({ error: 'Restaurante no encontrado.' })
+      return
+    }
+    const ban = await setFraudBan(companyId, {
+      days,
+      reason: typeof body.reason === 'string' ? body.reason : '',
+      removeRewards: body.removeRewards === true,
+    })
+    await audit(req, 'company.fraud-ban', companyId, { days, removeRewards: body.removeRewards === true, reason: ban.reason })
+    res.json({ ok: true, ban })
+  } catch (error) {
+    console.error('admin fraud ban error:', error)
+    res.status(500).json({ error: 'No se pudo pausar Compite.' })
+  }
+})
+
+/** Quitar la pausa de Compite. */
+router.post('/companies/:id/fraud-ban/lift', async (req: Request, res: Response) => {
+  try {
+    const companyId = String(req.params.id ?? '').trim()
+    if (!companyId) {
+      res.status(400).json({ error: 'Restaurante no válido.' })
+      return
+    }
+    await liftFraudBan(companyId)
+    await audit(req, 'company.fraud-ban-lift', companyId, {})
+    res.json({ ok: true })
+  } catch (error) {
+    console.error('admin fraud ban lift error:', error)
+    res.status(500).json({ error: 'No se pudo quitar la pausa.' })
   }
 })
 

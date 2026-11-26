@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { Router, type Request, type Response } from 'express'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
@@ -180,6 +181,43 @@ async function softUid(req: Request): Promise<string | null> {
   }
 }
 
+/**
+ * Escaneos de QR, visitas a la ficha y favoritos cuentan 1 vez al día por
+ * dispositivo y local (para que nadie infle los suyos escaneando su QR mil
+ * veces). Sin cookies ni guardar nada que identifique: una huella cifrada con
+ * una clave secreta (red + navegador + local + día) que se borra a los 2 días.
+ */
+const ONCE_PER_DEVICE = new Set(['qr_scan', 'restaurant_view', 'favorite_add', 'reservation_from_qr'])
+const DEDUPE_TTL_MS = 2 * 24 * 60 * 60 * 1000
+
+function dedupeSecret(): string {
+  return process.env.EVENT_DEDUPE_SECRET || process.env.RECAPTCHA_SECRET_KEY || process.env.LEMONSQUEEZY_WEBHOOK_SECRET || 'adelia-eventos'
+}
+
+async function keepOncePerDevice(req: Request, events: ParsedEvent[]): Promise<ParsedEvent[]> {
+  const ip = String(req.ip || req.socket?.remoteAddress || '')
+  const agent = String(req.headers['user-agent'] || '').slice(0, 200)
+  const expireAt = Timestamp.fromMillis(Date.now() + DEDUPE_TTL_MS)
+  const seenInBatch = new Set<string>()
+  const results = await Promise.all(events.map(async (event) => {
+    if (!ONCE_PER_DEVICE.has(event.type)) return true
+    const hash = createHmac('sha256', dedupeSecret())
+      .update([ip, agent, event.companyId, event.type, event.entityKind, event.day].join('|'))
+      .digest('hex')
+      .slice(0, 40)
+    if (seenInBatch.has(hash)) return false
+    seenInBatch.add(hash)
+    try {
+      await adminDb.collection('eventDedupe').doc(hash).create({ expireAt })
+      return true
+    } catch {
+      // Ya contado hoy desde este dispositivo (o fallo puntual): no se suma otra vez.
+      return false
+    }
+  }))
+  return events.filter((_, index) => results[index])
+}
+
 router.post('/', async (req: Request, res: Response) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>
@@ -198,7 +236,7 @@ router.post('/', async (req: Request, res: Response) => {
     // lo hizo (ni cuenta ni identificador del dispositivo).
     const analyticsConsent = body.analyticsConsent === true
 
-    const events = await keepRealEntities(parsed)
+    const events = await keepOncePerDevice(req, await keepRealEntities(parsed))
     if (events.length === 0) {
       res.json({ received: true, stored: 0 })
       return

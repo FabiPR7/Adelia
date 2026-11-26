@@ -10,6 +10,7 @@ import { pickHighestRatedReview, type FeaturedReviewLike } from '../../src/utils
 import { cleanShowcaseKeys, resolveShowcase, showcaseCandidates } from '../../src/data/showcase.ts'
 import { allGoldBadges, isExampleAccount } from '../league/exampleAccount.ts'
 import { achievementsForCompany } from '../league/achievements.ts'
+import { activeFraudBan } from '../trust/fraudSignals.ts'
 
 const router = Router()
 
@@ -260,7 +261,8 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
     const badges = isExampleAccount(statsSnap.data()) ? allGoldBadges(rawBadges) : rawBadges
     const earned = badges.filter((badge) => badge.tier)
     // La vitrina que eligió el local (si lo sigue teniendo); si no eligió, lo mejor que tiene.
-    const achievements = await achievementsForCompany(companyId, {
+    const paused = activeFraudBan(statsSnap.data()) != null
+    const achievements = paused ? [] : await achievementsForCompany(companyId, {
       trophies,
       everything: isExampleAccount(statsSnap.data()),
     }).catch(() => [])
@@ -275,8 +277,8 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
       prestige: prestigeForLevel(level.level),
       trophies: trophies.filter((trophy) => trophy.scope === 'city').slice(0, 6),
       badges: earned.map((badge) => ({ id: badge.id, name: badge.name, tier: badge.tier })),
-      showcase: chosenKeys,
-      showcaseItems,
+      showcase: paused ? [] : chosenKeys,
+      showcaseItems: paused ? [] : showcaseItems,
       champion: boosts?.get(companyId)?.champion === true,
       cardFrame: boosts?.get(companyId)?.cardFrame ?? null,
     })

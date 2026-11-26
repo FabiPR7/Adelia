@@ -35,6 +35,7 @@ import AdminInboxBoard from '../components/admin/AdminInboxBoard'
 import AdminDiscoveryBoard from '../components/admin/AdminDiscoveryBoard'
 import AdminPlayBoard from '../components/admin/AdminPlayBoard'
 import AdminIncidentsBoard from '../components/admin/AdminIncidentsBoard'
+import AdminFraudBoard from '../components/admin/AdminFraudBoard'
 import AdminBroadcastBoard from '../components/admin/AdminBroadcastBoard'
 import AdminAuditBoard from '../components/admin/AdminAuditBoard'
 import AdminTabs from '../components/admin/AdminTabs'
@@ -559,6 +560,7 @@ function AdminDashboard() {
 
           {currentView === 'security' ? (
             <div className={styles.stack}>
+              <AdminFraudBoard />
               <AdminIncidentsBoard events={events} locks={locks} isLoading={opsLoading} error={opsError} />
               <AdminAuditBoard />
             </div>

@@ -853,3 +853,26 @@
   object-fit: contain;
   filter: drop-shadow(0 3px 4px rgba(60, 35, 10, 0.25));
 }
+
+/* Juego limpio */
+.fairList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--a-soft);
+}
+
+.fairStats {
+  margin: 0.8rem 0 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: #f4efe7;
+  font-size: 0.84rem;
+  color: var(--a-text);
+  font-variant-numeric: tabular-nums;
+}

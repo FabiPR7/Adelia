@@ -17,6 +17,7 @@ import {
   companyGamificationPayload,
   syncCompanyGamificationDoc,
 } from '../gamification/syncCompany.ts'
+import { activeFraudBan } from '../trust/fraudSignals.ts'
 
 const router = Router()
 
@@ -231,6 +232,11 @@ router.post('/gamification/card-frame/claim', async (req: Request, res: Response
       res.status(400).json({ error: 'Ese marco no existe.' })
       return
     }
+    const banSnap = await companyGamificationRef(account.companyId).get()
+    if (activeFraudBan(banSnap.data())) {
+      res.status(403).json({ error: 'Tu Compite está en pausa: no puedes reclamar marcos ahora.' })
+      return
+    }
     await claimCardFrame(account.companyId, raw)
     res.json({ frameId: raw, claimed: true })
   } catch (error) {
@@ -271,6 +277,7 @@ router.get('/league', async (req: Request, res: Response) => {
     ])
     const history = await loadCompanyHistory(account.companyId).catch(() => null)
     const example = isExampleAccount(statsSnap.data())
+    const fraudBan = activeFraudBan(statsSnap.data())
     const [rawBadges, boosts] = await Promise.all([
       computeCompanyBadges(account.companyId, history ?? undefined).catch(() => []),
       discoveryBoosts().catch(() => null),
@@ -322,6 +329,8 @@ router.get('/league', async (req: Request, res: Response) => {
     }
     const { collection, progress } = example
       ? { collection: fullFrameCollection(), progress: history ? frameChallengeProgress(frameHistoryFrom(history, now), frameCtx) : [] }
+      : fraudBan
+      ? { collection: readFrameCollection(statsSnap.data()?.frameCollection), progress: history ? frameChallengeProgress(frameHistoryFrom(history, now), frameCtx) : [] }
       : history
       ? await evaluateCardFrames(account.companyId, frameHistoryFrom(history, now), {
         now,
@@ -347,6 +356,9 @@ router.get('/league', async (req: Request, res: Response) => {
       champion,
       unlockedFrames,
       frames: frameStatusViews(progress, collection, now),
+      // Juego limpio: pausa de Compite (si la hay) y qué cuenta para premios.
+      fraudBan,
+      trust: history?.trust ?? null,
       cardFrame: publicCardFrame(statsSnap.data()?.cardFrame, champion),
     })
   } catch (error) {

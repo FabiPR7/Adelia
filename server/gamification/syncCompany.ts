@@ -13,6 +13,7 @@ import {
   companyGamificationRef,
   notifyCompanyGamificationChanges,
 } from '../notifications/companyNotifications.ts'
+import { trustedReservations } from '../trust/visitTrust.ts'
 
 function asDate(value: unknown): Date {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -89,11 +90,18 @@ async function loadCompanyContext(companyId: string) {
   }
 
   const company = companySnap.data()!
+  // Filtro de confianza (server/trust/visitTrust.ts): las asistencias que no
+  // cuentan (el dueño, cuentas falsas, topes) no dan XP ni misiones al local.
+  const trusted = await trustedReservations(reservationsSnap.docs.map((docSnap) => ({ ...docSnap.data(), __id: docSnap.id })))
+  const keptIds = new Set(trusted.kept.map((data) => String(data.__id ?? '')))
+  const confirmedInWindow = reservationsSnap.docs.filter((docSnap) => docSnap.data().status === 'confirmed').length
+  const keptConfirmed = reservationsSnap.docs.filter((docSnap) => docSnap.data().status === 'confirmed' && keptIds.has(docSnap.id)).length
   const reservations: CompanyVisit[] = reservationsSnap.docs.map((docSnap) => {
     const data = docSnap.data()
+    const excluded = data.status === 'confirmed' && !keptIds.has(docSnap.id)
     return {
       id: docSnap.id,
-      status: String(data.status ?? ''),
+      status: excluded ? 'excluded' : String(data.status ?? ''),
       startTime: asDate(data.startTime),
       pax: typeof data.pax === 'number' ? data.pax : 0,
       clientEmail: String(data.clientEmail ?? ''),
@@ -152,7 +160,10 @@ async function loadCompanyContext(companyId: string) {
     reservations,
     reviews,
     activePromotionCount: promotionsSnap.size,
-    lifetimeConfirmedCount: confirmedCountSnap?.data().count ?? reservations.filter((item) => item.status === 'confirmed').length,
+    // El total histórico se ajusta con la proporción que cuenta en los últimos 2 meses.
+    lifetimeConfirmedCount: confirmedCountSnap
+      ? Math.round(confirmedCountSnap.data().count * (confirmedInWindow > 0 ? keptConfirmed / confirmedInWindow : 1))
+      : reservations.filter((item) => item.status === 'confirmed').length,
     reviewCount,
     reviewRatingSum,
     reviewAdelinas,
