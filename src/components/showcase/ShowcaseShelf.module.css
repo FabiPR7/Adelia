@@ -192,3 +192,17 @@
     height: 58px;
   }
 }
+
+/* En móvil estrecho, solo el nombre (el detalle no cabe en 5 huecos). */
+@media (max-width: 420px) {
+  .detail {
+    display: none;
+  }
+
+  .remove {
+    top: -6px;
+    right: -6px;
+    width: 20px;
+    height: 20px;
+  }
+}

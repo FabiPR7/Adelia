@@ -97,7 +97,8 @@ export function showcaseCandidates(achievements: ShowcaseAchievementInput[], tro
       rarity: def.rarity,
       tier: RARITY_TIER[def.rarity],
       name: def.name,
-      detail: def.unlock,
+      // Lo ven los clientes: los de cocina dicen qué es, no cómo se consiguen.
+      detail: def.group === 'cuisine' ? 'Especialidad de la casa' : def.unlock,
     }))
   return [...trophyItems, ...achievementItems]
 }

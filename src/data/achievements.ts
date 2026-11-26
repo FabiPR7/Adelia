@@ -81,7 +81,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   m('reviews_50', 'Voz de los clientes', '50 reseñas', 'rare', 'reviews', 50),
   m('reviews_200', 'Muy comentado', '200 reseñas', 'epic', 'reviews', 200),
   m('five_stars_50', 'Cinco estrellas', '50 reseñas de 5★', 'legendary', 'fiveStars', 50),
-  m('replies_100', 'Pluma de oro', 'Responde 100 reseñas', 'rare', 'replies', 100),
+  m('replies_100', 'Pluma de oro', '100 reseñas respondidas', 'rare', 'replies', 100),
   // Clientes
   m('customers_100', '100 clientes', '100 clientes distintos', 'common', 'customers', 100),
   m('customers_500', '500 clientes', '500 clientes distintos', 'rare', 'customers', 500),

@@ -49,8 +49,12 @@ async function main() {
     .extract({ left: minX, top: minY, width: cropW, height: cropH })
     .png()
     .toBuffer()
-  await sharp({ create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+  // sharp redimensiona antes de componer: primero se compone y luego se reduce.
+  const square = await sharp({ create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite([{ input: trimmed, left: Math.round((side - cropW) / 2), top: Math.round((side - cropH) / 2) }])
+    .png()
+    .toBuffer()
+  await sharp(square)
     .resize(512, 512)
     .webp({ quality: 86, alphaQuality: 90, effort: 6 })
     .toFile(output)
