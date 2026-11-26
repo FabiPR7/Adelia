@@ -115,6 +115,30 @@
    "scene",
    "",
    "a grand royal palace banquet hall, ivory and gold baroque columns, crystal and gold chandeliers glowing with candles, a long banquet table with gold tableware and pink rose centerpieces, plum velvet drapes, tall arched windows at dusk"
+  ],
+  [
+   "ribbon_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: a glossy black lacquer corner bracket with a fine polished gold edge, wrapped diagonally by a flowing shiny gold satin ribbon with soft folds and a small gold satin bow at the corner point, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "ribbon_feature",
+   "piece",
+   "#0000FF",
+   "an elegant glossy black gift box tied with a luxurious wide gold satin ribbon and a big gold bow, beside it a crystal champagne flute with sparkling golden champagne and a few gold confetti, grouped composition"
+  ],
+  [
+   "ribbon_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin glossy black lacquer bar with fine polished gold edges and a small shiny gold satin ribbon bow in the center with short ribbon tails, wide and short"
+  ],
+  [
+   "ribbon_scene",
+   "scene",
+   "",
+   "an elegant black-tie gala dining room, black marble floor and walls with polished gold details, long flowing gold satin ribbons draped from the ceiling, a sparkling champagne tower, tables set with black and gold tableware, warm candlelight and golden bokeh"
   ]
  ]
 }

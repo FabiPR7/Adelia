@@ -150,6 +150,28 @@ export const PROFILE_THEMES: ProfileTheme[] = [
       scene: '/themes/crown/scene.webp',
     },
   },
+  {
+    id: 'ribbon',
+    name: 'Cinta dorada',
+    frames: ['ribbon'],
+    palette: {
+      page: '#f4f0e8',
+      deep: '#121212',
+      surface: '#fffdf8',
+      ink: '#1f1c17',
+      muted: '#6b655b',
+      accent: '#1f1b16',
+      accentStrong: '#000000',
+      metal: '#d4af37',
+      metalSoft: '#f1dc94',
+    },
+    art: {
+      corner: '/themes/ribbon/corner.webp',
+      feature: '/themes/ribbon/feature.webp',
+      divider: '/themes/ribbon/divider.webp',
+      scene: '/themes/ribbon/scene.webp',
+    },
+  },
 ]
 
 export function profileThemeForFrame(frame: CardFrameId | null | undefined): ProfileTheme | null {
