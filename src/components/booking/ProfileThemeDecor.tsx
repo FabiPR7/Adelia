@@ -44,8 +44,8 @@ export function ThemeSceneCta({
 }) {
   return (
     <section className={styles.scene} aria-label="Reserva tu mesa">
-      <img src={theme.art.scene} alt="" className={styles.sceneImage} loading="lazy" decoding="async" />
-      <img src={theme.art.corner} alt="" className={styles.sceneCorner} loading="lazy" aria-hidden="true" />
+      <img src={theme.art.scene} alt="" className={styles.sceneImage} decoding="async" />
+      <img src={theme.art.corner} alt="" className={styles.sceneCorner} aria-hidden="true" />
       <div className={styles.sceneCard}>
         <span className={styles.sceneIcon} aria-hidden="true">
           <CalendarCheck size={22} />

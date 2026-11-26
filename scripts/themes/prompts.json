@@ -1,17 +1,96 @@
 {
-  "templatePiece": "Premium game UI decorative asset, glossy highly detailed digital painting, warm cinematic lighting: {desc}. Isolated on a solid flat pure color {key} background, no gradient, no floor, no shadow on the background, no text, no letters, crisp clean edges, high detail, luxurious style.",
-  "templateScene": "Wide panoramic painterly illustration, warm cinematic light, rich detail, luxurious mood: {desc}. No text, no letters, no people in the foreground.",
-  "items": [
-    ["vineyard_corner", "piece", "#0000FF", "an ornate corner decoration cluster for the top-left corner of a card: bunches of ripe purple grapes, green vine leaves, curling vine tendrils and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"],
-    ["vineyard_feature", "piece", "#0000FF", "an elegant crystal glass of red wine, a small oak wine barrel behind it and a big bunch of purple grapes with vine leaves at its foot, grouped composition"],
-    ["vineyard_divider", "piece", "#0000FF", "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny bunch of purple grapes with one vine leaf in the center, wide and short"],
-    ["vineyard_scene", "scene", "", "vineyard landscape at golden sunset, rolling hills with neat rows of vines, a rustic stone farmhouse with cypress trees, wooden barrels and grape bunches in the foreground corners"],
-    ["christmas_corner", "piece", "#FF00FF", "an ornate corner decoration cluster for the top-left corner of a card: green pine branches, glossy holly leaves with red berries, small gold and red christmas baubles, a few snowflakes and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"],
-    ["christmas_feature", "piece", "#FF00FF", "a cozy christmas still life: wrapped gift boxes with golden ribbons, a lit red candle, pine branches with gold baubles and a small lantern, grouped composition"],
-    ["christmas_divider", "piece", "#FF00FF", "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny golden star with two holly leaves and red berries in the center, wide and short"],
-    ["christmas_scene", "scene", "", "a snowy christmas village at night, warm lit windows, string lights, a big decorated christmas tree in the town square, snow-covered rooftops and pine trees"],
-    ["champion_corner", "piece", "#0000FF", "an ornate corner decoration for the top-left corner of a card: swirling orange and golden flames with glowing embers and sparks wrapped around thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"],
-    ["champion_divider", "piece", "#0000FF", "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a small golden flame with embers in the center, wide and short"],
-    ["champion_scene", "scene", "", "a grand night celebration: golden fireworks and confetti over an elegant city skyline, warm glowing lights, festive and epic atmosphere"]
+ "templatePiece": "Premium game UI decorative asset, glossy highly detailed digital painting, warm cinematic lighting: {desc}. Isolated on a solid flat pure color {key} background, no gradient, no floor, no shadow on the background, no text, no letters, crisp clean edges, high detail, luxurious style.",
+ "templateScene": "Wide panoramic painterly illustration, warm cinematic light, rich detail, luxurious mood: {desc}. No text, no letters, no people in the foreground.",
+ "items": [
+  [
+   "vineyard_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration cluster for the top-left corner of a card: bunches of ripe purple grapes, green vine leaves, curling vine tendrils and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "vineyard_feature",
+   "piece",
+   "#0000FF",
+   "an elegant crystal glass of red wine, a small oak wine barrel behind it and a big bunch of purple grapes with vine leaves at its foot, grouped composition"
+  ],
+  [
+   "vineyard_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny bunch of purple grapes with one vine leaf in the center, wide and short"
+  ],
+  [
+   "vineyard_scene",
+   "scene",
+   "",
+   "vineyard landscape at golden sunset, rolling hills with neat rows of vines, a rustic stone farmhouse with cypress trees, wooden barrels and grape bunches in the foreground corners"
+  ],
+  [
+   "christmas_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration cluster for the top-left corner of a card: green pine branches, glossy holly leaves with red berries, small gold and red christmas baubles, a few snowflakes and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "christmas_feature",
+   "piece",
+   "#FF00FF",
+   "a cozy christmas still life: wrapped gift boxes with golden ribbons, a lit red candle, pine branches with gold baubles and a small lantern, grouped composition"
+  ],
+  [
+   "christmas_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny golden star with two holly leaves and red berries in the center, wide and short"
+  ],
+  [
+   "christmas_scene",
+   "scene",
+   "",
+   "a snowy christmas village at night, warm lit windows, string lights, a big decorated christmas tree in the town square, snow-covered rooftops and pine trees"
+  ],
+  [
+   "champion_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: swirling orange and golden flames with glowing embers and sparks wrapped around thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "champion_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a small golden flame with embers in the center, wide and short"
+  ],
+  [
+   "champion_scene",
+   "scene",
+   "",
+   "a grand night celebration: golden fireworks and confetti over an elegant city skyline, warm glowing lights, festive and epic atmosphere"
+  ],
+  [
+   "wood_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: a hand-carved warm honey oak wood corner bracket with polished brass rivets, wrapped with fresh green rosemary and thyme sprigs, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "wood_feature",
+   "piece",
+   "#0000FF",
+   "a rustic olive wood cutting board with a crusty golden bread loaf, a glass cruet of olive oil, garlic bulbs, fresh rosemary sprigs and a small carved wooden plaque with a crossed fork and knife leaning behind, grouped composition"
+  ],
+  [
+   "wood_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin carved honey oak wood bar with tiny brass rivets at both ends, two fresh rosemary sprigs and a small carved wooden plaque with a crossed fork and knife in the center, wide and short"
+  ],
+  [
+   "wood_scene",
+   "scene",
+   "",
+   "a cozy rustic Mediterranean tavern interior at golden hour, exposed honey oak wood beams, wooden tables set with linen, warm brass lamps, a stone fireplace, bunches of dried herbs and rosemary hanging, bread and olive oil on a wooden counter"
   ]
+ ]
 }

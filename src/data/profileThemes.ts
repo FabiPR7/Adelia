@@ -106,6 +106,28 @@ export const PROFILE_THEMES: ProfileTheme[] = [
       scene: '/themes/champion/scene.webp',
     },
   },
+  {
+    id: 'wood',
+    name: 'Madera',
+    frames: ['wood'],
+    palette: {
+      page: '#f5ede3',
+      deep: '#2a1a0f',
+      surface: '#fffaf3',
+      ink: '#3a2615',
+      muted: '#7a6250',
+      accent: '#8b5a2b',
+      accentStrong: '#6e4520',
+      metal: '#b8864b',
+      metalSoft: '#e2c08d',
+    },
+    art: {
+      corner: '/themes/wood/corner.webp',
+      feature: '/themes/wood/feature.webp',
+      divider: '/themes/wood/divider.webp',
+      scene: '/themes/wood/scene.webp',
+    },
+  },
 ]
 
 export function profileThemeForFrame(frame: CardFrameId | null | undefined): ProfileTheme | null {
