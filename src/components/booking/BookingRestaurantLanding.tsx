@@ -29,6 +29,10 @@ import {
 import type { BookingRules } from '../../types/bookingRules'
 import RestaurantPrestige from './RestaurantPrestige'
 import { useRestaurantBrowse } from './useRestaurantBrowse'
+import { ThemeHeroDecor, ThemeSceneCta, profileThemeVars } from './ProfileThemeDecor'
+import { useRestaurantPrestige } from '../../hooks/useRestaurantPrestige'
+import { cardFrameFor } from '../../data/cardFrames'
+import { PROFILE_THEMES, profileThemeForFrame } from '../../data/profileThemes'
 import styles from './BookingRestaurantLanding.module.css'
 
 const MAX_TEASER_PROMOTIONS = 3
@@ -157,6 +161,15 @@ export default function BookingRestaurantLanding({
   const heroImage = mainPhotoUrl
     ? optimizeCloudinaryUrl(mainPhotoUrl, CLOUDINARY_DISPLAY.photoGallery)
     : null
+  // Tema de la ficha: el del marco que lleva puesto el local (si tiene tema).
+  const prestige = useRestaurantPrestige(company.slug)
+  // ?tema=<id> en la dirección: vista previa de un tema (para enseñarlo y revisarlo).
+  const previewTheme = typeof window !== 'undefined'
+    ? PROFILE_THEMES.find((theme) => theme.id === new URLSearchParams(window.location.search).get('tema')) ?? null
+    : null
+  const profileTheme = previewTheme ?? (prestige
+    ? profileThemeForFrame(cardFrameFor({ prestigeLevel: prestige.level, leagueChampion: prestige.champion, cardFrame: prestige.cardFrame }))
+    : null)
   const teaserPromotions = promotions.slice(0, MAX_TEASER_PROMOTIONS)
   const visibleAmenities = showAllAmenities ? amenityItems : amenityItems.slice(0, VISIBLE_AMENITIES)
   const hiddenAmenityCount = amenityItems.length - visibleAmenities.length
@@ -166,9 +179,12 @@ export default function BookingRestaurantLanding({
       // Al pasar de restaurante se vuelve a montar para repetir la entrada.
       key={company.slug}
       ref={pageRef}
+      style={profileTheme ? profileThemeVars(profileTheme) : undefined}
+      data-profile-theme={profileTheme?.id}
       className={[
         styles.page,
         styles.pageWithBar,
+        profileTheme ? styles.themed : '',
         browseNav.enter === 'next' ? styles.enterFromRight : '',
         browseNav.enter === 'prev' ? styles.enterFromLeft : '',
       ].filter(Boolean).join(' ')}
@@ -228,6 +244,7 @@ export default function BookingRestaurantLanding({
         )}
 
         <div className={styles.heroShade} aria-hidden="true" />
+        {profileTheme ? <ThemeHeroDecor theme={profileTheme} /> : null}
 
         <div className={styles.heroContent}>
           {venueLine ? <p className={styles.venueLine}>{venueLine}</p> : null}
@@ -462,6 +479,10 @@ export default function BookingRestaurantLanding({
         />
         {reviewWriter.overlays}
       </div>
+
+      {profileTheme ? (
+        <ThemeSceneCta theme={profileTheme} canReserve={acceptsReservations} onReserve={reserveOrExplain} />
+      ) : null}
 
       {isCustomer ? (
         <div className={styles.reportRow}>

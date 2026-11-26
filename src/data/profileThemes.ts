@@ -1,0 +1,114 @@
+import type { CardFrameId } from './cardFrames'
+
+/**
+ * Temas de la ficha del restaurante: cuando un local lleva puesto un marco con
+ * tema, su ficha se viste a juego (colores, bordes de metal, adornos en la foto,
+ * separadores y una escena al final). Las piezas son imágenes en /public/themes.
+ *
+ * Se hacen de uno en uno; los marcos sin tema dejan la ficha normal.
+ */
+export interface ProfileTheme {
+  id: string
+  name: string
+  /** Marcos que visten la ficha con este tema. */
+  frames: CardFrameId[]
+  palette: {
+    /** Fondo de la página. */
+    page: string
+    /** Color oscuro del tema (fondo de la foto, bandas). */
+    deep: string
+    /** Fondo de las tarjetas. */
+    surface: string
+    ink: string
+    muted: string
+    accent: string
+    accentStrong: string
+    /** Metal de los bordes (oro, plata…). */
+    metal: string
+    metalSoft: string
+  }
+  art: {
+    /** Adorno de esquina (arriba a la izquierda; se refleja para la derecha). */
+    corner: string
+    /** Pieza protagonista abajo a la derecha de la foto. */
+    feature: string
+    /** Separador bajo los títulos. */
+    divider: string
+    /** Escena panorámica del final. */
+    scene: string
+  }
+}
+
+export const PROFILE_THEMES: ProfileTheme[] = [
+  {
+    id: 'vineyard',
+    name: 'Viñedo',
+    frames: ['vineyard'],
+    palette: {
+      page: '#f6ece4',
+      deep: '#3d0f1a',
+      surface: '#fffaf3',
+      ink: '#3b1820',
+      muted: '#7d5a5f',
+      accent: '#9b2335',
+      accentStrong: '#7c1a2a',
+      metal: '#c9a24a',
+      metalSoft: '#ead18f',
+    },
+    art: {
+      corner: '/themes/vineyard/corner.webp',
+      feature: '/themes/vineyard/feature.webp',
+      divider: '/themes/vineyard/divider.webp',
+      scene: '/themes/vineyard/scene.webp',
+    },
+  },
+  {
+    id: 'christmas',
+    name: 'Navidad',
+    frames: ['christmas'],
+    palette: {
+      page: '#f3eee4',
+      deep: '#0f2e20',
+      surface: '#fffdf8',
+      ink: '#1d3a2a',
+      muted: '#5f7466',
+      accent: '#b3202a',
+      accentStrong: '#8f1820',
+      metal: '#d4af37',
+      metalSoft: '#efd98c',
+    },
+    art: {
+      corner: '/themes/christmas/corner.webp',
+      feature: '/themes/christmas/feature.webp',
+      divider: '/themes/christmas/divider.webp',
+      scene: '/themes/christmas/scene.webp',
+    },
+  },
+  {
+    id: 'champion',
+    name: 'Fuego de campeón',
+    frames: ['champion'],
+    palette: {
+      page: '#f8eee2',
+      deep: '#260c04',
+      surface: '#fffaf2',
+      ink: '#3a1a0c',
+      muted: '#80604c',
+      accent: '#e0582a',
+      accentStrong: '#bf4316',
+      metal: '#e8b04a',
+      metalSoft: '#f6d78e',
+    },
+    art: {
+      corner: '/themes/champion/corner.webp',
+      feature: '/trophies/league_1.webp',
+      divider: '/themes/champion/divider.webp',
+      scene: '/themes/champion/scene.webp',
+    },
+  },
+]
+
+export function profileThemeForFrame(frame: CardFrameId | null | undefined): ProfileTheme | null {
+  if (!frame || frame === 'none') return null
+  return PROFILE_THEMES.find((theme) => theme.frames.includes(frame)) ?? null
+}

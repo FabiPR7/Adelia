@@ -1,0 +1,163 @@
+/* Adornos del tema de la ficha (los colores llegan como --pt-* desde la ficha). */
+
+.heroDecor {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.cornerLeft,
+.cornerRight {
+  position: absolute;
+  top: -0.2rem;
+  width: clamp(11rem, 46vw, 21rem);
+  height: auto;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+
+.cornerLeft {
+  left: -0.3rem;
+}
+
+.cornerRight {
+  right: -0.3rem;
+  transform: scaleX(-1);
+}
+
+.feature {
+  position: absolute;
+  right: clamp(0.2rem, 2vw, 2rem);
+  bottom: 2.6rem;
+  width: clamp(8rem, 30vw, 15rem);
+  height: auto;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+}
+
+/* Línea de metal al pie de la foto. */
+.heroRule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, var(--pt-metal) 15%, var(--pt-metal-soft) 50%, var(--pt-metal) 85%, transparent);
+}
+
+/* ---------- Escena final ---------- */
+
+.scene {
+  position: relative;
+  margin: 1.5rem 1rem 6.5rem;
+  min-height: 18rem;
+  overflow: hidden;
+  border: 2px solid var(--pt-metal);
+  border-radius: 24px;
+  box-shadow: 0 18px 40px -22px rgba(30, 10, 5, 0.55), inset 0 0 0 4px color-mix(in srgb, var(--pt-metal-soft) 35%, transparent);
+  isolation: isolate;
+}
+
+.sceneImage {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sceneCorner {
+  position: absolute;
+  top: -0.6rem;
+  left: -0.6rem;
+  width: clamp(6rem, 22vw, 10rem);
+  height: auto;
+}
+
+.sceneCard {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  width: min(34rem, calc(100% - 2rem));
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--pt-metal);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--pt-surface) 94%, transparent);
+  box-shadow: 0 12px 30px -16px rgba(30, 10, 5, 0.6);
+  transform: translateX(-50%);
+}
+
+.sceneIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pt-accent) 12%, transparent);
+  color: var(--pt-accent);
+}
+
+.sceneText {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sceneText strong {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--pt-ink);
+}
+
+.sceneText span {
+  font-size: 0.85rem;
+  color: var(--pt-muted);
+}
+
+.sceneButton {
+  flex: 1 1 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--pt-accent), var(--pt-accent-strong));
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.sceneButton:hover {
+  filter: brightness(1.06);
+}
+
+.sceneButton:active {
+  transform: scale(0.98);
+}
+
+.sceneButton:focus-visible {
+  outline: 2px solid var(--pt-metal);
+  outline-offset: 2px;
+}
+
+@media (min-width: 900px) {
+  .scene {
+    max-width: 1120px;
+    margin-inline: auto;
+    min-height: 19rem;
+  }
+
+  .sceneButton {
+    flex: 0 0 auto;
+    padding: 0 1.6rem;
+  }
+}

@@ -1,47 +1,19 @@
-import { useEffect, useState } from 'react'
 import frameStyles from '../cardFrames.module.css'
 import { cardFrameFor, cardFrameName, frameHasOrnaments } from '../../data/cardFrames'
 import FrameOrnaments from '../FrameOrnaments'
 import ShowcaseShelf from '../showcase/ShowcaseShelf'
-import { resolveShowcase, showcaseCandidates, type ShowcaseItem } from '../../data/showcase'
+import { useRestaurantPrestige } from '../../hooks/useRestaurantPrestige'
+import { resolveShowcase, showcaseCandidates } from '../../data/showcase'
 import styles from './RestaurantPrestige.module.css'
 
-const API_BASE = import.meta.env.VITE_API_URL ?? ''
 
-interface PrestigeData {
-  level: number
-  levelTitle: string
-  prestige: { id: 'bronze' | 'silver' | 'gold' | 'diamond'; label: string }
-  trophies: Array<{ month: string; league: 'reservations' | 'promotions' | 'rating' | 'rising'; rank: number }>
-  badges: Array<{ id: string; name: string; tier: 'bronze' | 'silver' | 'gold' }>
-  /** Lo que el local eligió lucir (hasta 5). */
-  showcase?: string[]
-  /** La vitrina ya resuelta (lo elegido o, si no eligió, lo mejor que tiene). */
-  showcaseItems?: ShowcaseItem[]
-  champion?: boolean
-  cardFrame?: string | null
-}
 
 /**
  * Vitrina del local en su ficha: su marco de Compite, el nivel, si es el
  * campeón del mes, sus trofeos y las insignias que ha elegido lucir.
  */
 function RestaurantPrestige({ slug }: { slug: string }) {
-  const [data, setData] = useState<PrestigeData | null>(null)
-
-  useEffect(() => {
-    if (!slug) return
-    let cancelled = false
-    fetch(`${API_BASE}/api/public/discovery/prestige/${encodeURIComponent(slug)}`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((json: PrestigeData | null) => {
-        if (!cancelled) setData(json)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [slug])
+  const data = useRestaurantPrestige(slug)
 
   if (!data) return null
   // El servidor ya manda la vitrina resuelta; si es una versión anterior, se calcula aquí.

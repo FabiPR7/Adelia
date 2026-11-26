@@ -969,3 +969,103 @@
     animation: none;
   }
 }
+
+/* ---------- Tema de la ficha (según el marco que lleva el local) ---------- */
+/* Los colores llegan como variables --pt-* (src/components/booking/ProfileThemeDecor.tsx). */
+
+.themed {
+  /* Los colores base de la ficha pasan a ser los del tema: promos, carta, iconos y botones cambian solos. */
+  --landing-accent: var(--pt-accent);
+  --landing-accent-strong: var(--pt-accent-strong);
+  --landing-dark: var(--pt-deep);
+
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--pt-metal-soft) 22%, transparent), transparent 60%),
+    var(--pt-page);
+}
+
+.themed .hero {
+  background: var(--pt-deep);
+}
+
+.themed .heroShade {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pt-deep) 55%, transparent) 0%,
+    color-mix(in srgb, var(--pt-deep) 10%, transparent) 32%,
+    color-mix(in srgb, var(--pt-deep) 55%, transparent) 62%,
+    color-mix(in srgb, var(--pt-deep) 96%, transparent) 100%
+  );
+}
+
+.themed .actions {
+  border: 1.5px solid var(--pt-metal);
+  background: var(--pt-surface);
+  box-shadow: 0 18px 44px -18px color-mix(in srgb, var(--pt-deep) 60%, transparent), inset 0 0 0 3px color-mix(in srgb, var(--pt-metal-soft) 30%, transparent);
+}
+
+.themed .actionPrimary,
+.themed .mobileBarReserve,
+.themed .asideReserve {
+  background: linear-gradient(135deg, var(--pt-accent), var(--pt-accent-strong));
+}
+
+.themed .actionSecondary {
+  border-color: color-mix(in srgb, var(--pt-metal) 45%, transparent);
+  background: color-mix(in srgb, var(--pt-metal-soft) 16%, var(--pt-surface));
+  color: var(--pt-ink);
+}
+
+.themed .sectionTitle,
+.themed .asideCard h2 {
+  color: var(--pt-ink);
+}
+
+/* Separador del tema bajo cada título (racimo, acebo, llama…). */
+.themed .sectionTitle::after {
+  content: '';
+  display: block;
+  width: 9.5rem;
+  height: 1.5rem;
+  margin-top: 0.35rem;
+  background: var(--pt-divider) left center / contain no-repeat;
+}
+
+.themed .asideCard {
+  border: 1.5px solid color-mix(in srgb, var(--pt-metal) 70%, transparent);
+  background: var(--pt-surface);
+}
+
+/* La escena final ya invita a reservar: deja hueco para la barra del móvil. */
+.themed .reviews {
+  margin-bottom: 0;
+}
+
+.themed .promoCard,
+.themed .moreButton {
+  border-color: color-mix(in srgb, var(--pt-metal) 55%, transparent);
+  background: var(--pt-surface);
+}
+
+.themed .menuCard {
+  border: 1.5px solid var(--pt-metal);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--pt-metal-soft) 18%, transparent);
+}
+
+.themed .tagList li {
+  background: color-mix(in srgb, var(--pt-metal-soft) 30%, var(--pt-surface));
+  color: var(--pt-ink);
+}
+
+/* El texto de la foto deja sitio a la pieza protagonista (copa, regalos, trofeo). */
+.themed .heroContent {
+  padding-right: clamp(7.5rem, 34vw, 16rem);
+}
+
+/* La vitrina de la ficha, a juego. */
+.themed [aria-label='Prestigio del restaurante'] {
+  border: 1.5px solid var(--pt-metal);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--pt-metal-soft) 35%, transparent), transparent 55%),
+    var(--pt-surface);
+}
