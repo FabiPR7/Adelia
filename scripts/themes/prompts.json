@@ -91,6 +91,30 @@
    "scene",
    "",
    "a cozy rustic Mediterranean tavern interior at golden hour, exposed honey oak wood beams, wooden tables set with linen, warm brass lamps, a stone fireplace, bunches of dried herbs and rosemary hanging, bread and olive oil on a wooden counter"
+  ],
+  [
+   "crown_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: royal baroque ivory enamel scrollwork with polished gold trim, small pink rubies, tiny diamonds and pearls, a small golden crown at the corner point, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "crown_feature",
+   "piece",
+   "#0000FF",
+   "a majestic golden royal crown set with pink rubies, diamonds and pearls, resting on a plush deep plum velvet cushion with golden tassels and gold braid trim, a few scattered rose petals, grouped composition"
+  ],
+  [
+   "crown_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin polished gold filigree line with ivory enamel scrolls on both sides and a tiny golden crown with a pink ruby in the center, wide and short"
+  ],
+  [
+   "crown_scene",
+   "scene",
+   "",
+   "a grand royal palace banquet hall, ivory and gold baroque columns, crystal and gold chandeliers glowing with candles, a long banquet table with gold tableware and pink rose centerpieces, plum velvet drapes, tall arched windows at dusk"
   ]
  ]
 }

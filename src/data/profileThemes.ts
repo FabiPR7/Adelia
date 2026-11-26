@@ -128,6 +128,28 @@ export const PROFILE_THEMES: ProfileTheme[] = [
       scene: '/themes/wood/scene.webp',
     },
   },
+  {
+    id: 'crown',
+    name: 'Corona',
+    frames: ['crown'],
+    palette: {
+      page: '#f7f1ea',
+      deep: '#2a1420',
+      surface: '#fffcf7',
+      ink: '#3a2230',
+      muted: '#7d6470',
+      accent: '#b0306a',
+      accentStrong: '#8c2253',
+      metal: '#d4af37',
+      metalSoft: '#f0dc9a',
+    },
+    art: {
+      corner: '/themes/crown/corner.webp',
+      feature: '/themes/crown/feature.webp',
+      divider: '/themes/crown/divider.webp',
+      scene: '/themes/crown/scene.webp',
+    },
+  },
 ]
 
 export function profileThemeForFrame(frame: CardFrameId | null | undefined): ProfileTheme | null {
