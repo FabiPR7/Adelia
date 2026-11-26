@@ -132,7 +132,13 @@ export async function evaluateCardFrames(
     fresh.push([WELCOME_GIFT, { earnedAt: now, claimedAt: null, source: 'gift', note: WELCOME_NOTE }])
   }
   for (const item of progress) {
-    if (item.done && !collection[item.id]) fresh.push([item.id, { earnedAt: now, claimedAt: null, source: 'challenge' }])
+    if (!item.done || collection[item.id]) continue
+    fresh.push([
+      item.id,
+      item.seasonGift
+        ? { earnedAt: now, claimedAt: null, source: 'gift', note: item.seasonGift }
+        : { earnedAt: now, claimedAt: null, source: 'challenge' },
+    ])
   }
   if (fresh.length > 0) {
     for (const [id, record] of fresh) collection[id] = record

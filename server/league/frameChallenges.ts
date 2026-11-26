@@ -5,7 +5,7 @@
  * frameCollection.ts.
  */
 import { toMillis, type CompanyHistoryDocs } from './companyBadges.ts'
-import { dateInSeason, seasonFrameActive, type CardFrameId, type SeasonFrameId } from './cardFrames.ts'
+import { seasonFrameActive, type CardFrameId, type SeasonFrameId } from './cardFrames.ts'
 
 export interface FrameHistory {
   /** Asistencias: reservas confirmadas, ya pasadas y sin «no vino». */
@@ -37,6 +37,8 @@ interface FrameChallenge {
   season?: SeasonFrameId
   /** No tiene reto: se regala (por ejemplo, el de bienvenida). */
   giftOnly?: boolean
+  /** De temporada: se regala a todos durante sus fechas (con este motivo). */
+  seasonGift?: string
 }
 
 export interface FrameGoalProgress {
@@ -55,6 +57,8 @@ export interface FrameProgress {
   season: SeasonFrameId | null
   /** Para los de temporada: si ahora se puede conseguir. */
   available: boolean
+  /** De temporada: regalo de estas fechas (motivo que verá el local). */
+  seasonGift: string | null
 }
 
 // ---------- Fechas en hora de Madrid ----------
@@ -91,18 +95,7 @@ function maxPerKey<T>(items: T[], key: (item: T) => string): number {
   return Math.max(0, ...counts.values())
 }
 
-/** Lo de esta temporada: dentro de sus fechas y de los últimos 100 días (ninguna dura más). */
-function inCurrentSeason(season: SeasonFrameId, ms: number, now: Date): boolean {
-  return ms <= now.getTime() && now.getTime() - ms <= 100 * 86_400_000 && dateInSeason(season, new Date(ms))
-}
-
 // ---------- Medidas ----------
-
-const visitsInSeason = (season: SeasonFrameId) => (h: FrameHistory, ctx: FrameContext) =>
-  h.visits.filter((visit) => inCurrentSeason(season, visit.ms, ctx.now)).length
-
-const goodReviewsInSeason = (season: SeasonFrameId) => (h: FrameHistory, ctx: FrameContext) =>
-  h.reviews.filter((review) => review.rating >= 4 && inCurrentSeason(season, review.ms, ctx.now)).length
 
 const flag = (value: boolean) => (value ? 1 : 0)
 
@@ -151,41 +144,12 @@ export const FRAME_CHALLENGES: Partial<Record<CardFrameId, FrameChallenge>> = {
   wreath: { goals: [{ label: 'Sube al podio de tu ciudad', target: 1, measure: (_h, ctx) => flag(ctx.podiumRanks.size > 0) }] },
   grand_trophy: { goals: [{ label: 'Insignia «Rey del podio»', target: 1, measure: (_h, ctx) => flag(ctx.badgeIds.has('podio')) }] },
 
-  // De temporada: se ganan solo en sus fechas
-  halloween: {
-    season: 'halloween',
-    goals: [{ label: 'Asistencias en Halloween', target: 15, measure: visitsInSeason('halloween') }],
-  },
-  christmas: {
-    season: 'christmas',
-    goals: [
-      { label: 'Asistencias en Navidad', target: 10, measure: visitsInSeason('christmas') },
-      { label: 'Reseñas de 4★ o más en Navidad', target: 3, measure: goodReviewsInSeason('christmas') },
-    ],
-  },
-  new_year: {
-    season: 'new_year',
-    goals: [{
-      label: 'Mesas de 6 o más en Año Nuevo',
-      target: 4,
-      measure: (h, ctx) => h.visits.filter((visit) => visit.pax >= 6 && inCurrentSeason('new_year', visit.ms, ctx.now)).length,
-    }],
-  },
-  valentine: {
-    season: 'valentine',
-    goals: [{
-      label: 'Mesas para dos en San Valentín',
-      target: 8,
-      measure: (h, ctx) => h.visits.filter((visit) => visit.pax === 2 && inCurrentSeason('valentine', visit.ms, ctx.now)).length,
-    }],
-  },
-  summer: {
-    season: 'summer',
-    goals: [
-      { label: 'Asistencias en verano', target: 30, measure: visitsInSeason('summer') },
-      { label: 'Reseñas de 4★ o más en verano', target: 5, measure: goodReviewsInSeason('summer') },
-    ],
-  },
+  // De temporada: regalo para todos los locales durante sus fechas (sin reto).
+  halloween: { season: 'halloween', goals: [], seasonGift: 'Regalo de Halloween de Adelia' },
+  christmas: { season: 'christmas', goals: [], seasonGift: 'Regalo de Navidad de Adelia' },
+  new_year: { season: 'new_year', goals: [], seasonGift: 'Regalo de Año Nuevo de Adelia' },
+  valentine: { season: 'valentine', goals: [], seasonGift: 'Regalo de San Valentín de Adelia' },
+  summer: { season: 'summer', goals: [], seasonGift: 'Regalo de verano de Adelia' },
 
   // De cocina: cada uno con su reto
   spicy: {
@@ -271,7 +235,11 @@ export function frameChallengeProgress(history: FrameHistory, ctx: FrameContext)
       giftOnly: challenge.giftOnly === true,
       season: challenge.season ?? null,
       available,
-      done: available && goals.length > 0 && goals.every((goal) => goal.value >= goal.target),
+      seasonGift: challenge.seasonGift ?? null,
+      // Los de temporada se dan sin más en sus fechas; el resto, al cumplir todas sus metas.
+      done: challenge.seasonGift
+        ? available
+        : available && goals.length > 0 && goals.every((goal) => goal.value >= goal.target),
     }
   })
 }

@@ -47,10 +47,16 @@ export async function loadAchievementInputs(
   podiumRanks: number[],
 ): Promise<AchievementInputs> {
   const companyRef = adminDb.collection('companies').doc(companyId)
-  const [metricsSnap, menuSnap, companySnap] = await Promise.all([
+  const [metricsSnap, menuSnap, companySnap, favoritesCount] = await Promise.all([
     companyRef.collection('metrics').limit(600).get().catch(() => null),
     companyRef.collection('menuNodes').where('active', '==', true).limit(500).get().catch(() => null),
     companyRef.get(),
+    // Favoritos: personas que lo tienen guardado ahora (como la insignia «Favorito»).
+    history.slug
+      ? adminDb.collection('users').where('favoriteSlugs', 'array-contains', history.slug).count().get()
+        .then((snap) => snap.data().count)
+        .catch(() => null)
+      : Promise.resolve(null),
   ])
   const metricDocs = metricsSnap?.docs.map((doc) => doc.data()) ?? []
 
@@ -84,7 +90,7 @@ export async function loadAchievementInputs(
       groups,
       qrScans: sumField(metricDocs, 'qr.total'),
       profileViews: sumField(metricDocs, 'views.profile'),
-      favorites: sumField(metricDocs, 'favorites.add'),
+      favorites: favoritesCount ?? sumField(metricDocs, 'favorites.add'),
       promoClaims: sumField(metricDocs, 'promo.claims'),
     },
     dishNames: menuSnap?.docs.map((doc) => String(doc.data().name ?? '')).filter(Boolean) ?? [],

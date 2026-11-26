@@ -31,15 +31,9 @@ describe('retos de marcos', () => {
     expect(progressOf({ ...empty, reviews: reviews.slice(0, 4) }, ctx()).spicy.goals[0]).toMatchObject({ value: 4, target: 5 })
   })
 
-  it('Navidad: solo en sus fechas y con asistencias y reseñas de la temporada', () => {
-    const inSeason = Date.parse('2026-12-20T20:00:00Z')
-    const visits = Array.from({ length: 10 }, (_, index) => ({ ms: inSeason + index * 3_600_000, pax: 4, who: `c${index}` }))
-    const reviews = Array.from({ length: 3 }, (_, index) => ({ ms: inSeason + index * 3_600_000, rating: 5, replyMs: null }))
-    expect(progressOf({ visits, noShows: [], reviews }, ctx({ now: CHRISTMAS })).christmas.done).toBe(true)
-    expect(progressOf({ visits, noShows: [], reviews: [] }, ctx({ now: CHRISTMAS })).christmas.done).toBe(false)
-    // Fuera de temporada no se puede ganar.
-    const november = progressOf({ visits, noShows: [], reviews }, ctx())
-    expect(november.christmas).toMatchObject({ done: false, available: false })
+  it('Navidad: regalo para todos en sus fechas, sin reto', () => {
+    expect(progressOf(empty, ctx({ now: CHRISTMAS })).christmas).toMatchObject({ done: true, available: true })
+    expect(progressOf(empty, ctx()).christmas).toMatchObject({ done: false, available: false })
   })
 
   it('podio e insignias dan sus marcos', () => {
