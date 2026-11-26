@@ -117,7 +117,13 @@ export function cleanShowcaseKeys(raw: unknown, candidates: ShowcaseItem[]): str
 export function resolveShowcase(raw: unknown, candidates: ShowcaseItem[]): ShowcaseItem[] {
   const chosen = cleanShowcaseKeys(raw, candidates)
   if (chosen.length === 0) {
-    const trophies = candidates.filter((item) => item.kind === 'trophy')
+    // Sin repetir dibujo: un solo trofeo de liga por puesto (oro, plata, bronce).
+    const seenArt = new Set<string>()
+    const trophies = candidates.filter((item) => {
+      if (item.kind !== 'trophy' || seenArt.has(item.art)) return false
+      seenArt.add(item.art)
+      return true
+    })
     const achievements = candidates.filter((item) => item.kind === 'achievement')
     const picked = [...trophies.slice(0, 2), ...achievements].slice(0, SHOWCASE_MAX)
     return [...picked, ...trophies.slice(2)].slice(0, SHOWCASE_MAX)

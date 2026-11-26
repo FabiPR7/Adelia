@@ -144,7 +144,7 @@ export default function FrameCollection({
   const stageRef = useRef<HTMLElement>(null)
   const pick = (id: CardFrameDef['id']) => {
     setSelected(id)
-    if (typeof window === 'undefined' || window.innerWidth > 860) return
+    if (typeof window === 'undefined' || window.innerWidth > 560) return
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     stageRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
   }

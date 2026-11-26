@@ -79,10 +79,15 @@ export async function prepareRestaurantTheme(slug: string, previewId?: string | 
   const work = (async () => {
     const data = await loadPrestige(slug)
     const theme = themeForPrestige(data, previewId)
-    if (!theme) return
+    // Los trofeos de la vitrina también llegan ya cargados.
+    const trophies = (data?.showcaseItems ?? []).slice(0, 5).map((item) => preloadImage(item.art))
+    if (!theme) {
+      await Promise.all(trophies)
+      return
+    }
     // La escena del final se pide ya (sin esperarla): cuando bajes, estará cargada.
     void preloadImage(theme.art.scene)
-    await Promise.all([preloadImage(theme.art.corner), preloadImage(theme.art.feature), preloadImage(theme.art.divider)])
+    await Promise.all([preloadImage(theme.art.corner), preloadImage(theme.art.feature), preloadImage(theme.art.divider), ...trophies])
   })()
   await Promise.race([work, new Promise((resolve) => setTimeout(resolve, maxWaitMs))])
 }

@@ -197,7 +197,7 @@ export function ArenaRewards({
         <div className={styles.heroText}>
           <span className={styles.kicker}>Así te ven tus clientes</span>
           <h2>
-            {current === 'none' ? 'Tu tarjeta aún no tiene marco' : `Tarjeta de ${cardFrameName(current).toLowerCase()}`}
+            {current === 'none' ? 'Tu tarjeta aún no tiene marco' : `Marco «${cardFrameName(current)}»`}
           </h2>
           <p>
             Todo lo que ganas en Compite se ve fuera: en tu tarjeta de Explorar, en el mapa y en tu ficha. Cuanto más

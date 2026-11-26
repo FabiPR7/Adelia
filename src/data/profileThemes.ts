@@ -42,7 +42,7 @@ export interface ProfileTheme {
 export const PROFILE_THEMES: ProfileTheme[] = [
   {
     id: 'vineyard',
-    name: 'Viñedo',
+    name: 'Señor de las Viñas',
     frames: ['vineyard'],
     palette: {
       page: '#f6ece4',
@@ -64,7 +64,7 @@ export const PROFILE_THEMES: ProfileTheme[] = [
   },
   {
     id: 'christmas',
-    name: 'Navidad',
+    name: 'Banquete de Navidad',
     frames: ['christmas'],
     palette: {
       page: '#f3eee4',
@@ -86,7 +86,7 @@ export const PROFILE_THEMES: ProfileTheme[] = [
   },
   {
     id: 'champion',
-    name: 'Fuego de campeón',
+    name: 'Restaurante Ardiente',
     frames: ['champion'],
     palette: {
       page: '#f8eee2',
@@ -108,7 +108,7 @@ export const PROFILE_THEMES: ProfileTheme[] = [
   },
   {
     id: 'wood',
-    name: 'Madera',
+    name: 'Taberna de Roble',
     frames: ['wood'],
     palette: {
       page: '#f5ede3',
@@ -130,7 +130,7 @@ export const PROFILE_THEMES: ProfileTheme[] = [
   },
   {
     id: 'crown',
-    name: 'Corona',
+    name: 'Príncipe de la Comida',
     frames: ['crown'],
     palette: {
       page: '#f7f1ea',
@@ -152,7 +152,7 @@ export const PROFILE_THEMES: ProfileTheme[] = [
   },
   {
     id: 'ribbon',
-    name: 'Cinta dorada',
+    name: 'Lazo de Gala',
     frames: ['ribbon'],
     palette: {
       page: '#f4f0e8',
@@ -174,7 +174,7 @@ export const PROFILE_THEMES: ProfileTheme[] = [
   },
   {
     id: 'elegant',
-    name: 'Elegante',
+    name: 'Salón de Mármol',
     frames: ['elegant'],
     palette: {
       page: '#f3f1ec',
@@ -196,7 +196,7 @@ export const PROFILE_THEMES: ProfileTheme[] = [
   },
   {
     id: 'chef',
-    name: 'Chef',
+    name: 'Maestro de los Fogones',
     frames: ['chef'],
     palette: {
       page: '#f1efea',

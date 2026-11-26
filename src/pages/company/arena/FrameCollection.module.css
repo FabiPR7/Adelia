@@ -588,7 +588,25 @@
 
 /* ---------- Móvil ---------- */
 
+/* Tablet y ventanas estrechas: el probador sigue al lado de la lista (más estrecho). */
 @media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(210px, 250px) minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  }
+
+  /* Que se vean todos los filtros sin tener que deslizar. */
+  .filters {
+    flex-wrap: wrap;
+  }
+}
+
+/* Solo en móvil el probador va encima de la lista. */
+@media (max-width: 560px) {
   .layout {
     grid-template-columns: 1fr;
   }

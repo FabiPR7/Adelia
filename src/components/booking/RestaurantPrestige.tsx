@@ -32,7 +32,7 @@ function RestaurantPrestige({ slug, themed = false }: { slug: string; themed?: b
           {data.champion ? (
             <span className={frameStyles.championRibbon}>🔥 Campeón del mes</span>
           ) : frame !== 'none' ? (
-            `Tarjeta de ${cardFrameName(frame).toLowerCase()}`
+            `Marco «${cardFrameName(frame)}»`
           ) : null}
         </span>
       </div>
