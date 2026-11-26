@@ -1,10 +1,9 @@
 import { X } from 'lucide-react'
-import BadgeMedal from '../BadgeMedal'
 import { SHOWCASE_MAX, type ShowcaseItem } from '../../data/showcase'
 import styles from './ShowcaseShelf.module.css'
 
 /**
- * Vitrina: hasta 5 medallas (insignias y trofeos) sobre una balda, con su
+ * Vitrina: hasta 5 trofeos ilustrados sobre una balda, con su
  * nombre debajo. En el panel enseña los huecos libres y deja quitar piezas.
  */
 export default function ShowcaseShelf({
@@ -21,7 +20,7 @@ export default function ShowcaseShelf({
 }) {
   const slots = editable ? Math.max(SHOWCASE_MAX, items.length) : items.length
   if (slots === 0) return null
-  const medal = size === 'sm' ? 46 : 58
+  const medal = size === 'sm' ? 60 : 76
   return (
     <div className={`${styles.shelf} ${size === 'sm' ? styles.shelfSm : ''}`}>
       <ol className={styles.row} style={{ ['--slots' as string]: editable ? SHOWCASE_MAX : Math.max(items.length, 3) }}>
@@ -38,7 +37,7 @@ export default function ShowcaseShelf({
           return (
             <li key={item.key} className={`${styles.piece} ${styles[`tier_${item.tier}`]}`}>
               <span className={styles.medal}>
-                <BadgeMedal id={item.medal} tier={item.tier} size={medal} />
+                <img className={styles.art} src={item.art} alt={item.name} width={medal} height={medal} loading="lazy" />
                 {editable && onRemove ? (
                   <button
                     type="button"

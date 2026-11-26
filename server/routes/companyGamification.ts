@@ -10,6 +10,7 @@ import { computeCompanyBadges, loadCompanyHistory } from '../league/companyBadge
 import { SHOWCASE_MAX, cleanShowcaseKeys, normalizeShowcaseKey, showcaseCandidates } from '../../src/data/showcase.ts'
 import { isCardFrameId, publicCardFrame } from '../league/cardFrames.ts'
 import { frameChallengeProgress, frameHistoryFrom } from '../league/frameChallenges.ts'
+import { achievementsForCompany } from '../league/achievements.ts'
 import { ALL_FRAME_IDS, allGoldBadges, fullFrameCollection, isExampleAccount } from '../league/exampleAccount.ts'
 import { claimCardFrame, evaluateCardFrames, frameStatusViews, readFrameCollection, wearableFrames } from '../league/frameCollection.ts'
 import {
@@ -161,13 +162,15 @@ router.post('/gamification/showcase', async (req: Request, res: Response) => {
       return
     }
     // Solo lo que ya ha conseguido: no se puede presumir de lo que no se tiene.
-    const [rawBadges, trophies, statsSnap] = await Promise.all([
-      computeCompanyBadges(account.companyId),
+    const [trophies, statsSnap] = await Promise.all([
       trophiesForCompany(account.companyId).catch(() => []),
       companyGamificationRef(account.companyId).get(),
     ])
-    const badges = isExampleAccount(statsSnap.data()) ? allGoldBadges(rawBadges) : rawBadges
-    const showcase = cleanShowcaseKeys(wanted, showcaseCandidates(badges, trophies))
+    const achievements = await achievementsForCompany(account.companyId, {
+      trophies,
+      everything: isExampleAccount(statsSnap.data()),
+    })
+    const showcase = cleanShowcaseKeys(wanted, showcaseCandidates(achievements, trophies))
     await companyGamificationRef(account.companyId).set({ showcaseBadgeIds: showcase }, { merge: true })
     res.json({ showcase })
   } catch (error) {
@@ -274,7 +277,14 @@ router.get('/league', async (req: Request, res: Response) => {
     ])
     // El local de ejemplo (Carolina) lo tiene todo: insignias en oro y todos los marcos.
     const badges = example ? allGoldBadges(rawBadges) : rawBadges
-    const showcase = cleanShowcaseKeys(statsSnap.data()?.showcaseBadgeIds, showcaseCandidates(badges, trophies))
+    // Trofeos con ilustración (logros, cocina y liga) para la vitrina.
+    const achievements = history
+      ? await achievementsForCompany(account.companyId, { history, trophies, everything: example }).catch((achError) => {
+        console.error('achievements error:', achError)
+        return []
+      })
+      : []
+    const showcase = cleanShowcaseKeys(statsSnap.data()?.showcaseBadgeIds, showcaseCandidates(achievements, trophies))
     type Boards = Awaited<ReturnType<typeof computeLeague>> | null
     const shape = (boards: Boards, prevBoards: Boards) => boards?.map((board) => {
       const meIndex = board.entries.findIndex((entry) => entry.companyId === account.companyId)
@@ -332,6 +342,7 @@ router.get('/league', async (req: Request, res: Response) => {
       level: { level: level.level, title: level.title, xp, prestige: prestigeForLevel(level.level) },
       trophies,
       badges,
+      achievements,
       showcase,
       champion,
       unlockedFrames,

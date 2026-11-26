@@ -1,21 +1,22 @@
 /**
- * Vitrina del restaurante: hasta 5 piezas que lo representan (insignias y
- * trofeos del podio de su ciudad), en el orden que elige el local. La usan la
- * web y el servidor.
+ * Vitrina del restaurante: hasta 5 trofeos que lo representan (los de la liga
+ * de su ciudad y los logros con ilustración), en el orden que elige el local.
+ * La usan la web y el servidor.
  *
  * Cada pieza se guarda como una clave:
- *  - «badge:impecable»            → insignia (las antiguas, solo «impecable», también valen)
- *  - «trophy:2026-10:reservations» → trofeo del podio de su ciudad
+ *  - «ach:visits_1000»             → trofeo de logro (src/data/achievements.ts)
+ *  - «trophy:2026-10:reservations» → trofeo del podio de su ciudad en un mes
+ * Las claves antiguas («badge:…» o solo el id) ya no valen: se ignoran.
  */
+import { ACHIEVEMENT_BY_ID, achievementArt, type AchievementRarity } from './achievements'
 
 export const SHOWCASE_MAX = 5
 
 export type ShowcaseTier = 'gold' | 'silver' | 'bronze'
 
-export interface ShowcaseBadgeInput {
+export interface ShowcaseAchievementInput {
   id: string
-  name: string
-  tier: ShowcaseTier | null
+  earned: boolean
 }
 
 export interface ShowcaseTrophyInput {
@@ -27,16 +28,18 @@ export interface ShowcaseTrophyInput {
 
 export interface ShowcaseItem {
   key: string
-  kind: 'badge' | 'trophy'
-  /** Dibujo de la medalla: id de la insignia o «trophy». */
-  medal: string
+  kind: 'achievement' | 'trophy'
+  /** Ilustración del trofeo. */
+  art: string
+  rarity: AchievementRarity
+  /** Metal (para el color del texto). */
   tier: ShowcaseTier
   name: string
   detail: string
 }
 
-const TIER_LABEL: Record<ShowcaseTier, string> = { gold: 'Oro', silver: 'Plata', bronze: 'Bronce' }
-const TIER_ORDER: ShowcaseTier[] = ['gold', 'silver', 'bronze']
+const RARITY_ORDER: AchievementRarity[] = ['legendary', 'epic', 'rare', 'common']
+const RARITY_TIER: Record<AchievementRarity, ShowcaseTier> = { legendary: 'gold', epic: 'gold', rare: 'silver', common: 'bronze' }
 
 const LEAGUE_LABEL: Record<string, string> = {
   reservations: 'en reservas',
@@ -53,14 +56,14 @@ function monthLabel(month: string): string {
 }
 
 const rankTier = (rank: number): ShowcaseTier => (rank === 1 ? 'gold' : rank === 2 ? 'silver' : 'bronze')
+const rankRarity = (rank: number): AchievementRarity => (rank === 1 ? 'legendary' : rank === 2 ? 'epic' : 'rare')
 
-/** Pasa las claves antiguas (solo el id de la insignia) a «badge:id». */
+/** Clave válida o null (las antiguas de insignias ya no cuentan). */
 export function normalizeShowcaseKey(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const value = raw.trim()
-  if (/^badge:[a-z_]{2,40}$/.test(value)) return value
+  if (/^ach:[a-z0-9_]{2,40}$/.test(value)) return value
   if (/^trophy:\d{4}-\d{2}:[a-z_]{2,40}$/.test(value)) return value
-  if (/^[a-z_]{2,40}$/.test(value)) return `badge:${value}`
   return null
 }
 
@@ -68,31 +71,35 @@ export function trophyKey(trophy: ShowcaseTrophyInput): string {
   return `trophy:${trophy.month}:${trophy.league}`
 }
 
-/** Todo lo que el local puede poner en su vitrina: insignias conseguidas y trofeos del podio de su ciudad. */
-export function showcaseCandidates(badges: ShowcaseBadgeInput[], trophies: ShowcaseTrophyInput[]): ShowcaseItem[] {
+/** Todo lo que el local puede poner en su vitrina: trofeos de liga de su ciudad y logros conseguidos. */
+export function showcaseCandidates(achievements: ShowcaseAchievementInput[], trophies: ShowcaseTrophyInput[]): ShowcaseItem[] {
   const trophyItems = trophies
     .filter((trophy) => (trophy.scope ?? 'city') === 'city' && trophy.rank >= 1 && trophy.rank <= 3)
     .sort((a, b) => a.rank - b.rank || b.month.localeCompare(a.month))
     .map((trophy): ShowcaseItem => ({
       key: trophyKey(trophy),
       kind: 'trophy',
-      medal: 'trophy',
+      art: achievementArt(`league_${trophy.rank}`),
+      rarity: rankRarity(trophy.rank),
       tier: rankTier(trophy.rank),
       name: `${trophy.rank}.º ${LEAGUE_LABEL[trophy.league] ?? ''}`.trim(),
       detail: monthLabel(trophy.month),
     }))
-  const badgeItems = badges
-    .filter((badge): badge is ShowcaseBadgeInput & { tier: ShowcaseTier } => Boolean(badge.tier))
-    .sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier))
-    .map((badge): ShowcaseItem => ({
-      key: `badge:${badge.id}`,
-      kind: 'badge',
-      medal: badge.id,
-      tier: badge.tier,
-      name: badge.name,
-      detail: `Insignia de ${TIER_LABEL[badge.tier].toLowerCase()}`,
+  const achievementItems = achievements
+    .filter((item) => item.earned)
+    .map((item) => ACHIEVEMENT_BY_ID.get(item.id))
+    .filter((def): def is NonNullable<typeof def> => Boolean(def) && def!.group !== 'league')
+    .sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity))
+    .map((def): ShowcaseItem => ({
+      key: `ach:${def.id}`,
+      kind: 'achievement',
+      art: achievementArt(def.id),
+      rarity: def.rarity,
+      tier: RARITY_TIER[def.rarity],
+      name: def.name,
+      detail: def.unlock,
     }))
-  return [...trophyItems, ...badgeItems]
+  return [...trophyItems, ...achievementItems]
 }
 
 /** Las claves válidas (que aún tiene), sin repetir y como mucho 5, en su orden. */
@@ -104,16 +111,15 @@ export function cleanShowcaseKeys(raw: unknown, candidates: ShowcaseItem[]): str
 
 /**
  * Lo que se ve en la vitrina: lo que eligió el local o, si no eligió nada,
- * lo mejor que tiene (trofeos de oro primero).
+ * lo mejor que tiene (hasta 2 trofeos de liga y sus mejores logros).
  */
 export function resolveShowcase(raw: unknown, candidates: ShowcaseItem[]): ShowcaseItem[] {
   const chosen = cleanShowcaseKeys(raw, candidates)
   if (chosen.length === 0) {
-    // Variado: hasta 3 trofeos (los mejores) y sus insignias; si faltan, más trofeos.
     const trophies = candidates.filter((item) => item.kind === 'trophy')
-    const badges = candidates.filter((item) => item.kind === 'badge')
-    const picked = [...trophies.slice(0, 3), ...badges].slice(0, SHOWCASE_MAX)
-    return [...picked, ...trophies.slice(3)].slice(0, SHOWCASE_MAX)
+    const achievements = candidates.filter((item) => item.kind === 'achievement')
+    const picked = [...trophies.slice(0, 2), ...achievements].slice(0, SHOWCASE_MAX)
+    return [...picked, ...trophies.slice(2)].slice(0, SHOWCASE_MAX)
   }
   const byKey = new Map(candidates.map((item) => [item.key, item]))
   return chosen.map((key) => byKey.get(key)).filter((item): item is ShowcaseItem => Boolean(item))

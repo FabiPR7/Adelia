@@ -45,7 +45,7 @@ function RestaurantPrestige({ slug }: { slug: string }) {
 
   if (!data) return null
   // El servidor ya manda la vitrina resuelta; si es una versión anterior, se calcula aquí.
-  const items = data.showcaseItems ?? resolveShowcase(data.showcase, showcaseCandidates(data.badges, data.trophies))
+  const items = data.showcaseItems ?? resolveShowcase(data.showcase, showcaseCandidates([], data.trophies))
   const frame = cardFrameFor({ prestigeLevel: data.level, leagueChampion: data.champion, cardFrame: data.cardFrame })
   const frameClass = frame !== 'none' ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''
 

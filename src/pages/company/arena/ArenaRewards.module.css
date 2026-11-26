@@ -846,3 +846,10 @@
   font-size: 0.78rem !important;
   font-weight: 700;
 }
+
+/* Trofeos de la vitrina en la cabecera de Premios. */
+.heroTrophy {
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(60, 35, 10, 0.25));
+}

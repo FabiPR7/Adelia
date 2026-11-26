@@ -1,17 +1,42 @@
 import { useMemo, useState } from 'react'
-import { Check, Plus } from 'lucide-react'
-import BadgeMedal from '../../../components/BadgeMedal'
+import { Check, Lock, Plus, Trophy } from 'lucide-react'
 import ShowcaseShelf from '../../../components/showcase/ShowcaseShelf'
 import { useCompanyDemo } from '../../../context/CompanyDemoContext'
+import {
+  ACHIEVEMENTS,
+  ACHIEVEMENT_RARITY_LABEL,
+  achievementArt,
+  type AchievementRarity,
+} from '../../../data/achievements'
 import { SHOWCASE_MAX, cleanShowcaseKeys, showcaseCandidates } from '../../../data/showcase'
 import { saveCompanyShowcase, type CompanyLeagueView } from '../../../services/companyGamification'
 import { friendlyErrorMessage } from '../../../utils/friendlyError'
-import arenaStyles from './Arena.module.css'
+import { formatNumber } from '../../../utils/formatNumber'
 import styles from './ArenaShowcasePicker.module.css'
 
+type Filter = 'all' | 'earned' | 'locked'
+
+interface RoomItem {
+  /** Clave para la vitrina (solo los conseguidos). */
+  key: string | null
+  id: string
+  art: string
+  name: string
+  detail: string
+  rarity: AchievementRarity
+  earned: boolean
+  value: number
+  target: number
+  /** Trofeos de cocina sin el plato en la carta. */
+  needsDish?: boolean
+}
+
+const RARITY_ORDER: AchievementRarity[] = ['legendary', 'epic', 'rare', 'common']
+
 /**
- * «Tu vitrina»: el local elige hasta 5 insignias o trofeos que más le
- * representan. Se ven en su ficha, en el orden en que los pone.
+ * «Tu vitrina» + «Sala de trofeos»: arriba la balda con lo que luce en su ficha
+ * (hasta 5) y abajo todos los trofeos, los conseguidos en color y los que
+ * faltan en gris con su progreso.
  */
 export default function ArenaShowcasePicker({
   data,
@@ -23,11 +48,55 @@ export default function ArenaShowcasePicker({
   const demo = useCompanyDemo()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const candidates = useMemo(() => showcaseCandidates(data.badges ?? [], data.trophies), [data.badges, data.trophies])
+  const [filter, setFilter] = useState<Filter>('all')
+  const achievements = useMemo(() => data.achievements ?? [], [data.achievements])
+  const candidates = useMemo(() => showcaseCandidates(achievements, data.trophies), [achievements, data.trophies])
   const keys = cleanShowcaseKeys(data.showcase, candidates)
   const byKey = new Map(candidates.map((item) => [item.key, item]))
   const items = keys.map((key) => byKey.get(key)).filter((item): item is NonNullable<typeof item> => Boolean(item))
   const full = keys.length >= SHOWCASE_MAX
+
+  // Todos los trofeos de la sala.
+  const room = useMemo<RoomItem[]>(() => {
+    const status = new Map(achievements.map((item) => [item.id, item]))
+    const list: RoomItem[] = []
+    // Trofeos de la liga: uno por cada mes en el podio; si no tiene ninguno, el hueco en gris.
+    const leagueWon = candidates.filter((item) => item.kind === 'trophy')
+    for (const item of leagueWon) {
+      list.push({ key: item.key, id: item.key, art: item.art, name: item.name, detail: item.detail, rarity: item.rarity, earned: true, value: 1, target: 1 })
+    }
+    for (const def of ACHIEVEMENTS) {
+      if (def.group === 'league') {
+        const rank = Number(def.id.slice(-1))
+        if (leagueWon.some((item) => item.art === achievementArt(`league_${rank}`))) continue
+        list.push({ key: null, id: def.id, art: achievementArt(def.id), name: def.name, detail: def.unlock, rarity: def.rarity, earned: false, value: 0, target: 1 })
+        continue
+      }
+      const state = status.get(def.id)
+      const earned = state?.earned === true
+      list.push({
+        key: earned ? `ach:${def.id}` : null,
+        id: def.id,
+        art: achievementArt(def.id),
+        name: def.name,
+        detail: def.unlock,
+        rarity: def.rarity,
+        earned,
+        value: state?.value ?? 0,
+        target: state?.target ?? def.target ?? 1,
+        needsDish: def.group === 'cuisine' && !earned && state?.hasDish === false,
+      })
+    }
+    const ratio = (item: RoomItem) => (item.target > 0 ? item.value / item.target : 0)
+    return list.sort((a, b) =>
+      Number(b.earned) - Number(a.earned)
+      || (a.earned
+        ? RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity)
+        : ratio(b) - ratio(a)))
+  }, [achievements, candidates])
+
+  const earnedCount = room.filter((item) => item.earned).length
+  const visible = room.filter((item) => (filter === 'earned' ? item.earned : filter === 'locked' ? !item.earned : true))
 
   const save = async (next: string[]) => {
     setError(null)
@@ -55,70 +124,108 @@ export default function ArenaShowcasePicker({
       return
     }
     if (full) {
-      setError(`Tu vitrina ya tiene ${SHOWCASE_MAX}. Quita una pieza para poner otra.`)
+      setError(`Tu vitrina ya tiene ${SHOWCASE_MAX}. Quita un trofeo con la ✕ para poner otro.`)
       return
     }
     void save([...keys, key])
   }
 
   return (
-    <section className={`${arenaStyles.card} ${styles.picker}`}>
-      <div className={arenaStyles.cardHead}>
-        <span className={arenaStyles.kicker}>Tu vitrina</span>
-        <span className={arenaStyles.muted}>
-          {keys.length} de {SHOWCASE_MAX} · así la ven tus clientes en tu ficha
-        </span>
-      </div>
+    <section className={styles.room}>
+      <header className={styles.head}>
+        <div>
+          <span className={styles.kicker}>Tu vitrina</span>
+          <h3>Lo que ven tus clientes en tu ficha</h3>
+        </div>
+        <span className={styles.count}>{keys.length} / {SHOWCASE_MAX}</span>
+      </header>
 
       <div className={styles.stage}>
         <ShowcaseShelf items={items} editable onRemove={(key) => toggle(key)} />
       </div>
-
-      {keys.length === 0 ? (
-        <p className={styles.hint}>
-          Si no eliges nada, en tu ficha salen tus mejores trofeos e insignias. Elige abajo las que más te representan.
-        </p>
-      ) : null}
       {error ? (
         <p className={styles.error} role="alert">{error}</p>
+      ) : keys.length === 0 ? (
+        <p className={styles.hint}>Si no eliges nada, en tu ficha salen tus mejores trofeos. Toca abajo los que quieras lucir.</p>
       ) : full ? (
-        <p className={styles.hint}>Vitrina llena. Quita una pieza con la ✕ para poner otra.</p>
-      ) : null}
-
-      {candidates.length === 0 ? (
-        <p className={styles.hint}>
-          Aún no tienes insignias ni trofeos. Consigue tu primera insignia o sube al podio de tu ciudad y podrás lucirla aquí.
-        </p>
+        <p className={styles.hint}>Vitrina llena. Quita un trofeo con la ✕ para poner otro.</p>
       ) : (
-        <>
-          <h4 className={styles.subTitle}>Elige qué lucir</h4>
-          <ul className={styles.options}>
-            {candidates.map((item) => {
-              const on = keys.includes(item.key)
-              return (
-                <li key={item.key}>
-                  <button
-                    type="button"
-                    className={`${styles.option} ${on ? styles.optionOn : ''}`}
-                    aria-pressed={on}
-                    disabled={saving || (!on && full)}
-                    onClick={() => toggle(item.key)}
-                  >
-                    <BadgeMedal id={item.medal} tier={item.tier} size={38} />
-                    <span className={styles.optionText}>
-                      <strong>{item.name}</strong>
-                      <small>{item.detail}</small>
-                    </span>
-                    <span className={styles.optionState} aria-hidden="true">
-                      {on ? <Check size={15} /> : <Plus size={15} />}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </>
+        <p className={styles.hint}>Toca un trofeo conseguido para ponerlo o quitarlo.</p>
       )}
+
+      <div className={styles.roomHead}>
+        <h4><Trophy size={18} aria-hidden="true" /> Sala de trofeos</h4>
+        <span className={styles.roomCount}><b>{earnedCount}</b> / {room.length} conseguidos</span>
+      </div>
+      <div className={styles.filters} role="tablist" aria-label="Filtrar trofeos">
+        {([
+          ['all', 'Todos', room.length],
+          ['earned', 'Conseguidos', earnedCount],
+          ['locked', 'Por conseguir', room.length - earnedCount],
+        ] as const).map(([id, label, count]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={filter === id}
+            className={filter === id ? styles.filterOn : styles.filter}
+            onClick={() => setFilter(id)}
+          >
+            {label} <span>{count}</span>
+          </button>
+        ))}
+      </div>
+
+      <ul className={styles.grid}>
+        {visible.map((item) => {
+          const inShowcase = item.key ? keys.includes(item.key) : false
+          const pct = item.target > 0 ? Math.min(1, item.value / item.target) : 0
+          const content = (
+            <>
+              <span className={styles.artWrap}>
+                <img src={item.art} alt="" loading="lazy" className={styles.art} />
+              </span>
+              {inShowcase ? <span className={styles.badgeOn} aria-hidden="true"><Check size={12} /></span> : null}
+              {!item.earned ? <span className={styles.badgeLock} aria-hidden="true"><Lock size={11} /></span> : null}
+              <span className={styles.rarity}>{ACHIEVEMENT_RARITY_LABEL[item.rarity]}</span>
+              <strong className={styles.name}>{item.name}</strong>
+              <span className={styles.detail}>
+                {item.needsDish ? 'Añade el plato a tu carta' : item.detail}
+              </span>
+              {!item.earned && item.target > 1 ? (
+                <span className={styles.progress}>
+                  <span className={styles.bar} aria-hidden="true"><span style={{ transform: `scaleX(${pct})` }} /></span>
+                  <small>{formatNumber(Math.min(item.value, item.target))} / {formatNumber(item.target)}</small>
+                </span>
+              ) : null}
+              {item.earned && item.key ? (
+                <span className={inShowcase ? styles.actionOn : styles.action} aria-hidden="true">
+                  {inShowcase ? <><Check size={12} /> En vitrina</> : <><Plus size={12} /> Lucir</>}
+                </span>
+              ) : null}
+            </>
+          )
+          return (
+            <li key={item.id}>
+              {item.earned && item.key ? (
+                <button
+                  type="button"
+                  className={`${styles.tile} ${styles[`rarity_${item.rarity}`]} ${inShowcase ? styles.tileOn : ''}`}
+                  aria-pressed={inShowcase}
+                  disabled={saving || (!inShowcase && full)}
+                  onClick={() => toggle(item.key!)}
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className={`${styles.tile} ${styles[`rarity_${item.rarity}`]} ${styles.tileLocked}`}>
+                  {content}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

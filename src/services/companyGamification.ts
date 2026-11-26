@@ -203,10 +203,21 @@ export interface CompanyLeagueView {
   champion?: boolean
   /** Marcos que puede ponerse. */
   unlockedFrames?: string[]
+  /** Trofeos con ilustración (logros, cocina y liga) y su progreso. */
+  achievements?: AchievementStatusView[]
   /** Estado de cada marco de colección: suyo, por reclamar o por ganar (con su reto). */
   frames?: FrameStatusView[]
   /** Marco elegido (null = automático por nivel). */
   cardFrame?: string | null
+}
+
+export interface AchievementStatusView {
+  id: string
+  earned: boolean
+  value: number
+  target: number
+  times?: number
+  hasDish?: boolean
 }
 
 export interface FrameGoalView {
@@ -268,7 +279,8 @@ function demoLeague(): CompanyLeagueView {
     level: { level: 6, title: 'Estrella de la Villa', xp: 3926, prestige: { id: 'silver', label: 'Plata' } },
     trophies: [{ month: '2026-10', league: 'reservations', rank: 1, scope: 'city' }],
     badges: DEMO_BADGES,
-    showcase: ['trophy:2026-10:reservations', 'badge:leyenda', 'badge:impecable', 'badge:favorito'],
+    achievements: DEMO_ACHIEVEMENTS,
+    showcase: ['trophy:2026-10:reservations', 'ach:visits_1000', 'ach:wine', 'ach:five_stars_50', 'ach:regulars_50'],
     champion: true,
     unlockedFrames: ['bronze', 'silver', 'champion', ...DEMO_FRAMES.filter((frame) => frame.status === 'owned').map((frame) => frame.id)],
     frames: DEMO_FRAMES,
@@ -317,6 +329,27 @@ const DEMO_FRAMES: FrameStatusView[] = [
   demoFrame('cocktails', 'locked', [goal('Mesas de 6 o más', 6, 15)]),
   demoFrame('beer', 'locked', [goal('Cenas desde las 21:00', 18, 25)]),
 ]
+
+/** Trofeos de ejemplo: unos ganados y otros a medias. */
+const DEMO_ACHIEVEMENTS: AchievementStatusView[] = [
+  ['visits_100', 1240, 100], ['visits_500', 1240, 500], ['visits_1000', 1240, 1000], ['visits_5000', 1240, 5000],
+  ['reviews_10', 186, 10], ['reviews_50', 186, 50], ['reviews_200', 186, 200], ['five_stars_50', 61, 50],
+  ['replies_100', 74, 100], ['customers_100', 830, 100], ['customers_500', 830, 500], ['customers_1000', 830, 1000],
+  ['regulars_50', 92, 50], ['groups_50', 38, 50], ['qr_100', 412, 100], ['qr_1000', 412, 1000],
+  ['views_1000', 6200, 1000], ['views_10000', 6200, 10000], ['favorites_100', 133, 100], ['promos_100', 88, 100],
+].map(([id, value, target]): AchievementStatusView => ({ id: id as string, value: value as number, target: target as number, earned: (value as number) >= (target as number) }))
+  .concat(
+    ['kebab', 'pizza', 'burger', 'sushi', 'tacos', 'wine', 'beer', 'coffee', 'cocktails', 'tapas', 'paella', 'seafood', 'steak', 'pasta', 'dessert', 'veggie']
+      .map((id): AchievementStatusView => {
+        const hasDish = ['wine', 'tapas', 'paella', 'dessert', 'coffee', 'seafood'].includes(id)
+        return { id, value: 50, target: 50, hasDish, earned: hasDish }
+      }),
+    [
+      { id: 'league_1', value: 1, target: 1, times: 1, earned: true },
+      { id: 'league_2', value: 0, target: 1, times: 0, earned: false },
+      { id: 'league_3', value: 0, target: 1, times: 0, earned: false },
+    ],
+  )
 
 const DEMO_BADGES: CompanyBadgeView[] = [
   { id: 'centenario', name: 'Centenario', description: 'Asistencias en un solo mes', unit: 'asistencias en un mes', thresholds: [50, 100, 200], value: 94, tier: 'bronze', next: 100 },

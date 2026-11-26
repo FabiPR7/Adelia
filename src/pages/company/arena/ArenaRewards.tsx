@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { CalendarHeart, Gift, Search, Sparkles, Trophy, UtensilsCrossed } from 'lucide-react'
-import BadgeMedal from '../../../components/BadgeMedal'
 import FrameOrnaments from '../../../components/FrameOrnaments'
 import frameStyles from '../../../components/cardFrames.module.css'
 import { useAuth } from '../../../context/AuthContext'
@@ -150,7 +149,7 @@ export function ArenaRewards({
     }
   }
   // La vitrina tal como sale en la ficha (lo elegido o, si no hay nada elegido, lo mejor).
-  const showcase = resolveShowcase(data.showcase, showcaseCandidates(data.badges ?? [], data.trophies))
+  const showcase = resolveShowcase(data.showcase, showcaseCandidates(data.achievements ?? [], data.trophies))
 
   return (
     <>
@@ -172,7 +171,7 @@ export function ArenaRewards({
           {showcase.length > 0 ? (
             <div className={styles.heroBadges}>
               {showcase.map((item) => (
-                <BadgeMedal key={item.key} id={item.medal} tier={item.tier} size={40} label={item.name} />
+                <img key={item.key} className={styles.heroTrophy} src={item.art} alt={item.name} title={item.name} width={44} height={44} loading="lazy" />
               ))}
               <button type="button" className={styles.linkButton} onClick={onOpenShowcase}>
                 Cambiar tu vitrina

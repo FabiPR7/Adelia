@@ -9,6 +9,7 @@ import { mapPublicReview } from './public.ts'
 import { pickHighestRatedReview, type FeaturedReviewLike } from '../../src/utils/featuredReviewHighlight.ts'
 import { cleanShowcaseKeys, resolveShowcase, showcaseCandidates } from '../../src/data/showcase.ts'
 import { allGoldBadges, isExampleAccount } from '../league/exampleAccount.ts'
+import { achievementsForCompany } from '../league/achievements.ts'
 
 const router = Router()
 
@@ -259,7 +260,11 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
     const badges = isExampleAccount(statsSnap.data()) ? allGoldBadges(rawBadges) : rawBadges
     const earned = badges.filter((badge) => badge.tier)
     // La vitrina que eligió el local (si lo sigue teniendo); si no eligió, lo mejor que tiene.
-    const candidates = showcaseCandidates(badges, trophies)
+    const achievements = await achievementsForCompany(companyId, {
+      trophies,
+      everything: isExampleAccount(statsSnap.data()),
+    }).catch(() => [])
+    const candidates = showcaseCandidates(achievements, trophies)
     const chosenKeys = cleanShowcaseKeys(statsSnap.data()?.showcaseBadgeIds, candidates)
     const showcaseItems = resolveShowcase(statsSnap.data()?.showcaseBadgeIds, candidates)
     const level = getCompanyLevelForXp(Number(statsSnap.data()?.xp) || 0)

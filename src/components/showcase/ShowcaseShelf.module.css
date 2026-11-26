@@ -163,3 +163,32 @@
     transition: none;
   }
 }
+
+/* Imagen del trofeo sobre la balda. */
+.art {
+  display: block;
+  object-fit: contain;
+}
+
+/* Hueco libre del mismo alto que un trofeo. */
+.emptyMark {
+  width: 64px;
+  height: 76px;
+}
+
+.shelfSm .emptyMark {
+  width: 50px;
+  height: 60px;
+}
+
+@media (max-width: 520px) {
+  .art {
+    width: 58px;
+    height: 58px;
+  }
+
+  .emptyMark {
+    width: 46px;
+    height: 58px;
+  }
+}
