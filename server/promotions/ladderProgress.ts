@@ -101,3 +101,29 @@ export function reservationCountsForLadder(reservation: FirebaseFirestore.Docume
   const needsMinimum = typeof reservation.minimumSpendCents === 'number' && reservation.minimumSpendCents > 0
   return !needsMinimum || reservation.promotionVisitStatus === 'eligible'
 }
+
+/**
+ * Visitas que suman para una promo de «cada N visitas» (escalera de fidelidad).
+ * Sin tope al mes (un cliente fiel puede venir a diario), pero:
+ *  - solo visitas que ya pasaron (no reservas futuras marcadas de antemano);
+ *  - como mucho 1 al día por local (dos reservas el mismo día cuentan una);
+ *  - nunca en tu propio local (el dueño no puede ganarse sus promos).
+ */
+export function countLadderVisits(
+  reservations: FirebaseFirestore.DocumentData[],
+  companyId: string,
+  options: { ownerUid?: string; customerUid?: string; now?: number } = {},
+): number {
+  if (options.ownerUid && options.customerUid && options.ownerUid === options.customerUid) return 0
+  const now = options.now ?? Date.now()
+  const days = new Set<string>()
+  for (const reservation of reservations) {
+    if (reservation.companyId !== companyId || !reservationCountsForLadder(reservation)) continue
+    const start = reservation.startTime?.toDate?.() instanceof Date
+      ? (reservation.startTime.toDate() as Date)
+      : reservation.startTime instanceof Date ? reservation.startTime : null
+    if (!start || start.getTime() > now) continue
+    days.add(start.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }))
+  }
+  return days.size
+}

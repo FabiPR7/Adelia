@@ -9,7 +9,8 @@ import {
   getPromotionAvailability,
   type PromotionAvailability,
 } from '../promotions/promotionAvailability.ts'
-import { buildLadderState, reservationCountsForLadder, type LadderState } from '../promotions/ladderProgress.ts'
+import { buildLadderState, countLadderVisits, type LadderState } from '../promotions/ladderProgress.ts'
+import { loadOwners } from '../trust/visitTrust.ts'
 import { numberRecord } from '../gamification/inventory.ts'
 import { claimWindowError, countClaimsForPromotion, customerLimitMessage, isPromotionSoldOut } from '../promotions/customerPromotionRules.ts'
 
@@ -139,7 +140,7 @@ router.get('/ladders', async (req: Request, res: Response) => {
       (customer.emailVerified && customer.email
         ? reservationsBase.where('clientEmail', '==', customer.email)
         : reservationsBase.where('customerUid', '==', customer.uid))
-        .select('companyId', 'status', 'minimumSpendCents', 'promotionVisitStatus')
+        .select('companyId', 'status', 'minimumSpendCents', 'promotionVisitStatus', 'startTime')
         .limit(2000)
         .get(),
       adminDb.collection('users').doc(customer.uid).get(),
@@ -153,14 +154,23 @@ router.get('/ladders', async (req: Request, res: Response) => {
       ? state.activeLadderPromotionByCompany as Record<string, unknown>
       : {}
 
+    // Mismas reglas que el canje (countLadderVisits): visitas ya pasadas, 1 al día y nunca en tu propio local.
     const confirmedByCompany = new Map<string, number>()
     const pendingByCompany = new Map<string, number>()
+    const docsByCompany = new Map<string, FirebaseFirestore.DocumentData[]>()
     for (const doc of reservationsSnap.docs) {
       const data = doc.data()
       const companyId = typeof data.companyId === 'string' ? data.companyId : ''
       if (!companyId) continue
-      if (reservationCountsForLadder(data)) confirmedByCompany.set(companyId, (confirmedByCompany.get(companyId) ?? 0) + 1)
+      docsByCompany.set(companyId, [...(docsByCompany.get(companyId) ?? []), data])
       if (data.status === 'completed') pendingByCompany.set(companyId, (pendingByCompany.get(companyId) ?? 0) + 1)
+    }
+    const owners = await loadOwners(docsByCompany.keys())
+    for (const [companyId, docs] of docsByCompany) {
+      confirmedByCompany.set(companyId, countLadderVisits(docs, companyId, {
+        ownerUid: owners.get(companyId)?.ownerUid,
+        customerUid: customer.uid,
+      }))
     }
 
     const stepsByCompany = new Map<string, Array<{ id: string; requiredReservations: number | null }>>()

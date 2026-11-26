@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { PIN_ATTEMPTS_MESSAGE, takePromotionPinAttempt } from '../security/rateLimit.ts'
-import { reservationCountsForLadder, sortLadderSteps } from '../promotions/ladderProgress.ts'
+import { countLadderVisits, sortLadderSteps } from '../promotions/ladderProgress.ts'
 import { Router, type Request, type Response } from 'express'
 import { prepareMissionEvaluation, runMissionEngine } from '../gamification/missions/evaluate.ts'
 import { verifyCustomerUid } from '../auth/verifyRequest.ts'
@@ -599,10 +599,12 @@ router.get('/ladder-progress', async (req: Request, res: Response) => {
     const tokenCredits = numberRecord(current.tokenCreditsByCompany)[companyId] ?? 0
     // Misma regla que la app (countsForPromotionProgress): una reserva con gasto
     // mínimo solo suma si se validó que llegó a ese gasto.
-    const reservationCount = reservationsSnap.docs.filter((docSnap) => {
-      const reservation = docSnap.data()
-      return reservation.companyId === companyId && reservationCountsForLadder(reservation)
-    }).length
+    // Juego limpio: solo visitas ya pasadas, 1 al día y nunca en tu propio local.
+    const ladderOwner = (await adminDb.collection('companies').doc(companyId).get()).data()?.ownerUid
+    const reservationCount = countLadderVisits(reservationsSnap.docs.map((docSnap) => docSnap.data()), companyId, {
+      ownerUid: typeof ladderOwner === 'string' ? ladderOwner : undefined,
+      customerUid: customer.uid,
+    })
     const confirmedCount = reservationCount + tokenCredits
 
     const baselines = numberRecord(current.ladderBaselinesByCompany)
@@ -697,10 +699,12 @@ router.post('/claim-ladder', async (req: Request, res: Response) => {
 
     // Misma regla que la app (countsForPromotionProgress): una reserva con gasto
     // mínimo solo suma si se validó que llegó a ese gasto.
-    const reservationCount = reservationsSnap.docs.filter((docSnap) => {
-      const reservation = docSnap.data()
-      return reservation.companyId === companyId && reservationCountsForLadder(reservation)
-    }).length
+    // Juego limpio: solo visitas ya pasadas, 1 al día y nunca en tu propio local.
+    const ladderOwner = (await adminDb.collection('companies').doc(companyId).get()).data()?.ownerUid
+    const reservationCount = countLadderVisits(reservationsSnap.docs.map((docSnap) => docSnap.data()), companyId, {
+      ownerUid: typeof ladderOwner === 'string' ? ladderOwner : undefined,
+      customerUid: customer.uid,
+    })
     const required = Math.max(1, Math.trunc(numberValue(promotion.requiredReservations, 1)))
 
     const company = companySnap.data()!
