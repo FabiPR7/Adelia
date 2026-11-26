@@ -70,8 +70,8 @@
 
 /* La ficha en pequeño. */
 .ficha {
+  position: relative;
   width: min(100%, 230px);
-  overflow: hidden;
   border: 1px solid var(--a-border);
   border-radius: 18px;
   background: #f7f1ea;
@@ -87,6 +87,7 @@
   position: relative;
   aspect-ratio: 16 / 11;
   overflow: hidden;
+  border-radius: 17px 17px 0 0;
   background: linear-gradient(150deg, #8a4a34 0%, #4a2a20 100%);
 }
 
@@ -109,19 +110,22 @@
   background: linear-gradient(180deg, transparent 40%, rgba(15, 8, 4, 0.75) 100%);
 }
 
+/* Encima del borde dorado: la pieza tapa la esquina redondeada y sobresale un poco. */
 .fichaCornerL,
 .fichaCornerR {
   position: absolute;
-  top: -2px;
-  width: 44%;
+  z-index: 2;
+  top: -6px;
+  width: 46%;
   height: auto;
+  pointer-events: none;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
 }
 
-.fichaCornerL { left: -2px; }
+.fichaCornerL { left: -6px; }
 
 .fichaCornerR {
-  right: -2px;
+  right: -6px;
   transform: scaleX(-1);
 }
 

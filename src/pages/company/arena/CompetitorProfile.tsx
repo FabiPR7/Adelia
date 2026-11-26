@@ -78,15 +78,16 @@ function FichaPreview({
       <div className={styles.fichaHero}>
         {src ? <img src={src} alt="" className={styles.fichaPhoto} /> : null}
         <span className={styles.fichaShade} aria-hidden="true" />
-        {theme ? (
-          <>
-            <img src={theme.art.corner} alt="" className={styles.fichaCornerL} aria-hidden="true" />
-            <img src={theme.art.corner} alt="" className={styles.fichaCornerR} aria-hidden="true" />
-            <img src={theme.art.feature} alt="" className={styles.fichaFeature} aria-hidden="true" />
-          </>
-        ) : null}
+        {theme ? <img src={theme.art.feature} alt="" className={styles.fichaFeature} aria-hidden="true" /> : null}
         <span className={styles.fichaName}>{name}</span>
       </div>
+      {/* Las esquinas van encima del borde, como piezas del propio marco (sin recortar). */}
+      {theme ? (
+        <>
+          <img src={theme.art.corner} alt="" className={styles.fichaCornerL} aria-hidden="true" />
+          <img src={theme.art.corner} alt="" className={styles.fichaCornerR} aria-hidden="true" />
+        </>
+      ) : null}
       <div className={styles.fichaBody}>
         <span className={styles.fichaButton}>Reservar mesa</span>
         <span className={styles.fichaKicker}>Su vitrina</span>
