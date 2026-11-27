@@ -145,9 +145,11 @@ export function isValidMediaUrl(input: string): boolean {
     return false
   }
 
+  // Solo lo subido a nuestro almacén (Cloudinary): una imagen de otra web podría
+  // cambiarse después o registrar quién ve la ficha.
   try {
     const parsed = new URL(trimmed)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    return parsed.protocol === 'https:' && parsed.host === 'res.cloudinary.com'
   } catch {
     return false
   }

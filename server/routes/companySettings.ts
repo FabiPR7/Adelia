@@ -192,6 +192,34 @@ router.put('/:companyId/tables', async (req: Request<Params>, res: Response) => 
       }
     }
 
+    // No se borra una mesa con reservas por venir: se quedarían sin mesa y su
+    // hueco parecería libre. Primero hay que moverlas o cancelarlas.
+    const keptIds = new Set(tables.map((table) => table.id).filter(Boolean))
+    const removed = existing.docs.filter((item) => !keptIds.has(item.id))
+    if (removed.length > 0) {
+      const upcoming = await adminDb.collection('reservations')
+        .where('companyId', '==', companyId)
+        .where('startTime', '>=', Timestamp.now())
+        .limit(2000)
+        .get()
+      const removedIds = new Set(removed.map((item) => item.id))
+      const blocked = new Map<string, number>()
+      for (const doc of upcoming.docs) {
+        const data = doc.data()
+        if (data.status === 'cancelled' || !removedIds.has(String(data.tableId ?? ''))) continue
+        blocked.set(String(data.tableId), (blocked.get(String(data.tableId)) ?? 0) + 1)
+      }
+      if (blocked.size > 0) {
+        const names = removed
+          .filter((item) => blocked.has(item.id))
+          .map((item) => `«${String(item.data().name ?? 'Mesa')}» (${blocked.get(item.id)} ${blocked.get(item.id) === 1 ? 'reserva' : 'reservas'})`)
+        res.status(409).json({
+          error: `No se puede quitar ${names.join(', ')}: tiene reservas por venir. Muévelas a otra mesa o cancélalas antes.`,
+        })
+        return
+      }
+    }
+
     const batch = adminDb.batch()
     existing.docs.forEach((item) => batch.delete(item.ref))
     tables.forEach((table, index) => {
