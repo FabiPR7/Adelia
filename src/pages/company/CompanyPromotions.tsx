@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import { takeNewPromotionFormRequest } from './promotionFormRequest'
 import ImageUploader from '../../components/ImageUploader'
 import PromotionPhotoCollage from '../../components/promotions/PromotionPhotoCollage'
 import PromotionProductPicker from '../../components/promotions/PromotionProductPicker'
@@ -554,6 +555,12 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     setCreatedNotice(null)
     setDrawerOpen(true)
   }
+
+  // Venimos de «Crear una promo» (Arena): se abre el formulario nada más cargar.
+  useEffect(() => {
+    if (!loading && takeNewPromotionFormRequest()) openCreate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading])
 
   const closeDrawer = () => {
     setDrawerOpen(false)

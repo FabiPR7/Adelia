@@ -2151,8 +2151,10 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                 </>
               ) : null}
 
-              {nodeFormError ? <p className={styles.formError}>{nodeFormError}</p> : null}
             </div>
+
+            {/* Junto a los botones: al final del formulario no se veía sin bajar. */}
+            {nodeFormError ? <p className={`${styles.formError} ${styles.formErrorBar}`} role="alert">{nodeFormError}</p> : null}
 
             <div className={styles.modalActions}>
               {nodeForm.nodeType === 'product' ? (

@@ -20,6 +20,7 @@ import {
   type ArenaView,
 } from './arenaUtils'
 import styles from './Arena.module.css'
+import { requestNewPromotionForm } from '../promotionFormRequest'
 import { formatNumber } from '../../../utils/formatNumber'
 import { MiniThumb, TrophyTag } from './ArenaRewards'
 
@@ -195,7 +196,10 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
             <button type="button" className={styles.btnDark} onClick={() => onView('standings', star?.id)}>
               Ver la clasificación
             </button>
-            <button type="button" className={styles.btnOutline} onClick={() => onOpenTab('clients-promotions')}>
+            <button type="button" className={styles.btnOutline} onClick={() => {
+              requestNewPromotionForm()
+              onOpenTab('clients-promotions')
+            }}>
               Crear una promo
             </button>
           </div>

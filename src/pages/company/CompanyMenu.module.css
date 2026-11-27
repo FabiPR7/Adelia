@@ -2130,3 +2130,8 @@
   align-self: flex-start;
   margin-top: -0.25rem;
 }
+
+/* El aviso del formulario de la carta, pegado a los botones. */
+.formErrorBar {
+  margin: 0 1.25rem 0.5rem;
+}
