@@ -110,7 +110,6 @@ import {
 } from 'lucide-react'
 import {
   DEFAULT_DEPOSIT_CANCELLATION_HOURS,
-  formatDepositCancellationPolicy,
 } from '../../utils/reservationDeposit'
 import { resolveBrandedQrOptions } from '../../utils/qrBranding'
 import QrCustomizerModal from '../../components/QrCustomizerModal'
@@ -2134,7 +2133,10 @@ const CompanySettings = forwardRef(function CompanySettings(
                       <strong>{formatEuroCents(form.depositPerGuestCents * (form.depositMinPax + 5))}</strong>{' '}
                       de fianza ({formatEuroCents(form.depositPerGuestCents)} × {form.depositMinPax + 5}).
                       {form.depositCancellationHours ? (
-                        <> {formatDepositCancellationPolicy(form.depositCancellationHours)}</>
+                        <>
+                          {' '}Si el cliente cancela con al menos {form.depositCancellationHours}{' '}
+                          {form.depositCancellationHours === 1 ? 'hora' : 'horas'} de antelación, no se le cobra.
+                        </>
                       ) : null}
                     </p>
                   </div>

@@ -431,7 +431,7 @@ function CompanyReportsApp({ companyId }: CompanyReportsAppProps) {
               ) : (
                 <div className={styles.dailyChart} role="img" aria-label="Visitas por día">
                   {now.daily.map((point) => (
-                    <div key={point.day} className={styles.dailyCol} title={`Día ${Number(point.day.slice(8))}: ${point.views} visitas`}>
+                    <div key={point.day} className={styles.dailyCol} title={`Día ${Number(point.day.slice(8))}: ${point.views} ${point.views === 1 ? 'visita' : 'visitas'}`}>
                       <span className={styles.dailyTrack}>
                         <span
                           className={`${styles.dailyBar} ${bestDay?.day === point.day ? styles.dailyBarBest : ''}`}

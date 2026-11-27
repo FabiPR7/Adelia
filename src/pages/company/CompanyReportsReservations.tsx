@@ -293,7 +293,7 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
               suffix={current.total ? `· ${pct(current.cancelled)} %` : undefined}
               delta={computeDelta(current.cancelled, previous?.cancelled, true)}
               deltaLabel={prevLabel}
-              hint={current.noShows > 0 ? `${current.noShows} no vinieron` : undefined}
+              hint={current.noShows > 0 ? `${current.noShows} ${current.noShows === 1 ? 'no vino' : 'no vinieron'}` : undefined}
               tone={current.cancelled > 0 ? 'bad' : 'default'}
             />
           </KpiGrid>

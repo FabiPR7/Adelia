@@ -53,7 +53,11 @@ async function deleteExpiredQuery(
  * lo guarda en `companies/{id}/metrics/{yyyy-mm}.uniquesByDay.{yyyy-mm-dd}`.
  * Los contadores del informe se incrementan en vivo; "personas distintas" no se
  * puede hacer con `increment`, así que se calcula una vez al día aquí.
+ * Solo cuenta a quien entra de verdad (ficha, carta, promos, QR…): quien solo te
+ * vio de pasada en una búsqueda no es una visita.
  */
+const NOT_A_VISIT = new Set(['search_impression'])
+
 async function rollupAppEventUniques(): Promise<number> {
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
   const dayKey = yesterday.toISOString().slice(0, 10)
@@ -77,6 +81,9 @@ async function rollupAppEventUniques(): Promise<number> {
     }
     for (const docSnap of snap.docs) {
       const data = docSnap.data()
+      if (NOT_A_VISIT.has(String(data.type ?? ''))) {
+        continue
+      }
       const companyId = typeof data.companyId === 'string' ? data.companyId : ''
       const visitor = (typeof data.uid === 'string' && data.uid)
         || (typeof data.anonId === 'string' && data.anonId)

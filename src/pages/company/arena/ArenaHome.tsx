@@ -89,6 +89,11 @@ function heroMessage(board: LeagueBoardView | null, rivalsTotal: number) {
   )
 }
 
+/** «1 asistencias» → «1 asistencia», «1 premios» → «1 premio». */
+function singularUnit(display: string, unit: string): string {
+  return display.trim() === '1' && unit.endsWith('s') ? unit.slice(0, -1) : unit
+}
+
 export default function ArenaHome({ data, gamification, notifications, onView, onOpenTab }: ArenaHomeProps) {
   const left = useCountdown()
   const boards = data.city?.boards ?? data.spain.boards ?? []
@@ -178,7 +183,7 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
             </div>
             <div className={styles.countdown}>
               <span className={styles.heroKicker}>Cierra en</span>
-              <div className={styles.countdownRow} role="timer" aria-label={`Quedan ${left.days} días y ${left.hours} horas`}>
+              <div className={styles.countdownRow} role="timer" aria-label={`Quedan ${left.days} ${left.days === 1 ? 'día' : 'días'} y ${left.hours} ${left.hours === 1 ? 'hora' : 'horas'}`}>
                 <div className={styles.countdownCell}><strong>{String(left.days).padStart(2, '0')}</strong><span>DÍAS</span></div>
                 <div className={styles.countdownCell}><strong>{String(left.hours).padStart(2, '0')}</strong><span>HORAS</span></div>
                 <div className={styles.countdownCell}><strong>{String(left.minutes).padStart(2, '0')}</strong><span>MIN</span></div>
@@ -261,7 +266,7 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
               </span>
               <span className={styles.leagueRank}>{board.me ? <>{board.me.rank}<sup className={styles.ordinal}>º</sup></> : '—'}</span>
               <span className={styles.leagueValue}>
-                {board.me ? `${board.me.display}${board.id === 'rating' || board.id === 'rising' ? '' : ` ${board.unit}`}` : 'Sin puntuar aún'}
+                {board.me ? `${board.me.display}${board.id === 'rating' || board.id === 'rising' ? '' : ` ${singularUnit(board.me.display, board.unit)}`}` : 'Sin puntuar aún'}
               </span>
               <span className={styles.leagueGap}>
                 {board.ahead

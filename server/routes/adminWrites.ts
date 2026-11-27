@@ -160,7 +160,7 @@ router.post('/companies/:id/must-change-password', async (req: Request, res: Res
 
 /**
  * Regala un marco de tarjeta: a un local (companyId) o a todos (all: true).
- * Le llega un aviso para reclamarlo en Compite › Premios.
+ * Le llega un aviso para reclamarlo en Compite › Perfil competidor.
  */
 router.post('/card-frames/gift', async (req: Request, res: Response) => {
   try {

@@ -326,21 +326,23 @@ export default function PublicRestaurantReviews({
 
   const summarySlots = getAdelinaSlotStates(stats.averageRating, stats.reviewCount)
   // Las reseñas de quien has bloqueado no te salen.
-  const { user } = useAuth()
+  // Solo los clientes bloquean (un restaurante con sesión abierta no tiene lista).
+  const { user, profile } = useAuth()
+  const blockerUid = profile?.role === 'customer' ? user?.uid : undefined
   const [blockedIds, setBlockedIds] = useState<Set<string>>(() => new Set())
   useEffect(() => {
-    if (!user) {
+    if (!blockerUid) {
       setBlockedIds(new Set())
       return
     }
     let cancelled = false
-    void fetchBlockedIds(user.uid).then((ids) => {
+    void fetchBlockedIds(blockerUid).then((ids) => {
       if (!cancelled) setBlockedIds(ids)
     })
     return () => {
       cancelled = true
     }
-  }, [user])
+  }, [blockerUid])
   const visibleReviews = useMemo(
     () => reviews.filter((review) => !blockedIds.has(review.id) && review.id !== hiddenReviewId),
     [reviews, blockedIds, hiddenReviewId],

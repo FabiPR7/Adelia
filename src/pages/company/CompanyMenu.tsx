@@ -1194,7 +1194,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                         {' · '}
                         {hasMenuPdf(board)
                           ? 'PDF'
-                          : `${productsByBoard.get(board.id) ?? 0} productos`}
+                          : `${productsByBoard.get(board.id) ?? 0} ${(productsByBoard.get(board.id) ?? 0) === 1 ? 'producto' : 'productos'}`}
                       </span>
                     </span>
                   </button>
@@ -1342,7 +1342,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
 
                 <p className={styles.editorMeta}>
                   {hasMenuPdf(selectedBoard)
-                    ? `Se muestra el PDF «${selectedBoard.pdfFileName || 'Carta.pdf'}» · ${boardProductCount} productos para reseñas y promociones`
+                    ? `Se muestra el PDF «${selectedBoard.pdfFileName || 'Carta.pdf'}» · ${boardProductCount} ${boardProductCount === 1 ? 'producto' : 'productos'} para reseñas y promociones`
                     : `${boardFamilyCount} ${boardFamilyCount === 1 ? 'familia' : 'familias'} · ${boardProductCount} ${boardProductCount === 1 ? 'producto' : 'productos'}`}
                 </p>
                 {qrScanCounts ? (

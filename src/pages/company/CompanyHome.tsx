@@ -326,7 +326,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
             <div>
               <h2 className={styles.cardTitle}>Servicio de hoy</h2>
               <span className={styles.cardMeta}>
-                {data.todayActive.length} {data.todayActive.length === 1 ? 'reserva' : 'reservas'} · {data.guestsToday} comensales
+                {data.todayActive.length} {data.todayActive.length === 1 ? 'reserva' : 'reservas'} · {data.guestsToday} {data.guestsToday === 1 ? 'comensal' : 'comensales'}
               </span>
             </div>
             <button type="button" className={styles.linkButton} onClick={() => onOpenTab('reservations')}>
@@ -417,7 +417,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
           <section className={styles.card}>
             <div className={styles.cardHeadInline}>
               <h2 className={styles.cardTitle}>Esta semana</h2>
-              <span className={styles.cardMeta}>{data.weekTotal} reservas</span>
+              <span className={styles.cardMeta}>{data.weekTotal} {data.weekTotal === 1 ? 'reserva' : 'reservas'}</span>
             </div>
             <div className={styles.chart} role="img" aria-label={`Reservas por día: ${data.week.map((day) => `${day.label} ${day.count}`).join(', ')}`}>
               {data.week.map((day) => (
@@ -449,7 +449,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
                 <li key={promo.id} className={styles.promo}>
                   <div className={styles.promoHead}>
                     <span className={styles.promoName}>{promo.title}</span>
-                    <span className={styles.promoCount}>{promo.max ? `${promo.used} / ${promo.max}` : `${promo.used} usos`}</span>
+                    <span className={styles.promoCount}>{promo.max ? `${promo.used} / ${promo.max}` : `${promo.used} ${promo.used === 1 ? 'uso' : 'usos'}`}</span>
                   </div>
                   {promo.max ? (
                     <div className={styles.progress} aria-hidden="true">
@@ -485,7 +485,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
             <h2 className={styles.cardTitle}>Reseñas</h2>
             <span className={styles.cardMeta}>
               {data.average != null
-                ? `${data.average.toLocaleString('es-ES', { maximumFractionDigits: 1 })} de media · ${reviews.length}`
+                ? `${data.average.toLocaleString('es-ES', { maximumFractionDigits: 1 })} de media · ${reviews.length} ${reviews.length === 1 ? 'reseña' : 'reseñas'}`
                 : 'Sin reseñas'}
             </span>
           </div>

@@ -240,13 +240,15 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
 
           return true
         })
-        .map((reservation) => reservation.tableId),
+        .map((reservation) => reservation.tableId)
+        // Las reservas sin mesa asignada no son una opción del filtro.
+        .filter(Boolean),
     )
 
     return [...tableIds]
       .map((tableId) => ({
         id: tableId,
-        name: tableMeta[tableId]?.name ?? 'Mesa',
+        name: tableMeta[tableId]?.name ?? 'Mesa eliminada',
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'))
   }, [clientReservations, reservationDateFilter, reservationTimeFilter, tableMeta])
@@ -503,7 +505,7 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
                   <dd>{stats.total}</dd>
                 </div>
                 <div className={styles.stat}>
-                  <dt>Vino</dt>
+                  <dt>Asistió</dt>
                   <dd>{stats.visits}</dd>
                 </div>
                 <div className={styles.stat}>

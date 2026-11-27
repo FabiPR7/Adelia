@@ -7,7 +7,7 @@ const GIFTABLE = CARD_FRAMES.filter((frame) => frame.kind === 'collection')
 
 /**
  * Regalar un marco de tarjeta: al local le llega un aviso y lo reclama en
- * Compite › Premios. Se puede regalar a este local o a todos.
+ * Compite › Perfil competidor. Se puede regalar a este local o a todos.
  */
 export default function AdminFrameGift({ companyId }: { companyId: string }) {
   const [frameId, setFrameId] = useState<string>(GIFTABLE[0]?.id ?? '')
@@ -64,7 +64,7 @@ export default function AdminFrameGift({ companyId }: { companyId: string }) {
           Regalar a todos
         </button>
       </div>
-      {message ? <p className={styles.hint} role="status">{message}</p> : <p className={styles.hint}>Le llega un aviso para reclamarlo en Compite › Premios.</p>}
+      {message ? <p className={styles.hint} role="status">{message}</p> : <p className={styles.hint}>Le llega un aviso para reclamarlo en Compite › Perfil competidor.</p>}
     </fieldset>
   )
 }

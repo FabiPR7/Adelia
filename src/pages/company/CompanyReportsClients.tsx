@@ -282,7 +282,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
             <ReportCard icon={UsersRound} title="Frecuencia de visita" subtitle="Cuántas veces reserva cada cliente">
               <ReservationWeekdayChart data={frequencyData} />
             </ReportCard>
-            <ReportCard icon={Hourglass} title="Recencia" subtitle="Hace cuánto volvieron los recurrentes">
+            <ReportCard icon={Hourglass} title="Última visita" subtitle="Cuándo vino por última vez cada cliente que ya te conocía">
               <ReservationWeekdayChart data={recencyData} />
             </ReportCard>
             <ReportCard

@@ -2,6 +2,7 @@ import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestor
 import { db } from '../config/firebase'
 import { getIdToken } from './auth'
 import type { CompanyNotification } from '../types/companyNotifications'
+import { CARD_FRAMES, cardFrameName, type CardFrameId } from '../data/cardFrames'
 import type { CompanyGamificationState, CompanyRankingEntry } from '../types/companyGamification'
 import type { GamificationLevel } from '../types/gamification'
 import {
@@ -46,19 +47,40 @@ function mapNotification(id: string, data: Record<string, unknown>): CompanyNoti
       ? data.readAt
       : null
 
+  const type = data.type as CompanyNotification['type']
+  const extra = (data.data as Record<string, unknown>) ?? {}
   return {
     id,
-    type: data.type as CompanyNotification['type'],
-    title: String(data.title ?? ''),
-    body: String(data.body ?? ''),
+    type,
+    ...frameNoticeText(type, extra, String(data.title ?? ''), String(data.body ?? '')),
     icon: String(data.icon ?? '🔔'),
     read: data.read === true,
     readAt,
     createdAt,
     actionTab: typeof data.actionTab === 'string' ? data.actionTab : 'compite-missions',
     actionLabel: typeof data.actionLabel === 'string' ? data.actionLabel : null,
-    data: (data.data as Record<string, unknown>) ?? {},
+    data: extra,
     dedupeKey: String(data.dedupeKey ?? id),
+  }
+}
+
+/**
+ * Avisos de marcos guardados antes de que cambiaran los nombres de los marcos
+ * y de que «Premios» pasara a «Perfil competidor»: se enseñan al día.
+ */
+function frameNoticeText(
+  type: string,
+  extra: Record<string, unknown>,
+  title: string,
+  body: string,
+): { title: string; body: string } {
+  if (type !== 'frame_earned' && type !== 'frame_gift') return { title, body }
+  const frameId = typeof extra.frameId === 'string' ? extra.frameId : ''
+  const known = CARD_FRAMES.some((frame) => frame.id === frameId)
+  const name = known ? cardFrameName(frameId as CardFrameId) : null
+  return {
+    title: name ? title.replace(/«[^»]*»/, `«${name}»`) : title,
+    body: body.replace('Compite › Premios', 'Compite › Perfil competidor'),
   }
 }
 
@@ -117,7 +139,7 @@ export async function markAllCompanyNotificationsRead(): Promise<void> {
   await companyApi('/notifications/read-all', 'POST')
 }
 
-export async function syncCompanyGamification(): Promise<{
+export async function syncCompanyGamification(options: { fresh?: boolean } = {}): Promise<{
   state: CompanyGamificationState
   level: GamificationLevel
   xpToNext: number | null
@@ -125,11 +147,29 @@ export async function syncCompanyGamification(): Promise<{
   if (isCompanyDemoSession()) {
     return getDemoGamificationSync()
   }
-  return companyApi('/gamification/sync', 'POST')
+  // Varias piezas del panel la piden a la vez al entrar en Compite (y cada una
+  // lee en el servidor reservas, reseñas y promos): se comparte la que está en
+  // marcha y se reutiliza unos segundos. Tras un cambio (reserva confirmada,
+  // reseña respondida) se pide siempre de nuevo con `fresh`.
+  const now = Date.now()
+  if (!options.fresh && syncInFlight && now - syncStartedAt < SYNC_REUSE_MS) {
+    return syncInFlight
+  }
+  syncStartedAt = now
+  const request = companyApi<Awaited<ReturnType<typeof syncCompanyGamification>>>('/gamification/sync', 'POST')
+  syncInFlight = request
+  request.catch(() => {
+    if (syncInFlight === request) syncInFlight = null
+  })
+  return request
 }
 
+const SYNC_REUSE_MS = 10_000
+let syncInFlight: ReturnType<typeof syncCompanyGamification> | null = null
+let syncStartedAt = 0
+
 export function pingCompanyGamification(): void {
-  void syncCompanyGamification().catch(() => undefined)
+  void syncCompanyGamification({ fresh: true }).catch(() => undefined)
 }
 
 export async function fetchCompanyRanking(): Promise<{

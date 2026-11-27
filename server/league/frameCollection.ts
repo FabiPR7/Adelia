@@ -128,10 +128,10 @@ async function notifyFrame(companyId: string, id: CardFrameId, record: FrameReco
     type: gift ? 'frame_gift' : 'frame_earned',
     title: gift ? `Te regalamos el marco «${frameName(id)}»` : `¡Has ganado el marco «${frameName(id)}»!`,
     body: gift
-      ? `${record.note ?? 'Un regalo de Adelia'}. Reclámalo en Compite › Premios y póntelo en tu tarjeta.`
-      : 'Has completado su reto. Reclámalo en Compite › Premios y luce el marco en tu tarjeta.',
+      ? `${record.note ?? 'Un regalo de Adelia'}. Reclámalo en Compite › Perfil competidor y póntelo en tu tarjeta.`
+      : 'Has completado su reto. Reclámalo en Compite › Perfil competidor y luce el marco en tu tarjeta.',
     icon: gift ? '🎁' : '🖼️',
-    actionTab: 'compite-rewards',
+    actionTab: 'compite-profile',
     actionLabel: 'Reclamar',
     dedupeKey: `frame:${id}:${record.earnedAt}`,
     data: { frameId: id, source: record.source },
