@@ -5,6 +5,7 @@ import { ensureCompanyOwner } from '../auth/verifyRequest.ts'
 import { mapPromotion, serializePromotion } from '../../src/utils/promotionSerialize.ts'
 import { buildPromotionProductRefs } from '../../src/utils/promotionOffer.ts'
 import { validatePromotionInput } from '../../src/types/company.ts'
+import { parseStoredPlanId, planAllowsPromoType, planMaxPromosOfType } from '../company/planLimits.ts'
 import type { MenuNode, PromotionInput } from '../../src/types/company.ts'
 
 // Promociones del local desde el panel. El servidor comprueba que eres el dueño,
@@ -57,11 +58,49 @@ function parseInput(body: unknown): PromotionInput | null {
   }
 }
 
+/**
+ * Lo que permite el plan del local (tipos de promo y cuántas de cada tipo). El
+ * panel ya lo avisa; aquí es la regla, para que no se pueda saltar llamando a la API.
+ *  - Crear: no pasar del máximo de ese tipo (contando activas y pausadas, como el panel).
+ *  - Activar: que su tipo entre en el plan y no pasar del máximo de activas de ese tipo.
+ */
+async function planError(
+  companyId: string,
+  type: string,
+  existing: Array<{ id: string; type: string; active: boolean }>,
+  check: { creating?: boolean; activatingId?: string | null },
+): Promise<string | null> {
+  const companySnap = await adminDb.collection('companies').doc(companyId).get()
+  const planId = parseStoredPlanId(companySnap.data()?.planId)
+  if (!planAllowsPromoType(planId, type)) return 'Este tipo de promoción no está incluido en tu plan.'
+  const max = planMaxPromosOfType(planId, type)
+  if (max == null) return null
+  if (check.creating && existing.filter((item) => item.type === type).length >= max) {
+    return `Tu plan permite ${max} ${max === 1 ? 'promoción' : 'promociones'} de este tipo. Mejora tu plan o borra alguna.`
+  }
+  if (check.activatingId) {
+    const activeOfType = existing.filter((item) => item.type === type && item.active && item.id !== check.activatingId).length
+    if (activeOfType >= max) {
+      return `Tu plan permite ${max} ${max === 1 ? 'promoción activa' : 'promociones activas'} de este tipo. Pausa otra o mejora tu plan.`
+    }
+  }
+  return null
+}
+
 async function validate(companyId: string, input: PromotionInput, editingId: string | null): Promise<string | null> {
   const snap = await promotions(companyId).limit(MAX_PROMOTIONS + 1).get()
   if (!editingId && snap.size >= MAX_PROMOTIONS) return 'Has llegado al máximo de promociones.'
   const existing = snap.docs.map((item) => mapPromotion(item.id, companyId, item.data() as Record<string, unknown>))
-  return validatePromotionInput(input, existing, editingId)
+  const ruleError = validatePromotionInput(input, existing, editingId)
+  if (ruleError) return ruleError
+  const previous = editingId ? existing.find((item) => item.id === editingId) : null
+  return planError(companyId, input.type, existing, {
+    creating: !editingId,
+    // Al editar solo cuenta si queda activa y antes no lo estaba o cambia de tipo.
+    activatingId: input.active && (!previous || !previous.active || previous.type !== input.type)
+      ? (editingId ?? '__nueva__')
+      : null,
+  })
 }
 
 router.post('/:companyId/promotions', async (req: Request<Params>, res: Response) => {
@@ -128,6 +167,20 @@ router.patch('/:companyId/promotions/:promotionId/active', async (req: Request<P
     if (!idOk(promotionId) || typeof active !== 'boolean') {
       res.status(400).json({ error: 'Datos no válidos.' })
       return
+    }
+    if (active) {
+      const snap = await promotions(companyId).limit(MAX_PROMOTIONS + 1).get()
+      const existing = snap.docs.map((item) => mapPromotion(item.id, companyId, item.data() as Record<string, unknown>))
+      const target = existing.find((item) => item.id === promotionId)
+      if (!target) {
+        res.status(404).json({ error: 'Promoción no encontrada.' })
+        return
+      }
+      const error = await planError(companyId, target.type, existing, { activatingId: promotionId })
+      if (error) {
+        res.status(403).json({ error })
+        return
+      }
     }
     await promotions(companyId).doc(promotionId).update({ active, updatedAt: FieldValue.serverTimestamp() })
     res.json({ ok: true })

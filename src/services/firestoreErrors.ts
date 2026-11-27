@@ -17,17 +17,21 @@ export function getFirestoreErrorMessage(
   ) {
     if (error.code === 'permission-denied') {
       return context === 'save'
-        ? 'Sin permiso para guardar. Publica las reglas en la base de datos «adelia» (Firebase Console → Firestore → adelia → Reglas).'
-        : 'Sin permiso para leer Firestore. Revisa las reglas en Firebase Console.'
+        ? 'No tienes permiso para guardar esto. Cierra sesión y vuelve a entrar; si sigue igual, escríbenos.'
+        : 'No tienes permiso para ver esto. Cierra sesión y vuelve a entrar; si sigue igual, escríbenos.'
     }
 
     if (error.code === 'unavailable' || error.code === 'not-found') {
-      return 'Firestore no está disponible. Crea la base de datos «adelia» y ejecuta npm run seed.'
+      return 'No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo.'
     }
   }
 
-  if (error instanceof Error && error.message.trim()) {
+  // Los mensajes propios (en español) se enseñan tal cual; los técnicos, no.
+  if (error instanceof Error && error.message.trim() && !/firebase|firestore|failed to fetch|network|internal|permission/i.test(error.message)) {
     return error.message
+  }
+  if (error instanceof Error && /failed to fetch|network/i.test(error.message)) {
+    return 'No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo.'
   }
 
   return context === 'save'

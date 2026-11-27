@@ -27,7 +27,7 @@ function parseErrorPayload(text: string, status: number, fallback: string): stri
   }
 
   if (status === 404 || text.trim().startsWith('<')) {
-    return 'El servidor local no tiene la ruta del reto. Para npm run dev y vuélvelo a arrancar.'
+    return 'Los retos no están disponibles ahora mismo. Inténtalo en un rato.'
   }
   if (status >= 500) {
     return `${fallback} (${status})`
@@ -45,7 +45,7 @@ async function readChallenge(response: Response, fallback: string): Promise<Rese
     throw new Error(parseErrorPayload(text, response.status, fallback))
   }
   if (text.trim().startsWith('<')) {
-    throw new Error('El servidor local no tiene la ruta del reto. Para npm run dev y vuélvelo a arrancar.')
+    throw new Error('Los retos no están disponibles ahora mismo. Inténtalo en un rato.')
   }
   try {
     const data = JSON.parse(text) as { challenge?: ReservationChallenge }
@@ -193,7 +193,7 @@ export async function createReservationChallenge(reservationId: string): Promise
       body: JSON.stringify({ reservationId }),
     })
   } catch {
-    throw new Error('No se pudo conectar con el servidor. ¿Está en marcha npm run dev?')
+    throw new Error('No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo.')
   }
   return readChallenge(response, 'No se pudo enviar el reto.')
 }
