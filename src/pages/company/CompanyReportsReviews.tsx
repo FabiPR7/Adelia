@@ -18,7 +18,8 @@ import {
   reportStyles as styles,
   TableCard,
 } from '../../components/reports/ReportKit'
-import { getCompanyReviews } from '../../services/companyReviews'
+import { getCompanyReviewsInRange } from '../../services/companyReviews'
+import { reportYearOptions } from '../../services/firestoreQuery'
 import { getFirestoreErrorMessage } from '../../services/firestore'
 import type { CompanyReview } from '../../types/review'
 import { cleanReviewExcerpt } from '../../utils/reviewCommentTags'
@@ -37,7 +38,6 @@ import {
   filterReviewsInRange,
   formatReportPeriodLabel,
   getReportDateRange,
-  getReviewReportYears,
   type ReportPeriodConfig,
 } from '../../utils/reviewReports'
 
@@ -74,26 +74,32 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
   const [sort, setSort] = useState<SortState>({ key: 'date', direction: 'desc' })
   const [query, setQuery] = useState('')
 
+  // Se leen las reseñas del periodo y del anterior (para comparar): antes eran
+  // solo las 60 últimas y el trimestre o el año salían cortos en locales grandes.
   const loadReviews = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      setReviews(await getCompanyReviews(companyId))
+      const current = getReportDateRange(config)
+      const previous = config.granularity === 'annual'
+        ? { ...config, year: config.year - 1 }
+        : previousPeriodConfig(config)
+      const from = previous ? getReportDateRange(previous).start : current.start
+      setReviews(await getCompanyReviewsInRange(companyId, from, new Date(current.end.getTime() + 1)))
     } catch (err) {
       setError(getFirestoreErrorMessage(err))
     } finally {
       setLoading(false)
     }
-  }, [companyId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId, config.granularity, config.year, config.month, config.quarter])
 
   useEffect(() => {
     void loadReviews()
   }, [loadReviews])
 
-  const availableYears = useMemo(() => {
-    const years = getReviewReportYears(reviews)
-    return years.length > 0 ? years : [new Date().getFullYear()]
-  }, [reviews])
+  // Todos los años del selector (antes salían solo los de las reseñas cargadas).
+  const availableYears = useMemo(() => reportYearOptions(), [])
 
   useEffect(() => {
     if (!availableYears.includes(config.year)) {

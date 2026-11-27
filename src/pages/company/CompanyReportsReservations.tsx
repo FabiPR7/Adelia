@@ -32,6 +32,7 @@ import {
   TableCard,
 } from '../../components/reports/ReportKit'
 import { getFirestoreErrorMessage, getReservationsByCompany } from '../../services/firestore'
+import { fetchYearReservationsForReports } from '../../services/companyReports'
 import { COMPANY_RESERVATION_RANGE_LIMIT, reportYearOptions } from '../../services/firestoreQuery'
 import type { Reservation } from '../../types'
 import { formatDateSpanish, formatTimeSpanish } from '../../utils/helpers'
@@ -126,9 +127,20 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
       const previous = previousPeriodConfig(config)
       const from = previous ? getReportDateRange(previous).start : current.start
       const to = new Date(current.end.getTime() + 1)
-      const data = await getReservationsByCompany(companyId, { from, to })
-      setReservations(data)
-      setTruncated(data.length >= COMPANY_RESERVATION_RANGE_LIMIT)
+      if (config.granularity === 'monthly') {
+        const data = await getReservationsByCompany(companyId, { from, to })
+        setReservations(data)
+        setTruncated(data.length >= COMPANY_RESERVATION_RANGE_LIMIT)
+      } else {
+        // Trimestre y año: el servidor lee los años enteros por páginas (sin el tope
+        // de 800, que antes dejaba fuera el periodo actual en locales con mucho
+        // movimiento) y los guarda 5 minutos.
+        const years = [...new Set([from.getFullYear(), current.end.getFullYear()])]
+        const results = await Promise.all(years.map((year) => fetchYearReservationsForReports(companyId, year)))
+        const byId = new Map(results.flatMap((result) => result.reservations).map((row) => [row.id, row]))
+        setReservations([...byId.values()].filter((row) => row.startTime >= from && row.startTime < to))
+        setTruncated(results.some((result) => result.truncated))
+      }
     } catch (err) {
       setError(getFirestoreErrorMessage(err))
     } finally {
