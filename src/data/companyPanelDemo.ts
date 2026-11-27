@@ -909,8 +909,8 @@ export function getDemoPinSettings(): PromotionPinSettings {
 export function getDemoEmailPreview(kind: 'received' | 'confirmation') {
   const subject =
     kind === 'received'
-      ? 'Hemos recibido tu reserva en La Terraza de Chamberí'
-      : 'Reserva confirmada · La Terraza de Chamberí'
+      ? 'Tu reserva está hecha · La Terraza de Chamberí'
+      : 'Gracias por tu visita · La Terraza de Chamberí'
   const html = `
     <div style="font-family:Georgia,serif;color:#4a2f20;padding:24px">
       <h1 style="margin:0 0 12px">La Terraza de Chamberí</h1>

@@ -31,6 +31,8 @@ async function notifyCompanyAboutReservation(
 ): Promise<void> {
   const companyId = typeof reservation.companyId === 'string' ? reservation.companyId : ''
   if (!companyId) return
+  // La que mete el propio restaurante desde el panel no es una novedad para él.
+  if (kind === 'new' && reservation.source === 'panel') return
   const startTime = reservationStartDate(reservation)
   const clientName = typeof reservation.clientName === 'string' && reservation.clientName.trim()
     ? reservation.clientName.trim().slice(0, 60)
@@ -81,8 +83,8 @@ export async function notifyReservationReceived(
 
   await createCustomerNotification(userId, {
     type: 'reservation_received',
-    title: 'Reserva recibida',
-    body: `${companyName} ha recibido tu solicitud para el ${formatDateTime(startTime)}.`,
+    title: 'Reserva hecha',
+    body: `Tienes mesa en ${companyName} el ${formatDateTime(startTime)}.`,
     icon: '📩',
     actionUrl: '/app/reservas',
     actionLabel: 'Ver reserva',
@@ -130,8 +132,8 @@ export async function notifyReservationConfirmed(
 
   await createCustomerNotification(userId, {
     type: 'reservation_confirmed',
-    title: 'Reserva confirmada',
-    body: `${companyName} ha confirmado tu asistencia para el ${formatDateTime(startTime)}.`,
+    title: 'Visita confirmada',
+    body: `${companyName} ha confirmado que viniste el ${formatDateTime(startTime)}. Ya cuenta para tus misiones.`,
     icon: '✅',
     actionUrl: '/app/reservas',
     actionLabel: 'Ver reserva',

@@ -212,6 +212,14 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
     return [...reservations].sort((left, right) => right.startTime.getTime() - left.startTime.getTime())
   }, [reservations])
 
+  // Su primera reserva de verdad (el contador guardado no tiene las de antes de que existiera).
+  const clientSince = useMemo(() => {
+    const times = reservations
+      .map((reservation) => Math.min(reservation.startTime.getTime(), reservation.createdAt?.getTime() ?? Infinity))
+      .filter((ms) => ms > 0 && Number.isFinite(ms))
+    return times.length ? new Date(Math.min(...times)) : null
+  }, [reservations])
+
   const reservationDateOptions = useMemo(() => {
     const dates = new Set(clientReservations.map((reservation) => dateToIsoDate(reservation.startTime)))
     return [...dates].sort((a, b) => b.localeCompare(a))
@@ -475,7 +483,7 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
                     ) : (
                       <span>Sin teléfono</span>
                     )}
-                    <span>Cliente desde {formatDateSpanish(selectedClient.firstReservationDate)}</span>
+                    <span>Cliente desde {formatDateSpanish(clientSince ?? selectedClient.firstReservationDate)}</span>
                   </div>
                 </div>
                 <div className={styles.profileActions}>

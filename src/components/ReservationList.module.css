@@ -369,6 +369,16 @@
   color: var(--tone-red, #b02a37);
 }
 
+.upcoming {
+  background: rgba(37, 99, 235, 0.14);
+  color: var(--tone-blue, #1e4fae);
+}
+
+.muted {
+  background: rgba(120, 113, 108, 0.16);
+  color: var(--color-text-muted, #6b6560);
+}
+
 .cellActions {
   display: flex;
   gap: 0.15rem;

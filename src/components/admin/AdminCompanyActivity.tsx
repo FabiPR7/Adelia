@@ -5,8 +5,8 @@ import styles from './AdminPanel.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 
 const STATUS_LABEL: Record<string, string> = {
-  confirmed: 'Confirmada',
-  completed: 'Pendiente',
+  confirmed: 'Asistió',
+  completed: 'Reservada',
   cancelled: 'Cancelada',
 }
 

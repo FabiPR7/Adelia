@@ -22,6 +22,7 @@ import {
 } from '../utils/reservationSlots'
 import styles from './ReservationFormModal.module.css'
 import { friendlyErrorMessage } from '../utils/friendlyError'
+import { RESERVATION_STATUS_LABELS } from '../utils/reservationStatusView'
 
 interface ReservationFormModalProps {
   isOpen: boolean
@@ -50,9 +51,9 @@ const EMPTY_FORM: ReservationFormData = {
 }
 
 const STATUS_OPTIONS: { value: ReservationStatus; label: string }[] = [
-  { value: 'confirmed', label: 'Confirmada' },
-  { value: 'completed', label: 'Pendiente' },
-  { value: 'cancelled', label: 'Cancelada' },
+  { value: 'completed', label: RESERVATION_STATUS_LABELS.completed },
+  { value: 'confirmed', label: RESERVATION_STATUS_LABELS.confirmed },
+  { value: 'cancelled', label: RESERVATION_STATUS_LABELS.cancelled },
 ]
 
 function ReservationFormModal({
@@ -431,12 +432,18 @@ function ReservationFormModal({
                 <input
                   type="number"
                   min={1}
-                  max={selectedTable?.capacity ?? 20}
+                  max={99}
                   value={form.pax}
                   onChange={(e) => setForm({ ...form, pax: Number(e.target.value) || 1 })}
                   required
                   disabled={!form.tableId}
+                  aria-invalid={Boolean(selectedTable && form.pax > selectedTable.capacity)}
                 />
+                {selectedTable && form.pax > selectedTable.capacity ? (
+                  <span className={styles.fieldHint} role="alert">
+                    En «{selectedTable.name}» caben {selectedTable.capacity}. Elige una mesa más grande.
+                  </span>
+                ) : null}
               </label>
               {isEditing && (
                 <label>

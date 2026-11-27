@@ -44,13 +44,13 @@ const TEMPLATE_META: Record<
   { title: string; description: string; defaults: ReservationEmailTemplate }
 > = {
   received: {
-    title: 'Correo de reserva recibida',
-    description: 'Lo recibe el cliente nada más pedir mesa. Cambia los textos, el diseño y lo que se muestra.',
+    title: 'Correo de reserva hecha',
+    description: 'Lo recibe el cliente nada más reservar. Cambia los textos, el diseño y lo que se muestra.',
     defaults: DEFAULT_RECEIVED_EMAIL_TEMPLATE,
   },
   confirmation: {
-    title: 'Correo de confirmación',
-    description: 'Lo recibe el cliente cuando confirmas la reserva. Puedes añadir una promoción y botones.',
+    title: 'Correo tras la visita',
+    description: 'Lo recibe el cliente cuando marcas que ha venido («Asistió»). Puedes añadir una promoción y botones para que vuelva.',
     defaults: DEFAULT_CONFIRMATION_EMAIL_TEMPLATE,
   },
 }

@@ -77,18 +77,18 @@ const SHARED_TEMPLATE_DEFAULTS: Omit<ReservationEmailTemplate, 'headerEyebrow' |
 
 export const DEFAULT_RECEIVED_TEMPLATE: ReservationEmailTemplate = {
   ...SHARED_TEMPLATE_DEFAULTS,
-  headerEyebrow: 'Solicitud de reserva',
+  headerEyebrow: 'Reserva hecha',
   introMessage:
-    'Hola {nombre}, hemos recibido tu solicitud de reserva. Estos son los detalles:',
+    'Hola {nombre}, tu reserva está hecha. Estos son los detalles:',
   closingMessage:
-    'Recibirás otro correo cuando el restaurante confirme tu asistencia el día de la reserva.',
+    'Te esperamos. Si al final no puedes venir, cancélala con tiempo para dejar la mesa libre.',
 }
 
 export const DEFAULT_CONFIRMATION_TEMPLATE: ReservationEmailTemplate = {
   ...SHARED_TEMPLATE_DEFAULTS,
-  headerEyebrow: 'Confirmación de reserva',
-  introMessage: 'Hola {nombre}, tu reserva ha quedado confirmada. Estos son los detalles:',
-  closingMessage: 'Te esperamos. Si necesitas modificar algo, contacta con el restaurante.',
+  headerEyebrow: 'Gracias por tu visita',
+  introMessage: 'Hola {nombre}, gracias por venir a {restaurante}. Estos son los datos de tu visita:',
+  closingMessage: '¡Esperamos verte pronto! Si te ha gustado, deja tu reseña en Adelia.',
 }
 
 export function defaultCompanyEmailTemplates(): CompanyEmailTemplates {

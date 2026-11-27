@@ -265,10 +265,10 @@ export function buildReservationEmailSubject(data: ReservationEmailBuildData): s
   }
 
   if (data.kind === 'received') {
-    return `Hemos recibido tu reserva — ${data.restaurantName.trim()} — ${dateLabel}`
+    return `Tu reserva está hecha — ${data.restaurantName.trim()} — ${dateLabel}`
   }
 
-  return `Reserva confirmada — ${data.restaurantName.trim()} — ${dateLabel}`
+  return `Gracias por tu visita — ${data.restaurantName.trim()} — ${dateLabel}`
 }
 
 export function buildReservationEmailHtml(
@@ -322,7 +322,7 @@ export function buildReservationEmailHtml(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(data.kind === 'received' ? 'Reserva recibida' : 'Reserva confirmada')}</title>
+  <title>${escapeHtml(data.kind === 'received' ? 'Reserva hecha' : 'Gracias por tu visita')}</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f6fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f6fb;padding:32px 16px;">

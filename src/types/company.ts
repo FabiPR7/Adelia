@@ -573,18 +573,18 @@ const SHARED_EMAIL_TEMPLATE_DEFAULTS: Omit<
 
 export const DEFAULT_RECEIVED_EMAIL_TEMPLATE: ReservationEmailTemplate = {
   ...SHARED_EMAIL_TEMPLATE_DEFAULTS,
-  headerEyebrow: 'Solicitud de reserva',
+  headerEyebrow: 'Reserva hecha',
   introMessage:
-    'Hola {nombre}, hemos recibido tu solicitud de reserva. Estos son los detalles:',
+    'Hola {nombre}, tu reserva está hecha. Estos son los detalles:',
   closingMessage:
-    'Recibirás otro correo cuando el restaurante confirme tu asistencia el día de la reserva.',
+    'Te esperamos. Si al final no puedes venir, cancélala con tiempo para dejar la mesa libre.',
 }
 
 export const DEFAULT_CONFIRMATION_EMAIL_TEMPLATE: ReservationEmailTemplate = {
   ...SHARED_EMAIL_TEMPLATE_DEFAULTS,
-  headerEyebrow: 'Confirmación de reserva',
-  introMessage: 'Hola {nombre}, tu reserva ha quedado confirmada. Estos son los detalles:',
-  closingMessage: 'Te esperamos. Si necesitas modificar algo, contacta con el restaurante.',
+  headerEyebrow: 'Gracias por tu visita',
+  introMessage: 'Hola {nombre}, gracias por venir a {restaurante}. Estos son los datos de tu visita:',
+  closingMessage: '¡Esperamos verte pronto! Si te ha gustado, deja tu reseña en Adelia.',
 }
 
 export function defaultCompanyEmailTemplates(): CompanyEmailTemplates {
@@ -1024,8 +1024,8 @@ export const CLIENTS_SECTIONS: { id: ClientsSection; label: string; hint: string
   { id: 'clients-reservations', label: 'Reservas', hint: 'Historial por cliente' },
   { id: 'clients-promotions', label: 'Promociones', hint: 'Premios y cupos limitados' },
   { id: 'clients-reviews', label: 'Reseñas', hint: 'Opiniones y puntuación' },
-  { id: 'clients-email-received', label: 'Reserva recibida', hint: 'Correo al solicitar' },
-  { id: 'clients-email-confirmation', label: 'Confirmación', hint: 'Correo al confirmar' },
+  { id: 'clients-email-received', label: 'Reserva hecha', hint: 'Correo al reservar' },
+  { id: 'clients-email-confirmation', label: 'Tras la visita', hint: 'Correo al marcar «Asistió»' },
 ]
 
 export const REPORTS_SECTIONS: { id: ReportsSection; label: string; hint: string }[] = [

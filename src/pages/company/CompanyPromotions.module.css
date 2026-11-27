@@ -1682,3 +1682,14 @@
     transition: none;
   }
 }
+
+/* Aviso de que la promoción se ha creado (la ventana sigue abierta para su QR). */
+.savedBanner {
+  padding: 0.65rem 0.875rem;
+  border: 1px solid rgba(34, 139, 84, 0.28);
+  border-radius: 8px;
+  background: rgba(34, 139, 84, 0.1);
+  color: var(--tone-green, #1a6b3f);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}

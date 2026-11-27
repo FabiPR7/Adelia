@@ -283,3 +283,12 @@
 .subtitle::first-letter {
   text-transform: uppercase;
 }
+
+/* Aviso bajo un campo (p. ej. más personas de las que caben en la mesa). */
+.fieldHint {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-error, #b42318);
+}

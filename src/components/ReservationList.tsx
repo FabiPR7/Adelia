@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { dateToTimeInput, formatTimeSpanish, isPastCalendarDate, isReservationStartInPast, startOfDay } from '../utils/helpers'
 import type { Reservation } from '../types'
+import { reservationStatusView, type ReservationTone } from '../utils/reservationStatusView'
 import styles from './ReservationList.module.css'
 
 interface ReservationListProps {
@@ -15,10 +16,13 @@ interface ReservationListProps {
   onOpenAttendance?: (hour: string) => void
 }
 
-const STATUS_LABELS: Record<Reservation['status'], string> = {
-  confirmed: 'Confirmada',
-  cancelled: 'Cancelada',
-  completed: 'Pendiente',
+// Mismo nombre del estado que en Inicio, «Por mesas», Clientes e informes.
+const TONE_CLASS: Record<ReservationTone, string> = {
+  ok: 'confirmed',
+  info: 'upcoming',
+  warn: 'completed',
+  muted: 'muted',
+  danger: 'cancelled',
 }
 
 function ReservationList({
@@ -227,9 +231,14 @@ function ReservationList({
                     <div className={styles.mobileBody}>
                       <div className={styles.mobileLine1}>
                         <span className={styles.cellClient}>{reservation.clientName}</span>
-                        <span className={`${styles.status} ${styles[reservation.status]}`}>
-                          {STATUS_LABELS[reservation.status]}
-                        </span>
+                        {(() => {
+                          const view = reservationStatusView(reservation)
+                          return (
+                            <span className={`${styles.status} ${styles[TONE_CLASS[view.tone]]}`}>
+                              {view.label}
+                            </span>
+                          )
+                        })()}
                       </div>
                       <div className={styles.mobileLine2}>
                         <span className={styles.cellTable}>{table?.name ?? '—'}</span>

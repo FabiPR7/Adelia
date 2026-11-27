@@ -169,6 +169,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [createdNotice, setCreatedNotice] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CompanyPromotion | null>(null)
   const [pinCode, setPinCode] = useState('')
   const [pinRotation, setPinRotation] = useState<PromotionPinRotation>('manual')
@@ -436,6 +437,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
   }
 
   const handleSave = async () => {
+    setCreatedNotice(null)
     if (!planAllowsPromotionType(planId, selectedType)) {
       setFormError(`Este tipo de promoción está en el plan ${requiredPlanName(promotionTypeCapability(selectedType))}.`)
       return
@@ -465,11 +467,17 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     try {
       if (editingId) {
         await updateCompanyPromotion(companyId, editingId, payload, menuProducts)
-      } else {
-        const newId = await createCompanyPromotion(companyId, payload, menuProducts)
-        setEditingId(newId)
+        await loadPromotions()
+        // Editar: se guarda y se cierra (antes se quedaba abierta sin avisar).
+        closeDrawer()
+        return
       }
-
+      const newId = await createCompanyPromotion(companyId, payload, menuProducts)
+      setEditingId(newId)
+      // Crear: se queda abierta para descargar su QR, con el aviso de que ya está.
+      setCreatedNotice(payload.active
+        ? 'Promoción creada y activa. Ya tiene su QR.'
+        : 'Promoción creada (pausada: nadie la ve hasta que la actives). Ya tiene su QR.')
       await loadPromotions()
     } catch (err) {
       setFormError(getFirestoreErrorMessage(err, 'save'))
@@ -537,16 +545,19 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     }
 
     startCreate()
+    setCreatedNotice(null)
     setDrawerOpen(true)
   }
 
   const openEdit = (promotion: CompanyPromotion) => {
     startEdit(promotion)
+    setCreatedNotice(null)
     setDrawerOpen(true)
   }
 
   const closeDrawer = () => {
     setDrawerOpen(false)
+    setCreatedNotice(null)
     setEditingId(null)
     setFormError(null)
   }
@@ -1519,6 +1530,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
 
             <footer className={styles.drawerFooter}>
               {formError && <div className={styles.errorBanner} role="alert">{formError}</div>}
+              {createdNotice && !formError ? <div className={styles.savedBanner} role="status">{createdNotice}</div> : null}
               {demo ? (
                 <p className={styles.demoNote}>En la demo las promociones se pueden ver, no crear ni editar.</p>
               ) : (
@@ -1554,7 +1566,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                       </button>
                     )}
                     <button type="button" className={styles.secondaryButton} onClick={closeDrawer}>
-                      Cancelar
+                      {createdNotice ? 'Cerrar' : 'Cancelar'}
                     </button>
                     <button
                       type="button"
