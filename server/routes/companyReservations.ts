@@ -89,6 +89,13 @@ router.post('/:companyId/reservations', async (req: Request<Record<string, strin
       return
     }
 
+    // Que quepan en la mesa (el panel ya lo avisa, pero la regla está aquí).
+    const tableCapacity = Number(tableSnap.data()?.capacity) || 0
+    if (tableCapacity > 0 && guestCount > tableCapacity) {
+      res.status(400).json({ error: `En esta mesa caben ${tableCapacity} personas. Elige una mesa más grande.` })
+      return
+    }
+
     try {
       assertReservationStartInFuture(date, time)
       assertReservationSlotValid(

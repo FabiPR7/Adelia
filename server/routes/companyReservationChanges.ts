@@ -48,6 +48,13 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
       res.status(400).json({ error: 'Estado no válido.' })
       return
     }
+    // «Vino» / «No vino» solo cuando ya ha llegado la hora: marcar una falta en
+    // una reserva futura penalizaría al cliente sin motivo.
+    const startMs = owned.data.startTime instanceof Timestamp ? owned.data.startTime.toMillis() : 0
+    if (startMs && startMs > Date.now() + 15 * 60_000) {
+      res.status(400).json({ error: 'Aún no ha llegado la hora de esta reserva: la asistencia se marca cuando pase.' })
+      return
+    }
     const update: Record<string, unknown> = { status }
     if (status === 'cancelled') {
       update.cancelledBy = 'restaurant'
@@ -148,6 +155,13 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
     const tableSnap = await adminDb.collection('tables').doc(tableId).get()
     if (!tableSnap.exists || tableSnap.data()?.companyId !== companyId) {
       res.status(400).json({ error: 'Mesa no válida.' })
+      return
+    }
+
+    // Que quepan en la mesa (el panel ya lo avisa, pero la regla está aquí).
+    const tableCapacity = Number(tableSnap.data()?.capacity) || 0
+    if (tableCapacity > 0 && pax > tableCapacity) {
+      res.status(400).json({ error: `En esta mesa caben ${tableCapacity} personas. Elige una mesa más grande.` })
       return
     }
 

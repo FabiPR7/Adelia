@@ -111,6 +111,12 @@ export async function processReservationCancelledEmail(
     return false
   }
 
+  // «No vino» se guarda como cancelada con noShow: no es que el restaurante la
+  // cancelara. El cliente ya recibe en la app «No acudiste a tu reserva».
+  if (data.noShow === true) {
+    return false
+  }
+
   const payload = await loadReservationEmailPayload(reservationId, data)
 
   if (!payload || !payload.to) {

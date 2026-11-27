@@ -303,9 +303,14 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
     if (!reservationToDelete) {
       return
     }
-    // Con fianza hay que pasar por Editar → Cancelar, que gestiona la devolución.
+    // Con fianza hay que pasar por Editar → Cancelar, que gestiona la devolución:
+    // se abre directamente (antes se cerraba sin hacer nada ni decir por qué).
     if (reservationToDelete.depositPaymentIntentId) {
+      const withDeposit = reservationToDelete
       setReservationToDelete(null)
+      setError('Esta reserva tiene fianza: elige «Cancelada» en el estado y guarda para gestionar la devolución.')
+      setEditingReservation(withDeposit)
+      setModalOpen(true)
       return
     }
 
@@ -454,6 +459,8 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
               ? {
                   ...reservation,
                   status,
+                  // «No vino» (desde el control de asistencia): se ve como «No vino» sin recargar.
+                  ...(status === 'cancelled' ? { noShow: true } : {}),
                   ...(promotionVisitStatus
                     ? { promotionVisitStatus }
                     : {}),
