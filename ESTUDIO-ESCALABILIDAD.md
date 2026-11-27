@@ -68,3 +68,23 @@ La única diferencia es que la liga se actualiza cada 30 minutos en vez de cada 
 
 - **Que un contador se descuadre**, por ejemplo por un fallo puntual al guardar. Para evitarlo, cada resumen guarda qué reservas ya ha contado, y una tarea semanal compara los totales de los locales activos con su historial y los corrige.
 - **La puesta al día de los datos que ya existen** se prueba primero con Carolina y se compara con lo que se ve ahora, antes de pasarla a todos.
+
+## Estado (27 de noviembre de 2026)
+
+**Hecho y comprobado. Falta publicar.**
+
+Qué se ha montado:
+- **El libro de cuentas** (`server/stats/companyLedger.ts`): las quincenas en `ledgerParts` y los resúmenes del mes en `ledgerMonths`.
+- **Los triggers que lo mantienen al día** (`functions/src/ledgerTriggers.ts`).
+- **La puesta al día:** el programa está en `scripts/backfill-ledger.ts` y ya se ha pasado a los 18 locales.
+
+Cómo se ha comprobado:
+- `scripts/compare-ledger.ts` compara las dos formas de calcular en los 18 locales:
+  - **Iguales:** insignias, retos de marcos, juego limpio y liga de cada mes.
+  - **Una diferencia, en Carolina:** «clientes distintos» da 12 en lugar de 15. El cálculo antiguo contaba dos veces a la misma persona si su correo o su teléfono estaban escritos de forma distinta; el libro lo corrige.
+- La liga de este mes y la del anterior salen iguales con el libro y sin él.
+- La actualización de Compite también da lo mismo.
+
+Interruptor de emergencia: la variable `LEDGER_OFF=1` hace que el servidor vuelva a la forma antigua.
+
+**Después de publicar:** hay que volver a pasar `npx tsx scripts/backfill-ledger.ts --all --apply`. Así entran los cambios que se hicieron entre la puesta al día y la publicación.

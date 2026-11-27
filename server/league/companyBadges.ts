@@ -6,6 +6,7 @@ import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { currentMonthKey, closedMonthResults } from './monthlyLeague.ts'
 import { filterTrustedReviews, trustedReservations, type TrustReport } from '../trust/visitTrust.ts'
+import { expandReservations, expandReviews, ledgerReady, loadLedgerParts } from '../stats/companyLedger.ts'
 
 export type BadgeTier = 'bronze' | 'silver' | 'gold'
 
@@ -107,14 +108,26 @@ export function loadCompanyHistory(companyId: string, options: { fresh?: boolean
 
 async function readCompanyHistory(companyId: string): Promise<CompanyHistoryDocs> {
   const companyRef = adminDb.collection('companies').doc(companyId)
-  const [reservationsSnap, reviewsSnap, companySnap] = await Promise.all([
-    adminDb.collection('reservations').where('companyId', '==', companyId).limit(8000).get(),
-    companyRef.collection('reviews').limit(2000).get(),
-    companyRef.get(),
-  ])
-  const raw = reservationsSnap.docs.map((doc) => ({ ...doc.data(), __id: doc.id }))
+  let raw: Array<FirebaseFirestore.DocumentData & { __id: string }>
+  let allReviews: Array<FirebaseFirestore.DocumentData & { __id: string }>
+  let companySnap: FirebaseFirestore.DocumentSnapshot
+  if (await ledgerReady()) {
+    // Libro de cuentas del local: unas 24 quincenas al año en vez de miles de reservas.
+    const [parts, snap] = await Promise.all([loadLedgerParts(companyId), companyRef.get()])
+    raw = expandReservations(companyId, parts)
+    allReviews = expandReviews(parts)
+    companySnap = snap
+  } else {
+    const [reservationsSnap, reviewsSnap, snap] = await Promise.all([
+      adminDb.collection('reservations').where('companyId', '==', companyId).limit(8000).get(),
+      companyRef.collection('reviews').limit(2000).get(),
+      companyRef.get(),
+    ])
+    raw = reservationsSnap.docs.map((doc) => ({ ...doc.data(), __id: doc.id }))
+    allReviews = reviewsSnap.docs.map((doc) => ({ ...doc.data(), __id: doc.id }))
+    companySnap = snap
+  }
   const { kept, reports, owners } = await trustedReservations(raw)
-  const allReviews = reviewsSnap.docs.map((doc) => ({ ...doc.data(), __id: doc.id }))
   return {
     reservations: kept,
     reviews: filterTrustedReviews(allReviews, kept, owners.get(companyId)),

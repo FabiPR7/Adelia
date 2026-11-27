@@ -11,6 +11,7 @@ import { CHAMPION_MIN_RESTAURANTS, championRewardMessage, grantChampionFreeMonth
 import { publicCardFrame, type CardFrameId } from './cardFrames.ts'
 import { loadCustomerTrust, loadOwners, trustedReservations } from '../trust/visitTrust.ts'
 import { activeFraudBan } from '../trust/fraudSignals.ts'
+import { ledgerReady, loadMonthSummaries } from '../stats/companyLedger.ts'
 
 export type LeagueId = 'reservations' | 'promotions' | 'rating' | 'rising'
 
@@ -24,7 +25,8 @@ export const LEAGUES: Array<{ id: LeagueId; name: string; rule: string; unit: st
 /** Para que nadie infle la liga con reservas de una misma cuenta. */
 const MIN_REVIEWS_FOR_RATING = 5
 const MIN_VISITS_FOR_RISING = 5
-const CACHE_MS = 10 * 60 * 1000
+// La liga del mes en curso se recalcula como mucho cada 30 min.
+const CACHE_MS = 30 * 60 * 1000
 const TIME_ZONE = 'Europe/Madrid'
 
 export interface LeagueRestaurant {
@@ -135,7 +137,107 @@ async function countVisits(from: Date, to: Date) {
   return { visits, noShows }
 }
 
+/**
+ * Datos de los locales para la liga (nombre, ciudad, nivel, marco, si es nuevo
+ * o está en pausa). Cambian despacio: se leen como mucho cada hora.
+ */
+const META_CACHE_MS = 60 * 60_000
+let metaCache: { at: number; promise: Promise<LeagueMeta> } | null = null
+
+interface LeagueMeta {
+  index: FirebaseFirestore.QueryDocumentSnapshot[]
+  xpByCompany: Map<string, number>
+  frameByCompany: Map<string, string>
+  paused: Set<string>
+  companyMeta: Map<string, FirebaseFirestore.DocumentData>
+}
+
+function leagueMeta(): Promise<LeagueMeta> {
+  if (metaCache && Date.now() - metaCache.at < META_CACHE_MS) return metaCache.promise
+  const promise = (async () => {
+    const [indexSnap, gamificationSnap, companiesSnap] = await Promise.all([
+      adminDb.collection('restaurantIndex').limit(20000).get(),
+      adminDb.collection('companyGamification').select('xp', 'cardFrame', 'fraudBan').limit(20000).get(),
+      adminDb.collection('companies').select('createdAt', 'deactivated').limit(20000).get(),
+    ])
+    const xpByCompany = new Map<string, number>()
+    const frameByCompany = new Map<string, string>()
+    const paused = new Set<string>()
+    for (const doc of gamificationSnap.docs) {
+      if (activeFraudBan(doc.data())) paused.add(doc.id)
+      const xp = Number(doc.data().xp)
+      xpByCompany.set(doc.id, Number.isFinite(xp) ? xp : 0)
+      const frame = doc.data().cardFrame
+      if (typeof frame === 'string' && frame) frameByCompany.set(doc.id, frame)
+    }
+    return {
+      index: indexSnap.docs,
+      xpByCompany,
+      frameByCompany,
+      paused,
+      companyMeta: new Map(companiesSnap.docs.map((doc) => [doc.id, doc.data()])),
+    }
+  })()
+  metaCache = { at: Date.now(), promise }
+  promise.catch(() => { metaCache = null })
+  return promise
+}
+
+/**
+ * Con el libro de cuentas listo, la liga se cuenta con un resumen por local y
+ * mes (server/stats/companyLedger.ts) en vez de leer todas las reservas, premios
+ * y reseñas del mes de todos los locales.
+ */
+async function loadMonthDataFromLedger(month: string): Promise<MonthData> {
+  const to = monthStart(shiftMonth(month, 1))
+  const [meta, current, previous] = await Promise.all([
+    leagueMeta(),
+    loadMonthSummaries(month),
+    loadMonthSummaries(shiftMonth(month, -1)),
+  ])
+  const newSince = to.getTime() - 75 * 24 * 60 * 60 * 1000
+  const restaurants = new Map<string, LeagueRestaurant>()
+  for (const doc of meta.index) {
+    const data = doc.data()
+    const companyId = String(data.companyId || doc.id)
+    const companyData = meta.companyMeta.get(companyId)
+    if (data.deactivated === true || companyData?.deactivated === true || !data.name) continue
+    if (meta.paused.has(companyId)) continue
+    const level = getCompanyLevelForXp(meta.xpByCompany.get(companyId) ?? 0)
+    restaurants.set(companyId, {
+      companyId,
+      name: String(data.name),
+      slug: String(data.slug ?? ''),
+      municipality: String(data.municipality ?? ''),
+      municipalityKey: String(data.municipalityKey ?? data.municipality ?? '').toLowerCase(),
+      photoUrl: String(data.photoUrl ?? data.logoUrl ?? ''),
+      level: level.level,
+      levelTitle: level.title,
+      isNew: toMillis(companyData?.createdAt) >= newSince,
+      ...(meta.frameByCompany.has(companyId) ? { cardFrame: meta.frameByCompany.get(companyId) } : {}),
+    })
+  }
+  const visits = new Map<string, number>()
+  const noShows = new Map<string, number>()
+  const promotions = new Map<string, number>()
+  const ratings = new Map<string, { sum: number; count: number }>()
+  for (const row of current) {
+    if (row.visits) visits.set(row.companyId, row.visits)
+    if (row.noShows) noShows.set(row.companyId, row.noShows)
+    if (row.claims) promotions.set(row.companyId, row.claims)
+    if (row.ratingCount) ratings.set(row.companyId, { sum: row.ratingSum, count: row.ratingCount })
+  }
+  const previousVisits = new Map<string, number>()
+  for (const row of previous) if (row.visits) previousVisits.set(row.companyId, row.visits)
+  return { month, restaurants, visits, previousVisits, noShows, promotions, ratings }
+}
+
 async function loadMonthData(month: string): Promise<MonthData> {
+  if (await ledgerReady()) return loadMonthDataFromLedger(month)
+  return loadMonthDataFromReservations(month)
+}
+
+async function loadMonthDataFromReservations(month: string): Promise<MonthData> {
   const from = monthStart(month)
   const to = monthStart(shiftMonth(month, 1))
   const previousFrom = monthStart(shiftMonth(month, -1))

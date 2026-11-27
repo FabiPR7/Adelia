@@ -1,3 +1,4 @@
+import { expandReservations, LEDGER_PARTS, ledgerHalf, ledgerReady, toMillis } from '../stats/companyLedger.ts'
 import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { createCustomerNotification } from '../notifications/service.ts'
@@ -60,6 +61,19 @@ export function companyGamificationPayload(state: ReturnType<typeof processCompa
   }
 }
 
+/** Reservas del local desde `sinceMs`, sacadas de su libro de cuentas (mismo formato que una consulta). */
+async function loadRecentLedgerReservations(companyId: string, sinceMs: number): Promise<{ docs: Array<{ id: string; data: () => FirebaseFirestore.DocumentData }> }> {
+  const halves = new Set<string>()
+  for (let ms = sinceMs; ms <= Date.now() + 86_400_000; ms += 86_400_000) halves.add(ledgerHalf(ms))
+  const snaps = await adminDb.getAll(...[...halves].map((half) => adminDb.collection(LEDGER_PARTS).doc(`${companyId}_${half}`)))
+  const parts = snaps.flatMap((snap) => {
+    const data = snap.data()
+    return data ? [{ half: String(data.half ?? ''), res: data.res ?? {}, rev: {}, clm: {} }] : []
+  })
+  const rows = expandReservations(companyId, parts).filter((row) => toMillis(row.startTime) >= sinceMs)
+  return { docs: rows.map(({ __id, ...data }) => ({ id: __id, data: () => data })) }
+}
+
 async function loadCompanyContext(companyId: string) {
   const companyRef = adminDb.collection(COLLECTIONS.companies).doc(companyId)
   const since = Timestamp.fromDate(new Date(Date.now() - 62 * 24 * 60 * 60 * 1000))
@@ -68,11 +82,16 @@ async function loadCompanyContext(companyId: string) {
     .where('companyId', '==', companyId)
     .where('startTime', '>=', since)
     .limit(400)
+  // Con el libro de cuentas listo, las reservas de los últimos 2 meses salen de
+  // sus quincenas (unas 6 lecturas) en vez de leer hasta 400 reservas.
+  const fromLedger = await ledgerReady()
   const [companySnap, reservationsSnap, reviewsSnap, promotionsSnap, confirmedCountSnap] = await Promise.all([
     companyRef.get(),
-    reservationsQuery.get().catch(() =>
-      adminDb.collection(COLLECTIONS.reservations).where('companyId', '==', companyId).limit(400).get(),
-    ),
+    fromLedger
+      ? loadRecentLedgerReservations(companyId, since.toMillis())
+      : reservationsQuery.get().catch(() =>
+        adminDb.collection(COLLECTIONS.reservations).where('companyId', '==', companyId).limit(400).get(),
+      ),
     companyRef.collection('reviews').orderBy('createdAt', 'desc').limit(60).get().catch(() =>
       companyRef.collection('reviews').limit(60).get(),
     ),

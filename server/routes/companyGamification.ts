@@ -7,7 +7,7 @@ import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { companyGamificationRef } from '../notifications/companyNotifications.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
 import { loadCompanyHistory } from '../league/companyBadges.ts'
-import { computePrestigeSnapshot } from '../league/prestigeSnapshot.ts'
+import { prestigeSnapshotFor } from '../league/prestigeSnapshot.ts'
 import { SHOWCASE_MAX, cleanShowcaseKeys, normalizeShowcaseKey, showcaseCandidates } from '../../src/data/showcase.ts'
 import { isCardFrameId, publicCardFrame } from '../league/cardFrames.ts'
 import { frameChallengeProgress, frameHistoryFrom } from '../league/frameChallenges.ts'
@@ -282,9 +282,9 @@ router.get('/league', async (req: Request, res: Response) => {
     // Se calcula con su historial (en memoria unos minutos) y se guarda: así su
     // ficha pública enseña lo mismo sin volver a leerlo.
     const [snapshot, boosts] = await Promise.all([
-      history
-        ? computePrestigeSnapshot(account.companyId, trophies, { history, everything: example })
-        : Promise.resolve({ badges: [], achievements: [] }),
+      // El guardado vale 1 hora para el propio local (la ficha pública, 6 h).
+      prestigeSnapshotFor(account.companyId, statsSnap.data(), trophies, { everything: example, maxAgeMs: 60 * 60_000 })
+        .catch(() => ({ badges: [], achievements: [] })),
       discoveryBoosts().catch(() => null),
     ])
     const rawBadges = snapshot.badges
