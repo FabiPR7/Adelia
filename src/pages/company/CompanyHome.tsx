@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import { useCompanyNotifications } from '../../hooks/useCompanyNotifications'
 import { getReservationsByCompany, getTablesByCompany } from '../../services/firestore'
 import { getCompanyPromotions } from '../../services/promotions'
 import { getCompanyReviews } from '../../services/companyReviews'
@@ -15,13 +16,23 @@ interface CompanyHomeProps {
   onOpenTab: (tab: CompanyTab) => void
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
 function startOfDay(date: Date): Date {
   const next = new Date(date)
   next.setHours(0, 0, 0, 0)
   return next
 }
+
+/** Días de calendario (no 24 h): así el cambio de hora no descuadra la semana. */
+function addDays(date: Date, days: number): Date {
+  const next = new Date(date)
+  next.setDate(next.getDate() + days)
+  return next
+}
+
+/** Avisos que cambian lo que se ve en Inicio: al llegar, se vuelve a cargar. */
+const RESERVATION_NOTICE_TYPES = new Set(['reservation_new', 'reservation_cancelled_by_client'])
+/** Al volver a la pestaña tras un rato, se recarga por si algo cambió. */
+const STALE_AFTER_MS = 10 * 60_000
 
 function sameDay(a: Date, b: Date): boolean {
   return a.toDateString() === b.toDateString()
@@ -74,16 +85,50 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
   const [reviews, setReviews] = useState<CompanyReview[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [now] = useState(() => new Date())
+  // La hora avanza sola (si se deja abierto todo el servicio, «Por marcar» y el día cambian).
+  const [now, setNow] = useState(() => new Date())
+  const [reloadKey, setReloadKey] = useState(0)
+  const { notifications } = useCompanyNotifications()
+  const latestReservationNotice = notifications.find((item) => RESERVATION_NOTICE_TYPES.has(item.type))?.id ?? ''
+  const [seenNotice, setSeenNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  // Reserva nueva o cancelada por un cliente (llega por los avisos en directo): se recarga.
+  useEffect(() => {
+    if (!latestReservationNotice) return
+    if (seenNotice !== null && seenNotice !== latestReservationNotice) setReloadKey((key) => key + 1)
+    setSeenNotice(latestReservationNotice)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestReservationNotice])
+
+  // Volver a la pestaña tras un rato: se recarga.
+  useEffect(() => {
+    const loadedAt = Date.now()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - loadedAt > STALE_AFTER_MS) {
+        setReloadKey((key) => key + 1)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [reloadKey])
+
+  // Pasada la medianoche, se cargan los días nuevos.
+  const dayKey = now.toDateString()
 
   useEffect(() => {
     let cancelled = false
     const today = startOfDay(new Date())
-    const from = new Date(today.getTime() - 13 * DAY_MS)
-    const to = new Date(today.getTime() + 8 * DAY_MS)
-    setLoading(true)
+    const from = addDays(today, -13)
+    const to = addDays(today, 8)
+    // Solo la primera vez se enseña el esqueleto; al recargar se cambia sin parpadeo.
+    if (reloadKey === 0) setLoading(true)
     void Promise.all([
-      getReservationsByCompany(companyId, { from, to }),
+      getReservationsByCompany(companyId, { from, to, skipCache: reloadKey > 0 }),
       getTablesByCompany(companyId).catch(() => [] as RestaurantTable[]),
       getCompanyPromotions(companyId).catch(() => [] as CompanyPromotion[]),
       getCompanyReviews(companyId).catch(() => [] as CompanyReview[]),
@@ -105,11 +150,11 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
     return () => {
       cancelled = true
     }
-  }, [companyId])
+  }, [companyId, reloadKey, dayKey])
 
   const data = useMemo(() => {
     const today = startOfDay(now)
-    const lastWeekSameDay = new Date(today.getTime() - 7 * DAY_MS)
+    const lastWeekSameDay = addDays(today, -7)
     const active = (row: Reservation) => row.status !== 'cancelled'
 
     const todayRows = reservations
@@ -120,20 +165,24 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
 
     const guestsToday = todayActive.reduce((sum, row) => sum + (row.pax || 0), 0)
     const guestsLastWeek = lastWeekRows.reduce((sum, row) => sum + (row.pax || 0), 0)
-    const tablesUsedToday = new Set(todayActive.map((row) => row.tableId)).size
+    // Las reservas sin mesa asignada no ocupan ninguna mesa.
+    const tablesUsedToday = new Set(todayActive.map((row) => row.tableId).filter(Boolean)).size
 
-    const weekAgo = new Date(today.getTime() - 6 * DAY_MS)
-    const pastWeek = reservations.filter((row) => row.startTime >= weekAgo && row.startTime < new Date(today.getTime() + DAY_MS))
+    const weekAgo = addDays(today, -6)
+    const tomorrow = addDays(today, 1)
+    const pastWeek = reservations.filter((row) => row.startTime >= weekAgo && row.startTime < tomorrow)
     const noShows = pastWeek.filter((row) => row.noShow === true).length
 
-    const pendingAttendance = todayRows.filter(
-      (row) => row.status === 'completed' && row.startTime.getTime() <= now.getTime(),
+    // Por marcar: también las de días anteriores que se quedaron sin marcar (última semana).
+    const pendingAttendance = reservations.filter(
+      (row) => row.status === 'completed' && row.startTime >= weekAgo && row.startTime.getTime() <= now.getTime(),
     )
+    const pendingToday = pendingAttendance.filter((row) => sameDay(row.startTime, today)).length
 
     // Semana de lunes a domingo (la actual).
-    const monday = new Date(today.getTime() - (((today.getDay() + 6) % 7) * DAY_MS))
+    const monday = addDays(today, -((today.getDay() + 6) % 7))
     const week = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((label, index) => {
-      const day = new Date(monday.getTime() + index * DAY_MS)
+      const day = addDays(monday, index)
       return {
         label,
         isToday: sameDay(day, today),
@@ -153,9 +202,14 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
       }))
 
     const unanswered = reviews.filter((review) => !review.ownerReply)
-    const average = reviews.length
-      ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
-      : null
+    // Media y total del local (contadores guardados): las reseñas cargadas son solo las últimas.
+    const storedCount = company?.reviewCount ?? 0
+    const reviewCount = storedCount > 0 ? storedCount : reviews.length
+    const average = storedCount > 0 && company?.reviewRatingSum
+      ? company.reviewRatingSum / storedCount
+      : reviews.length
+        ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+        : null
 
     const attention: Array<{ id: string; title: string; body: string; tone: 'danger' | 'warn' | 'info'; tab: CompanyTab }> = []
     if (pendingAttendance.length > 0) {
@@ -221,6 +275,8 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
       noShows,
       pastWeekCount: pastWeek.length,
       pendingAttendance,
+      pendingToday,
+      reviewCount,
       reservationsDelta: delta(todayActive.length, lastWeekRows.length, 'reservas'),
       guestsDelta: delta(guestsToday, guestsLastWeek, 'comensales'),
       week,
@@ -233,7 +289,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
       attention,
       activity,
     }
-  }, [now, promotions, reservations, reviews, tables])
+  }, [company?.reviewCount, company?.reviewRatingSum, now, promotions, reservations, reviews, tables])
 
   const tableName = useMemo(() => {
     const map = new Map(tables.map((table) => [table.id, table.name]))
@@ -278,9 +334,13 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
           <span className={styles.noticeText}>
             <strong>
               {data.pendingAttendance.length}{' '}
-              {data.pendingAttendance.length === 1 ? 'reserva de hoy está pendiente' : 'reservas de hoy están pendientes'}
+              {data.pendingAttendance.length === 1 ? 'reserva está pendiente' : 'reservas están pendientes'}
             </strong>{' '}
-            de marcar asistencia.
+            de marcar asistencia
+            {data.pendingAttendance.length > data.pendingToday
+              ? ` (${data.pendingAttendance.length - data.pendingToday} de días anteriores)`
+              : ''}
+            .
           </span>
           <button type="button" className={styles.noticeButton} onClick={() => onOpenTab('reservations')}>
             Marcar asistencia
@@ -485,7 +545,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
             <h2 className={styles.cardTitle}>Reseñas</h2>
             <span className={styles.cardMeta}>
               {data.average != null
-                ? `${data.average.toLocaleString('es-ES', { maximumFractionDigits: 1 })} de media · ${reviews.length} ${reviews.length === 1 ? 'reseña' : 'reseñas'}`
+                ? `${data.average.toLocaleString('es-ES', { maximumFractionDigits: 1 })} de media · ${data.reviewCount} ${data.reviewCount === 1 ? 'reseña' : 'reseñas'}`
                 : 'Sin reseñas'}
             </span>
           </div>
