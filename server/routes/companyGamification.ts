@@ -6,7 +6,8 @@ import { readCompanyGamificationState } from '../gamification/companyProgress.ts
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { companyGamificationRef } from '../notifications/companyNotifications.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
-import { computeCompanyBadges, loadCompanyHistory } from '../league/companyBadges.ts'
+import { loadCompanyHistory } from '../league/companyBadges.ts'
+import { computePrestigeSnapshot } from '../league/prestigeSnapshot.ts'
 import { SHOWCASE_MAX, cleanShowcaseKeys, normalizeShowcaseKey, showcaseCandidates } from '../../src/data/showcase.ts'
 import { isCardFrameId, publicCardFrame } from '../league/cardFrames.ts'
 import { frameChallengeProgress, frameHistoryFrom } from '../league/frameChallenges.ts'
@@ -24,7 +25,7 @@ const router = Router()
 router.post('/gamification/sync', async (req: Request, res: Response) => {
   try {
     const account = await verifyCompanyAccount(req)
-    const payload = await syncCompanyGamificationDoc(account.companyId)
+    const payload = await syncCompanyGamificationDoc(account.companyId, { fresh: req.body?.fresh === true })
     res.json(payload)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo actualizar Compite.'
@@ -278,19 +279,19 @@ router.get('/league', async (req: Request, res: Response) => {
     const history = await loadCompanyHistory(account.companyId).catch(() => null)
     const example = isExampleAccount(statsSnap.data())
     const fraudBan = activeFraudBan(statsSnap.data())
-    const [rawBadges, boosts] = await Promise.all([
-      computeCompanyBadges(account.companyId, history ?? undefined).catch(() => []),
+    // Se calcula con su historial (en memoria unos minutos) y se guarda: así su
+    // ficha pública enseña lo mismo sin volver a leerlo.
+    const [snapshot, boosts] = await Promise.all([
+      history
+        ? computePrestigeSnapshot(account.companyId, trophies, { history, everything: example })
+        : Promise.resolve({ badges: [], achievements: [] }),
       discoveryBoosts().catch(() => null),
     ])
+    const rawBadges = snapshot.badges
     // El local de ejemplo (Carolina) lo tiene todo: insignias en oro y todos los marcos.
     const badges = example ? allGoldBadges(rawBadges) : rawBadges
     // Trofeos con ilustración (logros, cocina y liga) para la vitrina.
-    const achievements = history
-      ? await achievementsForCompany(account.companyId, { history, trophies, everything: example }).catch((achError) => {
-        console.error('achievements error:', achError)
-        return []
-      })
-      : []
+    const achievements = snapshot.achievements
     const showcase = cleanShowcaseKeys(statsSnap.data()?.showcaseBadgeIds, showcaseCandidates(achievements, trophies))
     type Boards = Awaited<ReturnType<typeof computeLeague>> | null
     const shape = (boards: Boards, prevBoards: Boards) => boards?.map((board) => {

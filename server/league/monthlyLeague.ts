@@ -328,11 +328,20 @@ export function previousMonthKey(month: string): string {
  * Podio de un mes ya cerrado, guardado una vez para los trofeos. Si aún no
  * existe, se calcula y se guarda (por ciudad y en España, top 3 de cada liga).
  */
+/** Los resultados de un mes cerrado ya no cambian: se leen una vez por servidor. */
+const closedResultsCache = new Map<string, Record<string, unknown>>()
+
 export async function closedMonthResults(month: string): Promise<Record<string, unknown> | null> {
   if (!isMonthKey(month) || month >= currentMonthKey()) return null
+  const cached = closedResultsCache.get(month)
+  if (cached) return cached
   const ref = adminDb.collection('leagueResults').doc(month)
   const existing = await ref.get()
-  if (existing.exists) return existing.data() ?? null
+  if (existing.exists) {
+    const saved = existing.data() ?? null
+    if (saved) closedResultsCache.set(month, saved)
+    return saved
+  }
 
   const data = await monthData(month)
   const cities = [...new Set([...data.restaurants.values()].map((restaurant) => restaurant.municipalityKey).filter(Boolean))]

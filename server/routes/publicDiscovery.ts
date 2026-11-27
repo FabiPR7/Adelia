@@ -2,14 +2,13 @@ import { Router, type Request, type Response } from 'express'
 import { listPublicDiscoveryRestaurants, mapRestaurantIndexDoc, type DiscoveryQuery } from '../data/restaurantIndex.ts'
 import { allowPublicCache } from '../security/httpCache.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, leagueRestaurants, prestigeForLevel, previousMonthKey, trophiesForCompany, type LeagueEntry } from '../league/monthlyLeague.ts'
-import { computeCompanyBadges } from '../league/companyBadges.ts'
+import { prestigeSnapshotFor } from '../league/prestigeSnapshot.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { adminDb } from '../firebase-admin.ts'
 import { mapPublicReview } from './public.ts'
 import { pickHighestRatedReview, type FeaturedReviewLike } from '../../src/utils/featuredReviewHighlight.ts'
 import { cleanShowcaseKeys, resolveShowcase, showcaseCandidates } from '../../src/data/showcase.ts'
 import { allGoldBadges, isExampleAccount } from '../league/exampleAccount.ts'
-import { achievementsForCompany } from '../league/achievements.ts'
 import { activeFraudBan } from '../trust/fraudSignals.ts'
 
 const router = Router()
@@ -251,21 +250,23 @@ router.get('/prestige/:slug', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'No encontrado.' })
       return
     }
-    const [statsSnap, trophies, rawBadges, boosts] = await Promise.all([
+    const [statsSnap, trophies, boosts] = await Promise.all([
       adminDb.collection('companyGamification').doc(companyId).get(),
       trophiesForCompany(companyId).catch(() => []),
-      computeCompanyBadges(companyId).catch(() => []),
       discoveryBoosts().catch(() => null),
     ])
+    // Insignias y logros ya calculados (se guardan unas horas): así una visita a
+    // la ficha no lee todo el historial del local.
+    const snapshot = await prestigeSnapshotFor(companyId, statsSnap.data(), trophies, {
+      everything: isExampleAccount(statsSnap.data()),
+    }).catch(() => ({ badges: [], achievements: [] }))
+    const rawBadges = snapshot.badges
     // El local de ejemplo (Carolina) luce todas las insignias en oro.
     const badges = isExampleAccount(statsSnap.data()) ? allGoldBadges(rawBadges) : rawBadges
     const earned = badges.filter((badge) => badge.tier)
     // La vitrina que eligió el local (si lo sigue teniendo); si no eligió, lo mejor que tiene.
     const paused = activeFraudBan(statsSnap.data()) != null
-    const achievements = paused ? [] : await achievementsForCompany(companyId, {
-      trophies,
-      everything: isExampleAccount(statsSnap.data()),
-    }).catch(() => [])
+    const achievements = paused ? [] : snapshot.achievements
     const candidates = showcaseCandidates(achievements, trophies)
     const chosenKeys = cleanShowcaseKeys(statsSnap.data()?.showcaseBadgeIds, candidates)
     const showcaseItems = resolveShowcase(statsSnap.data()?.showcaseBadgeIds, candidates)

@@ -156,7 +156,11 @@ export async function syncCompanyGamification(options: { fresh?: boolean } = {})
     return syncInFlight
   }
   syncStartedAt = now
-  const request = companyApi<Awaited<ReturnType<typeof syncCompanyGamification>>>('/gamification/sync', 'POST')
+  const request = companyApi<Awaited<ReturnType<typeof syncCompanyGamification>>>(
+    '/gamification/sync',
+    'POST',
+    options.fresh ? { fresh: true } : undefined,
+  )
   syncInFlight = request
   request.catch(() => {
     if (syncInFlight === request) syncInFlight = null

@@ -171,13 +171,22 @@ async function loadCompanyContext(companyId: string) {
   }
 }
 
-export async function syncCompanyGamificationDoc(companyId: string) {
+/**
+ * Recalcular lee las reservas, reseñas y promos del local: si se hizo hace poco
+ * se devuelve lo guardado. Tras un cambio (`fresh`: reserva confirmada, reseña
+ * respondida) el margen es mucho menor para que se vea al momento.
+ */
+const SYNC_REUSE_MS = 3 * 60_000
+const SYNC_REUSE_FRESH_MS = 5_000
+
+export async function syncCompanyGamificationDoc(companyId: string, options: { fresh?: boolean } = {}) {
   const statsRef = companyGamificationRef(companyId)
   const statsSnap = await statsRef.get()
   const firstSync = !statsSnap.exists
   const updatedAt = statsSnap.data()?.updatedAt
   const syncedAt = updatedAt instanceof Timestamp ? updatedAt.toMillis() : 0
-  if (!firstSync && Date.now() - syncedAt < 20_000) {
+  const reuseMs = options.fresh ? SYNC_REUSE_FRESH_MS : SYNC_REUSE_MS
+  if (!firstSync && Date.now() - syncedAt < reuseMs) {
     return companyGamificationPayload(
       readCompanyGamificationState(statsSnap.data()?.state as Record<string, unknown> | undefined),
     )

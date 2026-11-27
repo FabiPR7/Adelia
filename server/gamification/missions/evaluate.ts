@@ -160,16 +160,32 @@ function mapConsumption(id: string, data: FirebaseFirestore.DocumentData, compan
   }
 }
 
+/**
+ * Locales con alguna promo activa: es igual para todos los clientes, así que se
+ * lee como mucho cada pocos minutos en vez de en cada evaluación.
+ */
+const ACTIVE_PROMOS_TTL_MS = 5 * 60_000
+let activePromosCache: { at: number; promise: Promise<string[]> } | null = null
+
+function companiesWithActivePromotions(): Promise<string[]> {
+  if (activePromosCache && Date.now() - activePromosCache.at < ACTIVE_PROMOS_TTL_MS) return activePromosCache.promise
+  const promise = adminDb.collectionGroup('promotions').where('active', '==', true).select().limit(200).get()
+    .then((snap) => snap.docs.map((doc) => doc.ref.parent.parent?.id).filter((id): id is string => Boolean(id)))
+  activePromosCache = { at: Date.now(), promise }
+  promise.catch(() => { activePromosCache = null })
+  return promise
+}
+
 /** Lee de la base de datos todo lo que usa el motor para este cliente. */
 export async function loadMissionInputs(customer: MissionsCustomer, favoriteSlugsRaw: unknown): Promise<MissionInputs> {
   const reservations = adminDb.collection(COLLECTIONS.reservations)
-  const [byUidSnap, byEmailSnap, consumptionsSnap, promotionsSnap] = await Promise.all([
+  const [byUidSnap, byEmailSnap, consumptionsSnap, promoCompanyIds] = await Promise.all([
     reservations.where('customerUid', '==', customer.uid).limit(500).get(),
     customer.emailVerified && customer.email
       ? reservations.where('clientEmail', '==', customer.email).limit(500).get()
       : Promise.resolve(null),
     adminDb.collectionGroup('verifiedConsumptions').where('customerUid', '==', customer.uid).limit(500).get(),
-    adminDb.collectionGroup('promotions').where('active', '==', true).select().limit(200).get(),
+    companiesWithActivePromotions(),
   ])
 
   // Igual que «Mis reservas» (forMissions): las de la cuenta; si no hay, las de invitado con su correo.
@@ -210,7 +226,7 @@ export async function loadMissionInputs(customer: MissionsCustomer, favoriteSlug
     })
 
   const promotionCompanyIds = new Set(
-    promotionsSnap.docs.map((doc) => doc.ref.parent.parent?.id).filter((id): id is string => Boolean(id)),
+    promoCompanyIds,
   )
 
   const companyIds = [...new Set([

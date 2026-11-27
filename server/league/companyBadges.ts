@@ -80,7 +80,32 @@ export interface CompanyHistoryDocs {
   allReviews?: number
 }
 
-export async function loadCompanyHistory(companyId: string): Promise<CompanyHistoryDocs> {
+/**
+ * El historial completo del local (reservas y reseñas) es la lectura más cara:
+ * se guarda en memoria unos minutos para que la ficha, Arena y los logros no lo
+ * vuelvan a leer en cada visita. Con `fresh` se lee de nuevo (el repaso nocturno).
+ */
+const HISTORY_TTL_MS = 5 * 60_000
+const HISTORY_CACHE_MAX = 300
+const historyCache = new Map<string, { at: number; promise: Promise<CompanyHistoryDocs> }>()
+
+export function loadCompanyHistory(companyId: string, options: { fresh?: boolean } = {}): Promise<CompanyHistoryDocs> {
+  const hit = historyCache.get(companyId)
+  if (!options.fresh && hit && Date.now() - hit.at < HISTORY_TTL_MS) return hit.promise
+  const promise = readCompanyHistory(companyId)
+  historyCache.delete(companyId)
+  historyCache.set(companyId, { at: Date.now(), promise })
+  if (historyCache.size > HISTORY_CACHE_MAX) {
+    const oldest = historyCache.keys().next().value
+    if (oldest) historyCache.delete(oldest)
+  }
+  promise.catch(() => {
+    if (historyCache.get(companyId)?.promise === promise) historyCache.delete(companyId)
+  })
+  return promise
+}
+
+async function readCompanyHistory(companyId: string): Promise<CompanyHistoryDocs> {
   const companyRef = adminDb.collection('companies').doc(companyId)
   const [reservationsSnap, reviewsSnap, companySnap] = await Promise.all([
     adminDb.collection('reservations').where('companyId', '==', companyId).limit(8000).get(),

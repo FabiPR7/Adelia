@@ -11,7 +11,7 @@ export const COMPANY_PROMOTION_LIMIT = 40
 export const COMPANY_MENU_BOARD_LIMIT = 12
 export const GAMIFICATION_RESERVATION_DAYS = 62
 export const COMPANY_CLIENT_RESERVATION_LIMIT = 80
-export const RESERVATION_QUERY_CACHE_MS = 15_000
+export const RESERVATION_QUERY_CACHE_MS = 60_000
 
 export function startOfCalendarDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())

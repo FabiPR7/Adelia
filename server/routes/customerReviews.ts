@@ -335,7 +335,7 @@ router.post('/', async (req: Request, res: Response) => {
       previous: written.previous,
       next: written.next,
     }).catch(() => undefined)
-    void syncCompanyGamificationDoc(input.companyId).catch(() => undefined)
+    void syncCompanyGamificationDoc(input.companyId, { fresh: true }).catch(() => undefined)
 
     res.status(201).json({
       success: true,
@@ -490,7 +490,7 @@ router.put('/:companyId', async (req: Request, res: Response) => {
       previous: scoreChange.previousScore,
       next: scoreChange.nextScore,
     }).catch(() => undefined)
-    void syncCompanyGamificationDoc(input.companyId).catch(() => undefined)
+    void syncCompanyGamificationDoc(input.companyId, { fresh: true }).catch(() => undefined)
     res.json({ success: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo editar la reseña.'
@@ -569,7 +569,7 @@ router.delete('/:companyId', async (req: Request, res: Response) => {
       previous: scoreChange.previousScore,
       next: scoreChange.nextScore,
     }).catch(() => undefined)
-    void syncCompanyGamificationDoc(companyId).catch(() => undefined)
+    void syncCompanyGamificationDoc(companyId, { fresh: true }).catch(() => undefined)
     res.json({ success: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo eliminar la reseña.'
