@@ -110,22 +110,25 @@
   background: linear-gradient(180deg, transparent 40%, rgba(15, 8, 4, 0.75) 100%);
 }
 
-/* Encima del borde dorado: la pieza tapa la esquina redondeada y sobresale un poco. */
+/* Encima del borde dorado: el canto de cada pieza cae justo sobre el borde
+   (--fit-x / --fit-y dicen dónde empieza el canto dentro de la imagen) y tapa
+   la esquina redondeada. Los márgenes en % van sobre el ancho de la ficha. */
 .fichaCornerL,
 .fichaCornerR {
   position: absolute;
   z-index: 2;
-  top: -6px;
+  top: 0;
+  margin-top: calc(-1.5px - 46% * var(--fit-y, 0.03));
   width: 46%;
   height: auto;
   pointer-events: none;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
 }
 
-.fichaCornerL { left: -6px; }
+.fichaCornerL { left: calc(-1.5px - 46% * var(--fit-x, 0.03)); }
 
 .fichaCornerR {
-  right: -6px;
+  right: calc(-1.5px - 46% * var(--fit-x, 0.03));
   transform: scaleX(-1);
 }
 

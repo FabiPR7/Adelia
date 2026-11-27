@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Check, Gift, Lock, Plus, Sparkles, Trophy, X } from 'lucide-react'
 import { useAuth } from '../../../context/AuthContext'
 import { useCompanyDemo } from '../../../context/CompanyDemoContext'
@@ -13,7 +13,7 @@ import {
 } from '../../../data/cardFrames'
 import { ACHIEVEMENTS, ACHIEVEMENT_RARITY_LABEL, achievementArt, type AchievementRarity } from '../../../data/achievements'
 import { SHOWCASE_MAX, cleanShowcaseKeys, resolveShowcase, showcaseCandidates, type ShowcaseItem } from '../../../data/showcase'
-import { profileThemeForFrame, type ProfileTheme } from '../../../data/profileThemes'
+import { cornerFit, profileThemeForFrame, type ProfileTheme } from '../../../data/profileThemes'
 import { profileThemeVars } from '../../../components/booking/ProfileThemeDecor'
 import {
   claimCompanyCardFrame,
@@ -74,7 +74,10 @@ function FichaPreview({
 }) {
   const src = photo ? optimizeCloudinaryUrl(photo, CLOUDINARY_DISPLAY.photoPreview) : null
   return (
-    <div className={`${styles.ficha} ${theme ? styles.fichaThemed : ''}`} style={theme ? profileThemeVars(theme) : undefined}>
+    <div
+      className={`${styles.ficha} ${theme ? styles.fichaThemed : ''}`}
+      style={theme ? ({ ...profileThemeVars(theme), '--fit-x': cornerFit(theme).x, '--fit-y': cornerFit(theme).y } as CSSProperties) : undefined}
+    >
       <div className={styles.fichaHero}>
         {src ? <img src={src} alt="" className={styles.fichaPhoto} /> : null}
         <span className={styles.fichaShade} aria-hidden="true" />

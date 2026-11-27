@@ -222,3 +222,23 @@ export function profileThemeForFrame(frame: CardFrameId | null | undefined): Pro
   if (!frame || frame === 'none') return null
   return PROFILE_THEMES.find((theme) => theme.frames.includes(frame)) ?? null
 }
+
+/**
+ * Dónde empieza de verdad cada esquina dentro de su imagen (fracción del ancho):
+ * algunas tienen piezas que sobresalen (la flor de lis, la corona). Sirve para
+ * que el canto de la esquina caiga justo encima del borde de la tarjeta.
+ */
+const CORNER_FIT: Record<string, { x: number; y: number }> = {
+  vineyard: { x: 0.02, y: 0.03 },
+  christmas: { x: 0.02, y: 0.045 },
+  champion: { x: 0.035, y: 0.05 },
+  wood: { x: 0.015, y: 0.015 },
+  crown: { x: 0.045, y: 0.1 },
+  ribbon: { x: 0.01, y: 0.025 },
+  elegant: { x: 0.057, y: 0.101 },
+  chef: { x: 0.03, y: 0.045 },
+}
+
+export function cornerFit(theme: { id: string }): { x: number; y: number } {
+  return CORNER_FIT[theme.id] ?? { x: 0.03, y: 0.03 }
+}

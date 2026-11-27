@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { CalendarCheck } from 'lucide-react'
-import type { ProfileTheme } from '../../data/profileThemes'
+import { cornerFit, type ProfileTheme } from '../../data/profileThemes'
 import styles from './ProfileThemeDecor.module.css'
 
 /** Colores del tema como variables CSS para la ficha. */
@@ -43,8 +43,13 @@ export function ThemeSceneCta({
   onReserve: () => void
 }) {
   return (
-    <section className={styles.scene} aria-label="Reserva tu mesa">
+    <section
+      className={styles.scene}
+      aria-label="Reserva tu mesa"
+      style={{ '--fit-x': cornerFit(theme).x, '--fit-y': cornerFit(theme).y } as CSSProperties}
+    >
       <img src={theme.art.scene} alt="" className={styles.sceneImage} decoding="async" />
+      {/* El canto de la esquina cae justo encima del borde dorado (sin recortarse). */}
       <img src={theme.art.corner} alt="" className={styles.sceneCorner} aria-hidden="true" />
       <div className={styles.sceneCard}>
         <span className={styles.sceneIcon} aria-hidden="true">
