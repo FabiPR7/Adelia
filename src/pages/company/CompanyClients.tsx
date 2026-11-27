@@ -194,6 +194,8 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
     void getReservationsByCompany(companyId, {
       clientEmail: selectedClient.email,
       limitCount: COMPANY_CLIENT_RESERVATION_LIMIT,
+      // Si tiene más de las que caben, que sean las últimas (última visita, próxima reserva).
+      newestFirst: true,
     }).then((rows) => {
       if (!cancelled) {
         setReservations(rows)
@@ -338,7 +340,7 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
         <div>
           <h2 className={styles.title}>Clientes</h2>
           <p className={styles.subtitle}>
-            {clients.length} {clients.length === 1 ? 'cliente' : 'clientes'}
+            {clients.length}{clientsCursor ? '+' : ''} {clients.length === 1 && !clientsCursor ? 'cliente' : 'clientes'}
             {clientsCursor ? ' (hay más)' : ''} · quien ha reservado en tu local
           </p>
         </div>
@@ -402,7 +404,9 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
               {clients.length === 0
                 ? 'Aún no hay clientes. Aparecerán cuando reserven con su correo.'
                 : searchQuery.trim()
-                  ? 'Ningún cliente coincide con la búsqueda.'
+                  ? clientsCursor
+                    ? `Ninguno de los ${clients.length} clientes cargados coincide. Pulsa «Cargar más clientes» para buscar entre los demás.`
+                    : 'Ningún cliente coincide con la búsqueda.'
                   : segment === 'regular'
                     ? `Aún no hay clientes con ${REGULAR_MIN_RESERVATIONS} reservas o más.`
                     : 'No hay clientes nuevos en los últimos 30 días.'}

@@ -1005,6 +1005,8 @@ export interface CompanyReservationQuery {
   clientEmail?: string
   limitCount?: number
   skipCache?: boolean
+  /** Las más recientes primero (con tope, se quedan las últimas y no las primeras). */
+  newestFirst?: boolean
 }
 
 const reservationQueryCache = new Map<string, { at: number; rows: Reservation[] }>()
@@ -1047,7 +1049,7 @@ export async function getReservationsByCompany(
   const fromMs = options?.from?.getTime() ?? 0
   const toMs = options?.to?.getTime() ?? 0
   const emailKey = options?.clientEmail?.trim().toLowerCase() ?? ''
-  const cacheKey = `${companyId}:${fromMs}:${toMs}:${emailKey}:${options?.limitCount ?? 'all'}`
+  const cacheKey = `${companyId}:${fromMs}:${toMs}:${emailKey}:${options?.limitCount ?? 'all'}:${options?.newestFirst ? 'desc' : 'asc'}`
   const cached = reservationQueryCache.get(cacheKey)
   if (!options?.skipCache && cached && Date.now() - cached.at < RESERVATION_QUERY_CACHE_MS) {
     return cached.rows
@@ -1063,7 +1065,7 @@ export async function getReservationsByCompany(
   if (emailKey) {
     constraints.push(where('clientEmail', '==', emailKey))
   }
-  constraints.push(orderBy('startTime', 'asc'))
+  constraints.push(orderBy('startTime', options?.newestFirst ? 'desc' : 'asc'))
   const ranged = Boolean(options?.from || options?.to)
   const cap = ranged ? COMPANY_RESERVATION_RANGE_LIMIT : COMPANY_RESERVATION_QUERY_LIMIT
   const maxRows = Math.min(options?.limitCount ?? cap, cap)
