@@ -1203,19 +1203,18 @@ const CompanySettings = forwardRef(function CompanySettings(
       <section className={sectionCardClass('contact', activeSection)}>
         <SectionHeader
           title="Contacto"
-          subtitle="Los datos con los que te encuentran y te escriben tus clientes."
+          subtitle="Cómo te encuentran y te llaman tus clientes."
         />
 
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardHead}>
             <h3>Datos del restaurante</h3>
-            <p>Aparecen en tu ficha de Adelia y en los correos de reserva.</p>
           </div>
 
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <label htmlFor="contact-name">Nombre del restaurante</label>
-              <span>Tal y como quieres que lo vean. También es el nombre con el que entras al panel.</span>
+              <span>También es tu nombre para entrar al panel.</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1231,7 +1230,7 @@ const CompanySettings = forwardRef(function CompanySettings(
               </span>
               {form.name.trim() && form.name.trim() !== company.name.trim() ? (
                 <p className={styles.fieldNote} role="status">
-                  Al guardar, entrarás al panel con «{form.name.trim()}». El nombre anterior también seguirá valiendo.
+                  Entrarás al panel con «{form.name.trim()}».
                 </p>
               ) : null}
             </div>
@@ -1242,7 +1241,7 @@ const CompanySettings = forwardRef(function CompanySettings(
               <label htmlFor="contact-email">
                 Correo de contacto <span className={styles.optional}>· recomendado</span>
               </label>
-              <span>No sale en tu ficha. Es donde te escribimos y el que sirve para recuperar la contraseña del panel. Puedes enseñarlo en los correos de reserva (Clientes → Correos).</span>
+              <span>Para recuperar tu contraseña. No sale en tu ficha.</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1259,7 +1258,7 @@ const CompanySettings = forwardRef(function CompanySettings(
               </span>
               {!form.contactEmail.trim() ? (
                 <p className={`${styles.fieldNote} ${styles.fieldNoteWarn}`} role="status">
-                  Sin correo no podrás recuperar la contraseña del panel si la olvidas.
+                  Sin correo no podrás recuperar la contraseña.
                 </p>
               ) : null}
             </div>
@@ -1268,7 +1267,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <label htmlFor="contact-phone">Teléfono</label>
-              <span>Sale en tu ficha para que te llamen. Un número de España.</span>
+              <span>Sale en tu ficha.</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1291,7 +1290,7 @@ const CompanySettings = forwardRef(function CompanySettings(
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Dirección</span>
               {/* Antes también se editaba aquí y el mapa se quedaba en la dirección vieja. */}
-              <span>Se cambia en «Perfil → Ubicación», junto al municipio y el punto del mapa.</span>
+              <span>Se cambia en Perfil, junto al mapa.</span>
             </div>
             <div className={styles.settingsRowField}>
               <div className={styles.addressSummary}>
@@ -1315,7 +1314,7 @@ const CompanySettings = forwardRef(function CompanySettings(
               <label htmlFor="contact-web">
                 Página web <span className={styles.optional}>· opcional</span>
               </label>
-              <span>Si tienes web propia, sale en tu ficha con un enlace.</span>
+              <span>Sale en tu ficha.</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1335,14 +1334,13 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Logo</span>
-              <span>Cuadrado, PNG o JPG. Sale en tu ficha, en los correos y en el QR.</span>
+              <span>Cuadrado. Sale en tu ficha, los correos y el QR.</span>
             </div>
             <div className={styles.settingsRowField}>
               <div className={styles.logoField}>
                 <ImageUploader
                   label="Logo del restaurante"
                   cropAspect={1}
-                  hint="Se sube al elegir el archivo."
                   currentImageUrl={form.logoUrl}
                   onImageUploaded={(url) => setForm({ ...form, logoUrl: url })}
                   onImageRemoved={() => setForm({ ...form, logoUrl: '' })}
@@ -1355,7 +1353,7 @@ const CompanySettings = forwardRef(function CompanySettings(
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardHead}>
             <h3>Enlace de reservas</h3>
-            <p>Compártelo en redes o imprime el QR para que tus clientes reserven mesa online.</p>
+            <p>Compártelo o imprime el QR para que reserven.</p>
           </div>
           <div className={styles.shareLayout}>
             <div className={styles.shareMain}>
