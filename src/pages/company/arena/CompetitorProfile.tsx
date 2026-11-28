@@ -124,7 +124,8 @@ export default function CompetitorProfile({
   const demo = useCompanyDemo()
   const narrow = useNarrow()
   const name = company?.name ?? 'Tu restaurante'
-  const photo = company?.photos?.[0] ?? company?.logoUrl ?? null
+  // La foto marcada como principal (★) en «Perfil», no siempre la primera.
+  const photo = company?.photos?.[company.mainPhotoIndex ?? 0] ?? company?.photos?.[0] ?? company?.logoUrl ?? null
 
   /* ---------- Marcos ---------- */
   const [claimedNow, setClaimedNow] = useState<ReadonlySet<string>>(new Set())

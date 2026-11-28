@@ -1191,7 +1191,7 @@ const CompanySettings = forwardRef(function CompanySettings(
 
   // Qué le falta al perfil para estar completo (solo orienta; no bloquea nada).
   const profileChecks = [
-    { label: 'Logo', done: Boolean(form.logoUrl.trim()) },
+    { label: 'Logo (en Contacto)', done: Boolean(form.logoUrl.trim()) },
     { label: 'Punto en el mapa', done: form.latitude != null && form.longitude != null },
     { label: 'Tipo de local', done: form.venueTypes.length > 0 },
     { label: 'Precio medio', done: Boolean(form.priceRange) },
@@ -1552,11 +1552,13 @@ const CompanySettings = forwardRef(function CompanySettings(
                       setError(`Esa dirección es de otro municipio y no puedes cambiarlo hasta el ${formatLockDate(changeLimits?.municipality.nextAt ?? null)}.`)
                       return
                     }
+                    const otherCity = Boolean(address.city) && !sameText(address.city, form.municipality)
                     setForm({
                       ...form,
                       location: address.line,
                       municipality: address.city || form.municipality,
-                      postalCode: address.postalCode || form.postalCode,
+                      // Otra ciudad sin código postal: no se queda el de la ciudad anterior.
+                      postalCode: address.postalCode || (otherCity ? '' : form.postalCode),
                       country: address.country || form.country,
                       latitude: address.lat,
                       longitude: address.lng,
@@ -1749,6 +1751,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                 <CharacteristicPicker
                   options={COMPANY_CHARACTERISTIC_OPTIONS}
                   hideLabel
+                  hint=""
                   selected={form.characteristics}
                   maxSelected={MAX_COMPANY_CHARACTERISTICS}
                   onChange={(characteristics) => setForm({ ...form, characteristics })}
@@ -1789,7 +1792,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Fotos</span>
-              <span>Hasta {MAX_COMPANY_PHOTOS}. La mejor, primero.</span>
+              <span>Hasta {MAX_COMPANY_PHOTOS}. Marca la principal con ★.</span>
               <span className={form.photos.length >= 3 ? styles.rowStatusOk : styles.rowStatusTodo}>
                 <ImageIcon size={13} aria-hidden="true" /> {form.photos.length} de {MAX_COMPANY_PHOTOS}
               </span>
@@ -1799,7 +1802,6 @@ const CompanySettings = forwardRef(function CompanySettings(
                 <MediaGalleryUploader
                   label="Fotos del local"
                   hideLabel
-                  hint="Marca una como principal."
                   urls={form.photos}
                   maxItems={MAX_COMPANY_PHOTOS}
                   mediaType="image"
@@ -2851,7 +2853,7 @@ const CompanySettings = forwardRef(function CompanySettings(
         isOpen={deactivateDialogOpen}
         variant="danger"
         title="Desactivar restaurante"
-        message="Tu restaurante dejará de aparecer en «Descubrir» y los clientes no podrán ver tu carta ni reservar. Podrás reactivarlo cuando quieras desde esta misma pantalla."
+        message="Dejarás de salir en Adelia y nadie podrá reservar. Las reservas ya hechas siguen en pie: cancélalas en «Reservas» si no vas a abrir. Puedes reactivarlo cuando quieras."
         confirmLabel={visibilitySaving ? 'Desactivando…' : 'Desactivar'}
         cancelLabel="Seguir activo"
         isLoading={visibilitySaving}

@@ -7,6 +7,7 @@ import { discoveryBoosts, discoveryBoostTier, type DiscoveryBoost } from '../lea
 import { countBookableTables } from './companyTables.ts'
 import { ensureRemoteCatalog } from './remoteCatalog.ts'
 import { listPublicCompanyMenu } from './publicMenu.ts'
+import { companyMainPhoto } from '../utils/companyMainPhoto.ts'
 import { buildBookingRules } from '../reservations/bookingRules.ts'
 
 /** Cap duro de lecturas por request de discovery (Admin SDK). */
@@ -298,7 +299,8 @@ export function buildRestaurantIndexPayload(
   const amenities = asStringArray(data.amenities)
   const priceRange = asString(data.priceRange)
   const logoUrl = asString(data.logoUrl)
-  const photoUrl = photos[0] ?? logoUrl
+  // La foto que el local marca como principal (★), no siempre la primera que subió.
+  const photoUrl = companyMainPhoto(data) || logoUrl
   const latitude = asNumber(data.latitude)
   const longitude = asNumber(data.longitude)
 

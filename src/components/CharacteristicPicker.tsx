@@ -102,7 +102,8 @@ function CharacteristicPicker({
         )}
       </div>
 
-      <p className={styles.hint}>{hint ?? `Elige hasta ${maxSelected} características que describan tu local.`}</p>
+      {/* hint="" la quita (cuando la fila ya lo explica). */}
+      {(hint ?? 'x') ? <p className={styles.hint}>{hint ?? `Elige hasta ${maxSelected} características que describan tu local.`}</p> : null}
     </div>
   )
 }

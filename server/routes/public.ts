@@ -49,6 +49,7 @@ import {
   readMaxClaimsPerCustomer,
 } from '../promotions/customerPromotionUses.ts'
 import { ensurePaymentMethodDomains } from '../stripe/paymentDomains.ts'
+import { companyMainPhoto } from '../utils/companyMainPhoto.ts'
 
 const router = Router()
 
@@ -1174,10 +1175,7 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
 
     if (customer) {
       try {
-        const photos = Array.isArray(record.data.photos) ? record.data.photos : []
-        const photoUrl = (typeof photos[0] === 'string' && photos[0].trim()
-          ? photos[0].trim()
-          : typeof record.data.logoUrl === 'string' ? record.data.logoUrl : '') || ''
+        const photoUrl = companyMainPhoto(record.data)
 
         await createReservationInvites({
           reservationId: reservationRef.id,

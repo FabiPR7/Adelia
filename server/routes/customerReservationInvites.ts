@@ -3,6 +3,7 @@ import { Timestamp } from 'firebase-admin/firestore'
 import { verifyCustomerUid } from '../auth/verifyRequest.ts'
 import { adminDb } from '../firebase-admin.ts'
 import { COLLECTIONS } from '../data/collections.ts'
+import { companyMainPhoto } from '../utils/companyMainPhoto.ts'
 import {
   createReservationInvites,
   listInvitesForReservation,
@@ -71,10 +72,7 @@ router.post('/reservation/:reservationId/invite', async (req: Request, res: Resp
     }
     const companySnap = await adminDb.collection(COLLECTIONS.companies).doc(String(reservation.companyId ?? '')).get()
     const company = companySnap.data() ?? {}
-    const photos = Array.isArray(company.photos) ? company.photos : []
-    const photoUrl = (typeof photos[0] === 'string' && photos[0].trim())
-      ? photos[0].trim()
-      : typeof company.logoUrl === 'string' ? company.logoUrl : ''
+    const photoUrl = companyMainPhoto(company)
 
     const created = await createReservationInvites({
       reservationId,
