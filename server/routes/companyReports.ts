@@ -331,6 +331,61 @@ router.get('/:companyId/reports/reviews', async (req: Request<Record<string, str
   }
 })
 
+/**
+ * Contadores de la app (visitas, carta, promos, QR…) de unos meses. Cada mes son
+ * hasta 11 documentos (el del mes y los 10 repartidos); aquí se suman y se guardan
+ * 5 minutos. Antes la web los leía directo.
+ */
+const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+const appCache = new Map<string, { at: number; months: Record<string, Record<string, unknown>> }>()
+
+/** Suma árboles de contadores: solo números y grupos (fuera fechas y textos). */
+export function sumCounterTrees(target: Record<string, unknown>, source: Record<string, unknown>): Record<string, unknown> {
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      target[key] = (typeof target[key] === 'number' ? target[key] as number : 0) + value
+    } else if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Timestamp)) {
+      const current = target[key] && typeof target[key] === 'object' ? target[key] as Record<string, unknown> : {}
+      target[key] = sumCounterTrees(current, value as Record<string, unknown>)
+    }
+  }
+  return target
+}
+
+router.get('/:companyId/reports/app', async (req: Request<Record<string, string>>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const months = [...new Set(String(req.query.months ?? '').split(',').filter((month) => MONTH_KEY_RE.test(month)))]
+    if (months.length === 0 || months.length > 12) {
+      res.status(400).json({ error: 'Meses no válidos.' })
+      return
+    }
+    const key = `${companyId}:${months.join(',')}`
+    const hit = appCache.get(key)
+    if (hit && Date.now() - hit.at < CACHE_MS && req.query.fresh !== '1') {
+      res.json({ months: hit.months })
+      return
+    }
+    const snap = await adminDb.collection('companies').doc(companyId).collection('metrics')
+      .where('month', 'in', months)
+      .limit(months.length * 12)
+      .get()
+    const byMonth: Record<string, Record<string, unknown>> = {}
+    for (const docSnap of snap.docs) {
+      const data = docSnap.data()
+      const month = typeof data.month === 'string' ? data.month : docSnap.id.split('_')[0]
+      if (!months.includes(month)) continue
+      byMonth[month] = sumCounterTrees(byMonth[month] ?? {}, data)
+    }
+    remember(appCache, key, { at: Date.now(), months: byMonth })
+    res.json({ months: byMonth })
+  } catch (error) {
+    console.error('company reports app error:', error)
+    res.status(500).json({ error: 'No se pudo cargar el informe de la app.' })
+  }
+})
+
 router.get('/:companyId/reports/reservations/summary', async (req: Request<Record<string, string>>, res: Response) => {
   try {
     const { companyId } = req.params

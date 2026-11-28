@@ -747,55 +747,7 @@
   color: var(--muted);
 }
 
-/* ---------- Informe de la app: visitas por día, embudo y mini cifras ---------- */
-
-.dailyChart {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 11rem;
-  padding-top: 0.25rem;
-}
-
-.dailyCol {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  height: 100%;
-  min-width: 0;
-}
-
-.dailyTrack {
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  width: 100%;
-  max-width: 1.25rem;
-}
-
-.dailyBar {
-  display: block;
-  width: 100%;
-  border-radius: 4px 4px 2px 2px;
-  background: rgba(138, 63, 28, 0.35);
-  transition: background-color 0.15s ease;
-}
-
-.dailyCol:hover .dailyBar {
-  background: rgba(138, 63, 28, 0.6);
-}
-
-.dailyBarBest {
-  background: var(--accent);
-}
-
-.dailyLabel {
-  font-size: 0.625rem;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
+/* ---------- Informe de la app: embudo y mini cifras ---------- */
 
 .funnel {
   display: flex;

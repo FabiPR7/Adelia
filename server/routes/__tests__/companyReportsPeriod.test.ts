@@ -4,7 +4,7 @@ vi.mock('../../firebase-admin.ts', () => ({ adminDb: {} }))
 vi.mock('../../auth/verifyRequest.ts', () => ({ ensureCompanyOwner: vi.fn() }))
 vi.mock('../../stats/companyLedger.ts', () => ({ ledgerReady: vi.fn(), loadLedgerParts: vi.fn() }))
 
-const { parsePeriod, productReportRange } = await import('../companyReports.ts')
+const { parsePeriod, productReportRange, sumCounterTrees } = await import('../companyReports.ts')
 
 const NOW = new Date('2026-11-28T12:00:00Z')
 
@@ -30,6 +30,12 @@ describe('periodo de los informes en el servidor', () => {
     const range = productReportRange(2026)
     expect(range.start.toDate().toISOString()).toBe('2025-09-30T22:00:00.000Z')
     expect(range.end.toDate().toISOString()).toBe('2026-12-31T23:00:00.000Z')
+  })
+
+  it('app: suma los contadores repartidos del mes y deja fuera fechas y textos', () => {
+    const total = sumCounterTrees({}, { month: '2026-11', views: { profile: 2 }, daily: { '2026-11-01': { views: 1 } } })
+    sumCounterTrees(total, { companyId: 'c1', views: { profile: 3 }, daily: { '2026-11-01': { views: 4 } } })
+    expect(total).toEqual({ views: { profile: 5 }, daily: { '2026-11-01': { views: 5 } } })
   })
 
   it('rechaza periodos raros', () => {

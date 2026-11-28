@@ -10,6 +10,7 @@ import { cleanupRateLimits } from './middleware/rateLimiter'
 import { resolveOverdueLemonCancellations } from '../server/lemonsqueezy/overdueCancellations.ts'
 import { refreshRecentDailyStats } from '../server/admin/dailyStats.ts'
 import { evaluateAllCompanyFrames } from '../server/league/frameNightly.ts'
+import { madridYmd } from '../server/utils/madridDateTime.ts'
 
 /**
  * Borra los documentos caducados en tandas de 400 (hasta 50 tandas por noche).
@@ -59,8 +60,9 @@ async function deleteExpiredQuery(
 const NOT_A_VISIT = new Set(['search_impression'])
 
 async function rollupAppEventUniques(): Promise<number> {
+  // El día de ayer en España, igual que el que lleva cada evento.
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
-  const dayKey = yesterday.toISOString().slice(0, 10)
+  const dayKey = madridYmd(yesterday)
   const monthKey = dayKey.slice(0, 7)
 
   const perCompany = new Map<string, Set<string>>()

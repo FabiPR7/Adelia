@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from 'express'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { verifyCustomerUid } from '../auth/verifyRequest.ts'
+import { madridYmd } from '../utils/madridDateTime.ts'
 
 /** Documentos por mes en los que se reparten los contadores de analítica. */
 export const METRIC_SHARDS = 10
@@ -13,8 +14,12 @@ const RAW_EVENT_TTL_MS = 120 * 24 * 60 * 60 * 1000
 const MAX_EVENTS_PER_BATCH = 25
 const ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 
-function utcDayKey(now = new Date()): string {
-  return now.toISOString().slice(0, 10)
+/**
+ * Día del evento en hora de España. Antes era el día de Londres: lo que pasaba entre
+ * las 00:00 y las 01:00/02:00 se apuntaba el día anterior (y el día 1, en el mes anterior).
+ */
+function businessDayKey(now = new Date()): string {
+  return madridYmd(now)
 }
 
 function monthKey(dayKey: string): string {
@@ -86,7 +91,7 @@ function parseEvent(raw: unknown): ParsedEvent | null {
     entityId: ID_RE.test(entityIdRaw) ? entityIdRaw : '',
     entityKind: entityKindRaw,
     source: typeof value.source === 'string' ? value.source.slice(0, 32) : '',
-    day: utcDayKey(),
+    day: businessDayKey(),
   }
 }
 
