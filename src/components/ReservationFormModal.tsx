@@ -50,6 +50,9 @@ const EMPTY_FORM: ReservationFormData = {
   status: 'completed',
 }
 
+/** La asistencia se puede marcar desde 15 min antes de la hora (como en el servidor). */
+const ATTENDANCE_EARLY_MS = 15 * 60_000
+
 const STATUS_OPTIONS: { value: ReservationStatus; label: string }[] = [
   { value: 'completed', label: RESERVATION_STATUS_LABELS.completed },
   { value: 'confirmed', label: RESERVATION_STATUS_LABELS.confirmed },
@@ -454,7 +457,12 @@ function ReservationFormModal({
                       setForm({ ...form, status: e.target.value as ReservationStatus })
                     }
                   >
-                    {STATUS_OPTIONS.map((option) => (
+                    {STATUS_OPTIONS.filter((option) => (
+                      // «Asistió» solo cuando llega la hora (el servidor tampoco lo deja antes).
+                      option.value !== 'confirmed'
+                      || form.status === 'confirmed'
+                      || (reservation?.startTime.getTime() ?? Infinity) <= Date.now() + ATTENDANCE_EARLY_MS
+                    )).map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>

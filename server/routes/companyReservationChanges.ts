@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express'
-import { Timestamp } from 'firebase-admin/firestore'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { ensureCompanyOwner } from '../auth/verifyRequest.ts'
 import { isValidClientEmail } from '../email/config.ts'
@@ -9,6 +9,11 @@ import {
   parseBookingDate,
 } from '../reservationSlots.ts'
 import { defaultSchedule } from '../utils.ts'
+import {
+  attendanceChangeBlock,
+  editReservationBlock,
+  type StoredReservationState,
+} from '../reservations/panelReservationRules.ts'
 
 // Cambios del panel del restaurante sobre sus reservas. Antes el panel escribía
 // directamente en la base de datos; ahora pasa por aquí y el servidor comprueba
@@ -20,6 +25,14 @@ const PROMOTION_VISIT_STATUSES = new Set(['pending', 'eligible', 'not_eligible',
 const stripTags = (input: string) => input.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim()
 
 type Params = Record<string, string>
+
+function storedState(data: FirebaseFirestore.DocumentData): StoredReservationState {
+  return {
+    status: String(data.status ?? ''),
+    noShow: data.noShow === true,
+    startMs: data.startTime instanceof Timestamp ? data.startTime.toMillis() : 0,
+  }
+}
 
 /** Comprueba dueño + que la reserva es de ese local. Devuelve el documento o null (ya respondido). */
 async function loadOwnedReservation(req: Request<Params>, res: Response) {
@@ -48,11 +61,13 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
       res.status(400).json({ error: 'Estado no válido.' })
       return
     }
-    // «Vino» / «No vino» solo cuando ya ha llegado la hora: marcar una falta en
-    // una reserva futura penalizaría al cliente sin motivo.
-    const startMs = owned.data.startTime instanceof Timestamp ? owned.data.startTime.toMillis() : 0
-    if (startMs && startMs > Date.now() + 15 * 60_000) {
-      res.status(400).json({ error: 'Aún no ha llegado la hora de esta reserva: la asistencia se marca cuando pase.' })
+    const blocked = attendanceChangeBlock(storedState(owned.data), Date.now())
+    if (blocked) {
+      res.status(blocked.httpStatus).json({ error: blocked.error })
+      return
+    }
+    if (owned.data.status === status) {
+      res.json({ ok: true })
       return
     }
     const update: Record<string, unknown> = { status }
@@ -60,6 +75,10 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
       update.cancelledBy = 'restaurant'
       update.noShow = true
       update.cancelShieldRequested = true
+    } else if (owned.data.noShow === true) {
+      // Corrige un «No vino» marcado por error: deja de contar como falta.
+      update.noShow = false
+      update.cancelledBy = FieldValue.delete()
     }
     if (promotionVisitStatus !== undefined) {
       if (typeof promotionVisitStatus !== 'string' || !PROMOTION_VISIT_STATUSES.has(promotionVisitStatus)) {
@@ -125,6 +144,13 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
     const owned = await loadOwnedReservation(req, res)
     if (!owned) return
     const { companyId } = owned
+    const current = storedState(owned.data)
+    // Antes de leer nada más: cancelada o pasada no se edita.
+    const earlyBlock = editReservationBlock(current, { status: 'completed', startMs: Infinity, slotChanged: false }, Date.now())
+    if (earlyBlock) {
+      res.status(earlyBlock.httpStatus).json({ error: earlyBlock.error })
+      return
+    }
     const body = req.body as Record<string, unknown>
     const tableId = typeof body.tableId === 'string' ? body.tableId : ''
     const time = typeof body.time === 'string' ? body.time : ''
@@ -177,6 +203,12 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
     const slotChanged =
       tableId !== owned.data.tableId || !previousStart || previousStart.getTime() !== startTime.getTime()
 
+    const editBlock = editReservationBlock(current, { status, startMs: startTime.getTime(), slotChanged }, Date.now())
+    if (editBlock) {
+      res.status(editBlock.httpStatus).json({ error: editBlock.error })
+      return
+    }
+
     // Solo se revisa el hueco si cambia mesa o hora y la reserva sigue viva (igual que el panel).
     if (slotChanged && status !== 'cancelled') {
       const dayStart = new Date(startTime)
@@ -187,6 +219,7 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
         .where('companyId', '==', companyId)
         .where('startTime', '>=', Timestamp.fromDate(new Date(dayStart.getTime() - 12 * 60 * 60 * 1000)))
         .where('startTime', '<', Timestamp.fromDate(dayEnd))
+        .limit(1000)
         .get()
       const others = daySnap.docs
         .filter((item) => item.id !== owned.ref.id)
@@ -219,6 +252,8 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
       startTime: Timestamp.fromDate(startTime),
       endTime: Timestamp.fromDate(endTime),
       status,
+      // Cancelada desde Editar: la cancela el local (sin castigo para el cliente).
+      ...(status === 'cancelled' ? { cancelledBy: 'restaurant', noShow: false } : {}),
       updatedAt: Timestamp.now(),
       updatedBy: 'restaurant',
     })
@@ -229,17 +264,7 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
   }
 })
 
-/** Borrar una reserva del panel. */
-router.delete('/:companyId/reservations/:reservationId', async (req: Request<Params>, res: Response) => {
-  try {
-    const owned = await loadOwnedReservation(req, res)
-    if (!owned) return
-    await owned.ref.delete()
-    res.json({ ok: true })
-  } catch (error) {
-    console.error('Company reservation delete error:', error)
-    res.status(500).json({ error: 'No se pudo borrar la reserva.' })
-  }
-})
+// No hay ruta para borrar reservas: se cancelan. Borrarlas quitaba del historial
+// las faltas («No vino») y los datos de la liga.
 
 export default router

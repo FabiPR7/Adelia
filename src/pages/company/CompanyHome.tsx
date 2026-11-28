@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { useCompanyNotifications } from '../../hooks/useCompanyNotifications'
+import { useNewReservationNotice } from '../../hooks/useNewReservationNotice'
 import { getReservationsByCompany, getTablesByCompany } from '../../services/firestore'
 import { getCompanyPromotions } from '../../services/promotions'
 import { getCompanyReviews } from '../../services/companyReviews'
@@ -29,8 +29,6 @@ function addDays(date: Date, days: number): Date {
   return next
 }
 
-/** Avisos que cambian lo que se ve en Inicio: al llegar, se vuelve a cargar. */
-const RESERVATION_NOTICE_TYPES = new Set(['reservation_new', 'reservation_cancelled_by_client'])
 /** Al volver a la pestaña tras un rato, se recarga por si algo cambió. */
 const STALE_AFTER_MS = 10 * 60_000
 
@@ -88,9 +86,6 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
   // La hora avanza sola (si se deja abierto todo el servicio, «Por marcar» y el día cambian).
   const [now, setNow] = useState(() => new Date())
   const [reloadKey, setReloadKey] = useState(0)
-  const { notifications } = useCompanyNotifications()
-  const latestReservationNotice = notifications.find((item) => RESERVATION_NOTICE_TYPES.has(item.type))?.id ?? ''
-  const [seenNotice, setSeenNotice] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000)
@@ -98,12 +93,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
   }, [])
 
   // Reserva nueva o cancelada por un cliente (llega por los avisos en directo): se recarga.
-  useEffect(() => {
-    if (!latestReservationNotice) return
-    if (seenNotice !== null && seenNotice !== latestReservationNotice) setReloadKey((key) => key + 1)
-    setSeenNotice(latestReservationNotice)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestReservationNotice])
+  useNewReservationNotice(() => setReloadKey((key) => key + 1))
 
   // Volver a la pestaña tras un rato: se recarga.
   useEffect(() => {

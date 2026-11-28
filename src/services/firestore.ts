@@ -70,7 +70,6 @@ import { normalizeCompanySchedule } from '../utils/schedule'
 import {
   normalizeCompanySettingsPayload,
 } from '../utils/companyValidation'
-import { notifyReservationCancelledNotification, notifyReservationConfirmationEmail } from './reservationEmailApi'
 import { callCompanyApi } from './companyApi'
 import { adminApi } from './adminApi'
 import type { QrBrandingConfig, QrBrandingKind } from '../types/company'
@@ -1385,11 +1384,13 @@ function reservationApiPath(companyId: string, reservationId: string, suffix = '
 export async function updateReservationStatus(
   reservationId: string,
   status: 'confirmed' | 'cancelled',
-  options?: { promotionVisitStatus?: PromotionVisitStatus },
+  options?: { promotionVisitStatus?: PromotionVisitStatus; companyId?: string },
 ): Promise<void> {
   rejectIfDemoCompanyWrite()
   // Por la API: «no asistió» cuenta como ausencia del cliente (lo pone el servidor).
-  const companyId = await reservationCompanyId(reservationId)
+  // Los correos y avisos al cliente los mandan los disparadores al cambiar el estado:
+  // pedirlos también desde aquí los duplicaba.
+  const companyId = options?.companyId ?? await reservationCompanyId(reservationId)
   await callCompanyApi(
     reservationApiPath(companyId, reservationId, '/status'),
     'PATCH',
@@ -1397,27 +1398,18 @@ export async function updateReservationStatus(
     'No se pudo cambiar el estado de la reserva.',
   )
   invalidateCompanyReservationCache()
-
-  if (status === 'confirmed') {
-    await notifyReservationConfirmationEmail(reservationId)
-  }
-
-  if (status === 'cancelled') {
-    await notifyReservationCancelledNotification(reservationId, 'restaurant')
-  }
 }
 
 /**
- * El restaurante cancela una reserva futura. Antes «Eliminar» la borraba sin
- * avisar al cliente ni a sus invitados; ahora queda cancelada (sin castigo para
- * el cliente) y los avisos salen como en cualquier cancelación.
+ * El restaurante cancela una reserva futura. Queda cancelada (sin castigo para
+ * el cliente) y los avisos al cliente y a sus invitados salen del disparador,
+ * como en cualquier cancelación.
  */
-export async function cancelReservationByRestaurant(reservationId: string): Promise<void> {
+export async function cancelReservationByRestaurant(reservationId: string, knownCompanyId?: string): Promise<void> {
   rejectIfDemoCompanyWrite()
-  const companyId = await reservationCompanyId(reservationId)
+  const companyId = knownCompanyId ?? await reservationCompanyId(reservationId)
   await callCompanyApi(reservationApiPath(companyId, reservationId, '/cancel'), 'POST', {}, 'No se pudo cancelar la reserva.')
   invalidateCompanyReservationCache()
-  await notifyReservationCancelledNotification(reservationId, 'restaurant')
 }
 
 export async function updateReservationPromotionVisitStatus(
@@ -1432,13 +1424,6 @@ export async function updateReservationPromotionVisitStatus(
     { promotionVisitStatus },
     'No se pudo cambiar el estado de la promo.',
   )
-}
-
-export async function deleteReservation(reservationId: string): Promise<void> {
-  rejectIfDemoCompanyWrite()
-  const companyId = await reservationCompanyId(reservationId)
-  await callCompanyApi(reservationApiPath(companyId, reservationId), 'DELETE', undefined, 'No se pudo borrar la reserva.')
-  invalidateCompanyReservationCache()
 }
 
 export async function getReservationCountsByMonth(

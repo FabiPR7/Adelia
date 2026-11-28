@@ -9,7 +9,7 @@ async function buildAuthHeaders(): Promise<HeadersInit> {
 
 async function notifyReservationEmail(
   reservationId: string,
-  endpoint: 'notify-received' | 'notify-confirmation',
+  endpoint: 'notify-received',
   errorLabel: string,
 ): Promise<boolean> {
   if (!reservationId) {
@@ -48,45 +48,7 @@ export async function notifyReservationReceivedEmail(
   return notifyReservationEmail(reservationId, 'notify-received', 'reserva recibida')
 }
 
-export async function notifyReservationConfirmationEmail(
-  reservationId: string,
-): Promise<boolean> {
-  return notifyReservationEmail(reservationId, 'notify-confirmation', 'confirmación')
-}
-
-export async function notifyReservationCancelledNotification(
-  reservationId: string,
-  cancelledBy: 'client' | 'restaurant',
-): Promise<boolean> {
-  if (!reservationId) {
-    return false
-  }
-
-  try {
-    const response = await fetch(
-      `${API_BASE}/api/reservations/${encodeURIComponent(reservationId)}/notify-cancelled`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(await buildAuthHeaders()),
-        },
-        body: JSON.stringify({ cancelledBy }),
-      },
-    )
-
-    if (!response.ok) {
-      const data = (await response.json().catch(() => ({}))) as { error?: string }
-      console.warn('No se pudo enviar la notificación de cancelación:', data.error ?? response.status)
-      return false
-    }
-
-    return true
-  } catch (error) {
-    console.warn('No se pudo contactar con la API de cancelación:', error)
-    return false
-  }
-}
+// La confirmación y la cancelación las avisan los disparadores al cambiar el estado.
 
 export async function syncReservationClient(reservationId: string): Promise<boolean> {
   if (!reservationId) {

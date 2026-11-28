@@ -144,8 +144,13 @@ router.post('/:reservationId/notify-cancelled', async (req: Request<Record<strin
       return
     }
 
-    const cancelledBy = req.body?.cancelledBy === 'restaurant' ? 'restaurant' : 'client'
     const reservationData = reservationSnap.data()!
+    // Quién canceló lo dice la reserva guardada, no la petición: si no, un local
+    // podría mandar al cliente «Has cancelado tu reserva» cuando canceló el local.
+    const stored = reservationData.cancelledBy
+    const cancelledBy = stored === 'client' || stored === 'restaurant'
+      ? stored
+      : req.body?.cancelledBy === 'restaurant' ? 'restaurant' : 'client'
 
     const allowed = await canManageReservationNotifications(req, reservationData)
     if (!allowed) {

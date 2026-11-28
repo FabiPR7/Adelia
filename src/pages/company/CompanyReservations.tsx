@@ -6,6 +6,7 @@ import ReservationFormModal from '../../components/ReservationFormModal'
 import ReservationList from '../../components/ReservationList'
 import ReservationTimeline from '../../components/ReservationTimeline'
 import { useAuth } from '../../context/AuthContext'
+import { useNewReservationNotice } from '../../hooks/useNewReservationNotice'
 import { useCompanyDemo } from '../../context/CompanyDemoContext'
 import {
   computeReservationCountsByMonth,
@@ -31,7 +32,6 @@ import {
   formatDateSpanish,
   isPastCalendarDate,
   isReservationStartInPast,
-  startOfDay,
 } from '../../utils/helpers'
 import {
   buildDepositCancelConfirmCopy,
@@ -68,10 +68,6 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
   const [calendarViewDate, setCalendarViewDate] = useState(new Date())
   const [attendanceHour, setAttendanceHour] = useState<string | null>(null)
   const [attendanceSavingId, setAttendanceSavingId] = useState<string | null>(null)
-  const [dismissedAttendanceHours, setDismissedAttendanceHours] = useState<Set<string>>(
-    () => new Set(),
-  )
-  const [attendanceClock, setAttendanceClock] = useState(() => Date.now())
   // Vista de la lista o por mesas; se recuerda en este navegador.
   const [view, setView] = useState<'list' | 'tables'>(() => {
     try {
@@ -173,6 +169,9 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
     void loadData()
   }, [loadData])
 
+  // Reserva nueva o cancelada por un cliente (aviso en directo): se actualiza sola.
+  useNewReservationNotice(() => void loadData(true))
+
   useEffect(() => {
     if (!calendarOpen) {
       return
@@ -190,45 +189,8 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
   }, [calendarOpen, selectedDate])
 
   useEffect(() => {
-    setDismissedAttendanceHours(new Set())
     setAttendanceHour(null)
   }, [selectedDate])
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      setAttendanceClock(Date.now())
-    }, 30000)
-
-    return () => {
-      window.clearInterval(intervalId)
-    }
-  }, [])
-
-  const nextPendingAttendanceHour = useMemo(() => {
-    void attendanceClock
-
-    if (startOfDay(selectedDate).getTime() > startOfDay(new Date()).getTime()) {
-      return null
-    }
-
-    const pendingHours = [
-      ...new Set(
-        reservations
-          .filter((reservation) => reservation.status === 'completed')
-          .map((reservation) => dateToTimeInput(reservation.startTime)),
-      ),
-    ]
-      .filter((hour) => isReservationStartInPast(selectedDate, hour))
-      .filter((hour) => !dismissedAttendanceHours.has(hour))
-      .sort()
-
-    return pendingHours[0] ?? null
-  }, [attendanceClock, dismissedAttendanceHours, reservations, selectedDate])
-
-  // Antes la ventana de asistencia se abría sola (una tras otra) al entrar y
-  // tapaba el panel. Ahora se abre al pulsar el aviso o una hora de la barra
-  // «Control de asistencia»; Inicio también avisa de las pendientes.
-  void nextPendingAttendanceHour
 
   useEffect(() => {
     if (!attendanceHour) {
@@ -247,14 +209,6 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
   }, [attendanceHour, reservations])
 
   const handleDismissAttendance = () => {
-    if (attendanceHour) {
-      setDismissedAttendanceHours((current) => {
-        const next = new Set(current)
-        next.add(attendanceHour)
-        return next
-      })
-    }
-
     setAttendanceHour(null)
   }
 
@@ -319,7 +273,7 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
 
     try {
       // Se cancela (con aviso al cliente), no se borra.
-      await cancelReservationByRestaurant(reservationToDelete.id)
+      await cancelReservationByRestaurant(reservationToDelete.id, companyId)
       setReservationToDelete(null)
       setAllReservations((current) =>
         current.map((reservation) => (reservation.id === reservationToDelete.id
@@ -363,7 +317,7 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
           reservations,
         )
 
-        if (form.status === 'cancelled' && previousStatus !== 'cancelled') {
+        if (form.status === 'cancelled' && previousStatus !== 'cancelled' && editingReservation && reservationHasAuthorizedDeposit(editingReservation)) {
           try {
             await syncReservationDeposit(companyId, updated.id, 'cancelled')
           } catch (depositError) {
@@ -438,10 +392,11 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
       await updateReservationStatus(
         reservationId,
         status,
-        promotionVisitStatus ? { promotionVisitStatus } : undefined,
+        { companyId, ...(promotionVisitStatus ? { promotionVisitStatus } : {}) },
       )
 
-      try {
+      const marked = allReservations.find((reservation) => reservation.id === reservationId)
+      if (marked && reservationHasAuthorizedDeposit(marked)) try {
         await syncReservationDeposit(companyId, reservationId, status)
       } catch (depositError) {
         console.error('Deposit sync error:', depositError)
