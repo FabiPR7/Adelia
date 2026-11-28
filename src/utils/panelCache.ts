@@ -28,3 +28,8 @@ export function panelCached<T>(key: string, loader: () => Promise<T>): Promise<T
 export function clearPanelCache(): void {
   store.clear()
 }
+
+/** Olvida una entrada: el botón «Actualizar» tiene que leer de verdad (antes devolvía lo guardado). */
+export function forgetPanelCache(key: string): void {
+  store.delete(key)
+}

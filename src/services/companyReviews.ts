@@ -34,7 +34,7 @@ import {
   isDemoCompanyId,
   rejectIfDemoCompanyWrite,
 } from '../data/companyPanelDemo'
-import { panelCached } from '../utils/panelCache'
+import { forgetPanelCache, panelCached } from '../utils/panelCache'
 
 export interface SubmitCustomerReviewInput {
   reservationId: string
@@ -252,10 +252,11 @@ function validateCompanyReplyInput(text: string) {
 }
 
 
-export async function getCompanyReviews(companyId: string): Promise<CompanyReview[]> {
+export async function getCompanyReviews(companyId: string, options?: { fresh?: boolean }): Promise<CompanyReview[]> {
   if (isDemoCompanyId(companyId)) {
     return getDemoReviews()
   }
+  if (options?.fresh) forgetPanelCache(`reviews:${companyId}`)
   return panelCached(`reviews:${companyId}`, () => loadCompanyReviews(companyId))
 }
 

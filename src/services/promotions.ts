@@ -9,15 +9,16 @@ import {
 import type { CompanyPromotion, MenuNode, PromotionInput } from '../types/company'
 import { mapPromotion } from '../utils/promotionSerialize'
 import { callCompanyApi } from './companyApi'
-import { panelCached } from '../utils/panelCache'
+import { forgetPanelCache, panelCached } from '../utils/panelCache'
 
 
 const promoPath = (companyId: string, suffix = '') => `/${encodeURIComponent(companyId)}/promotions${suffix}`
 
-export async function getCompanyPromotions(companyId: string): Promise<CompanyPromotion[]> {
+export async function getCompanyPromotions(companyId: string, options?: { fresh?: boolean }): Promise<CompanyPromotion[]> {
   if (isDemoCompanyId(companyId)) {
     return getDemoPromotions()
   }
+  if (options?.fresh) forgetPanelCache(`promotions:${companyId}`)
   return panelCached(`promotions:${companyId}`, () => loadCompanyPromotions(companyId))
 }
 

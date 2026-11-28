@@ -12,6 +12,7 @@ import {
 } from '../../src/utils/promotionPin.ts'
 import { MAX_REVIEW_REPLY_LENGTH, MIN_REVIEW_REPLY_LENGTH } from '../../src/types/review.ts'
 import type { PromotionPinRotation, PromotionPinSettings } from '../../src/types/company.ts'
+import { createCustomerNotification } from '../notifications/service.ts'
 
 // PIN de promociones y respuestas a reseñas desde el panel. El servidor comprueba
 // que eres el dueño del local y guarda; el navegador ya no escribe en la base de datos.
@@ -125,7 +126,8 @@ router.put('/:companyId/reviews/:reviewId/reply', async (req: Request<Params>, r
       return
     }
     const { text, edit } = req.body as { text?: unknown; edit?: unknown }
-    const trimmed = typeof text === 'string' ? text.trim() : ''
+    // Sin etiquetas: la respuesta se publica en la ficha y va en el aviso al cliente.
+    const trimmed = typeof text === 'string' ? text.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim() : ''
     if (trimmed.length < MIN_REVIEW_REPLY_LENGTH) {
       res.status(400).json({ error: `Escribe al menos ${MIN_REVIEW_REPLY_LENGTH} caracteres en tu respuesta.` })
       return
@@ -146,10 +148,32 @@ router.put('/:companyId/reviews/:reviewId/reply', async (req: Request<Params>, r
       res.status(409).json({ error: 'Esta reseña ya tiene una respuesta. Puedes editarla, pero no añadir otra.' })
       return
     }
-    const createdAt = hasReply ? (current?.createdAt ?? FieldValue.serverTimestamp()) : FieldValue.serverTimestamp()
+    // Hora fija (no la del servidor de datos) para que el aviso al cliente lleve la
+    // misma clave que el que puede mandar después el recálculo de puntos: sale una sola vez.
+    const repliedAt = Timestamp.now()
+    const createdAt = hasReply ? (current?.createdAt ?? repliedAt) : repliedAt
     await ref.update({
       ownerReply: { text: trimmed, createdAt, updatedAt: FieldValue.serverTimestamp() },
     })
+
+    // Aviso al cliente de la primera respuesta (editarla no vuelve a avisar). Antes
+    // solo salía si en los 15 minutos siguientes se recalculaban los puntos del local.
+    if (!hasReply) {
+      const review = snap.data() ?? {}
+      const customerUid = typeof review.customerUid === 'string' && review.customerUid ? review.customerUid : reviewId
+      const companySnap = await adminDb.collection('companies').doc(companyId).get()
+      const company = companySnap.data() ?? {}
+      await createCustomerNotification(customerUid, {
+        type: 'review_reply',
+        title: `${String(company.name ?? 'El restaurante')} ha respondido a tu reseña`,
+        body: trimmed.slice(0, 160),
+        icon: '💬',
+        actionUrl: company.slug ? `/reservar/${String(company.slug)}` : '/app/reservas',
+        actionLabel: 'Ver respuesta',
+        dedupeKey: `review_reply:${companyId}:${reviewId}:${repliedAt.toMillis()}`,
+        data: { companyId, companyName: String(company.name ?? ''), companySlug: String(company.slug ?? '') },
+      }).catch((notifyError) => console.error('Review reply notification failed:', notifyError))
+    }
     res.json({ ok: true, text: trimmed })
   } catch (error) {
     console.error('Company review reply error:', error)

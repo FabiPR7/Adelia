@@ -132,7 +132,10 @@ function replyTemplates(review: CompanyReview, companyName: string): { label: st
 }
 
 function csvCell(value: string | number): string {
-  const text = String(value ?? '')
+  let text = String(value ?? '')
+  // Un comentario que empieza por =, +, - o @ Excel lo ejecuta como fórmula: se
+  // neutraliza con un apóstrofo (un cliente podría colar una fórmula en su reseña).
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`
   return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
@@ -442,7 +445,7 @@ function ReviewCard({
                 </button>
               </div>
             </div>
-            {replyError ? <p className={styles.replyError}>{replyError}</p> : null}
+            {replyError ? <p className={styles.replyError} role="alert">{replyError}</p> : null}
           </div>
         ) : null}
       </section>
@@ -464,13 +467,14 @@ function CompanyReviews({ companyId }: CompanyReviewsProps) {
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP)
   const [lightbox, setLightbox] = useState<{ items: ReviewMediaItem[]; index: number } | null>(null)
   const listRef = useRef<HTMLElement>(null)
+  const lightboxCloseRef = useRef<HTMLButtonElement>(null)
 
-  const loadReviews = useCallback(async () => {
+  const loadReviews = useCallback(async (fresh = false) => {
     setLoading(true)
     setError(null)
 
     try {
-      const data = await getCompanyReviews(companyId)
+      const data = await getCompanyReviews(companyId, { fresh })
       setReviews(data)
     } catch (err) {
       setError(getFirestoreErrorMessage(err))
@@ -506,7 +510,14 @@ function CompanyReviews({ companyId }: CompanyReviewsProps) {
     }
 
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    // Con la foto abierta no se mueve la página de detrás, y el foco va a «Cerrar».
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    lightboxCloseRef.current?.focus()
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+    }
   }, [lightbox])
 
   // Cifras globales: los totales del local (todas las reseñas), no solo las cargadas.
@@ -678,7 +689,7 @@ function CompanyReviews({ companyId }: CompanyReviewsProps) {
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={() => void loadReviews()}
+            onClick={() => void loadReviews(true)}
             disabled={loading}
           >
             <RefreshCw size={15} aria-hidden="true" className={loading ? styles.spin : undefined} />
@@ -733,6 +744,8 @@ function CompanyReviews({ companyId }: CompanyReviewsProps) {
           <span className={styles.kpiBar} aria-hidden="true">
             <span style={{ width: `${analysis.replyRate}%` }} />
           </span>
+          {/* Con muchas reseñas solo se cargan las últimas: se dice de cuáles es el %. */}
+          {sampleNote ? <span className={styles.kpiHint}>De las {reviews.length} más recientes</span> : null}
         </div>
         <button
           type="button"
@@ -1017,6 +1030,7 @@ function CompanyReviews({ companyId }: CompanyReviewsProps) {
           onClick={() => setLightbox(null)}
         >
           <button
+            ref={lightboxCloseRef}
             type="button"
             className={styles.lightboxClose}
             onClick={() => setLightbox(null)}

@@ -206,12 +206,12 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawerOpen, scanPreviewOpen, qrCustomizerOpen, form, formSnapshot, confirmDiscard])
 
-  const loadPromotions = useCallback(async () => {
+  const loadPromotions = useCallback(async (fresh = false) => {
     setLoading(true)
     setError(null)
 
     try {
-      const data = await getCompanyPromotions(companyId)
+      const data = await getCompanyPromotions(companyId, { fresh })
       setPromotions(data)
     } catch (err) {
       const message = getFirestoreErrorMessage(err)
@@ -669,7 +669,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={() => void loadPromotions()}
+            onClick={() => void loadPromotions(true)}
             disabled={loading}
           >
             <RefreshCw size={15} aria-hidden="true" className={loading ? styles.spin : undefined} />
