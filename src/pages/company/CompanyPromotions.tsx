@@ -187,6 +187,9 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused' | 'soldout'>('all')
+  // Cómo estaba el formulario al abrirlo: si cambió, se pregunta antes de cerrar sin guardar.
+  const [formSnapshot, setFormSnapshot] = useState('')
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
 
   // Escape cierra el panel lateral (salvo que haya otra ventana encima).
   useEffect(() => {
@@ -195,16 +198,13 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setDrawerOpen(false)
-        setEditingId(null)
-        setFormError(null)
-      }
+      if (event.key === 'Escape') requestCloseDrawer()
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [drawerOpen, scanPreviewOpen, qrCustomizerOpen])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerOpen, scanPreviewOpen, qrCustomizerOpen, form, formSnapshot, confirmDiscard])
 
   const loadPromotions = useCallback(async () => {
     setLoading(true)
@@ -220,10 +220,12 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
         : 'unknown'
 
       // Nada de instrucciones técnicas para el restaurante: el código ayuda a soporte.
+      // El código técnico va a la consola (para soporte), no al restaurante.
+      console.error('Promociones: no se pudieron cargar.', errorCode, err)
       setError(
         errorCode === 'permission-denied'
           ? 'No se pudieron cargar tus promociones. Recarga la página y, si sigue igual, escríbenos.'
-          : `${message} (${errorCode})`,
+          : message,
       )
     } finally {
       setLoading(false)
@@ -420,13 +422,17 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     }
 
     setEditingId(null)
-    setForm(defaultPromotionInput(selectedType))
+    const fresh = defaultPromotionInput(selectedType)
+    setForm(fresh)
+    setFormSnapshot(JSON.stringify(fresh))
     setFormError(null)
   }
 
   const startEdit = (promotion: CompanyPromotion) => {
     setEditingId(promotion.id)
-    setForm(promotionToInput(promotion))
+    const current = promotionToInput(promotion)
+    setForm(current)
+    setFormSnapshot(JSON.stringify(current))
     setFormError(null)
   }
 
@@ -475,6 +481,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
       }
       const newId = await createCompanyPromotion(companyId, payload, menuProducts)
       setEditingId(newId)
+      setFormSnapshot(JSON.stringify(form))
       // Crear: se queda abierta para descargar su QR, con el aviso de que ya está.
       setCreatedNotice(payload.active
         ? 'Promoción creada y activa. Ya tiene su QR.'
@@ -533,6 +540,8 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
       setDeleteTarget(null)
       await loadPromotions()
     } catch (err) {
+      // Se cierra la confirmación para que se vea el motivo (p. ej. reservas por venir).
+      setDeleteTarget(null)
       setFormError(getFirestoreErrorMessage(err, 'save'))
     } finally {
       setSaving(false)
@@ -564,9 +573,21 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
 
   const closeDrawer = () => {
     setDrawerOpen(false)
+    setConfirmDiscard(false)
     setCreatedNotice(null)
     setEditingId(null)
     setFormError(null)
+  }
+
+  // Cerrar (Esc, fondo, «Cancelar» o la X): si hay cambios sin guardar, se pregunta
+  // (antes un clic fuera del panel borraba todo lo escrito sin avisar).
+  const requestCloseDrawer = () => {
+    if (confirmDiscard) return
+    if (!demo && JSON.stringify(form) !== formSnapshot) {
+      setConfirmDiscard(true)
+      return
+    }
+    closeDrawer()
   }
 
   const handleToggleActive = async (promotion: CompanyPromotion) => {
@@ -756,7 +777,12 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                 <button
                   type="button"
                   className={styles.iconButton}
-                  onClick={() => setPinCode(generatePromotionPinCode())}
+                  onClick={() => {
+                    setPinCode(generatePromotionPinCode())
+                    // Antes parecía guardado y no lo estaba: el personal seguía con el viejo.
+                    setPinError(null)
+                    setPinSavedMessage('Código nuevo generado: pulsa «Guardar» para usarlo.')
+                  }}
                   disabled={pinSaving}
                   title="Generar un código al azar"
                   aria-label="Generar un código al azar"
@@ -1014,7 +1040,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
 
       {drawerOpen ? (
         <>
-          <div className={styles.drawerBackdrop} onClick={closeDrawer} aria-hidden="true" />
+          <div className={styles.drawerBackdrop} onClick={requestCloseDrawer} aria-hidden="true" />
           <aside
             className={styles.drawer}
             role="dialog"
@@ -1033,7 +1059,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
               <button
                 type="button"
                 className={styles.iconButton}
-                onClick={closeDrawer}
+                onClick={requestCloseDrawer}
                 aria-label="Cerrar"
                 title="Cerrar (Esc)"
               >
@@ -1131,36 +1157,20 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                       <div className={styles.fieldRow}>
                         <div className={styles.field}>
                           <label htmlFor="promotion-bundle-get" className={styles.fieldLabel}>Se lleva</label>
-                          <UnitInput
+                          <NumberUnitInput
                             id="promotion-bundle-get"
                             unit="uds."
-                            type="number"
-                            min={2}
-                            value={form.offer.bundleGet ?? 2}
-                            onChange={(event) => setForm({
-                              ...form,
-                              offer: {
-                                ...form.offer,
-                                bundleGet: Math.max(2, Number(event.target.value) || 2),
-                              },
-                            })}
+                            value={form.offer.bundleGet}
+                            onValue={(value) => setForm((current) => ({ ...current, offer: { ...current.offer, bundleGet: value } }))}
                           />
                         </div>
                         <div className={styles.field}>
                           <label htmlFor="promotion-bundle-pay" className={styles.fieldLabel}>Paga</label>
-                          <UnitInput
+                          <NumberUnitInput
                             id="promotion-bundle-pay"
                             unit="uds."
-                            type="number"
-                            min={1}
-                            value={form.offer.bundlePay ?? 1}
-                            onChange={(event) => setForm({
-                              ...form,
-                              offer: {
-                                ...form.offer,
-                                bundlePay: Math.max(1, Number(event.target.value) || 1),
-                              },
-                            })}
+                            value={form.offer.bundlePay}
+                            onValue={(value) => setForm((current) => ({ ...current, offer: { ...current.offer, bundlePay: value } }))}
                           />
                         </div>
                       </div>
@@ -1172,20 +1182,11 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                           <label htmlFor="promotion-discount" className={styles.fieldLabel}>
                             {form.offer.kind === 'second_unit' ? 'Descuento en la 2ª unidad' : 'Descuento'}
                           </label>
-                          <UnitInput
+                          <NumberUnitInput
                             id="promotion-discount"
                             unit="%"
-                            type="number"
-                            min={1}
-                            max={100}
-                            value={form.offer.discountPercent ?? 20}
-                            onChange={(event) => setForm({
-                              ...form,
-                              offer: {
-                                ...form.offer,
-                                discountPercent: Math.min(100, Math.max(1, Number(event.target.value) || 1)),
-                              },
-                            })}
+                            value={form.offer.discountPercent}
+                            onValue={(value) => setForm((current) => ({ ...current, offer: { ...current.offer, discountPercent: value } }))}
                           />
                         </div>
                       </div>
@@ -1195,20 +1196,12 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                       <div className={styles.fieldRow}>
                         <div className={styles.field}>
                           <label htmlFor="promotion-fixed-price" className={styles.fieldLabel}>Precio especial</label>
-                          <UnitInput
+                          <NumberUnitInput
                             id="promotion-fixed-price"
                             unit="€"
-                            type="number"
-                            min={0.01}
-                            step={0.01}
-                            value={((form.offer.fixedPriceCents ?? 1000) / 100).toFixed(2)}
-                            onChange={(event) => setForm({
-                              ...form,
-                              offer: {
-                                ...form.offer,
-                                fixedPriceCents: Math.max(1, Math.round(Number(event.target.value) * 100) || 1),
-                              },
-                            })}
+                            euros
+                            value={form.offer.fixedPriceCents}
+                            onValue={(value) => setForm((current) => ({ ...current, offer: { ...current.offer, fixedPriceCents: value } }))}
                           />
                         </div>
                       </div>
@@ -1300,16 +1293,11 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                         {selectedType === 'attendance' && (
                           <div className={styles.field}>
                             <label htmlFor="promotion-arrival" className={styles.fieldLabel}>Tiempo para llegar</label>
-                            <UnitInput
+                            <NumberUnitInput
                               id="promotion-arrival"
                               unit="min"
-                              type="number"
-                              min={1}
-                              value={form.arrivalWindowMinutes ?? 30}
-                              onChange={(event) => setForm({
-                                ...form,
-                                arrivalWindowMinutes: Math.max(1, Number(event.target.value) || 1),
-                              })}
+                              value={form.arrivalWindowMinutes}
+                              onValue={(value) => setForm((current) => ({ ...current, arrivalWindowMinutes: value }))}
                             />
                           </div>
                         )}
@@ -1332,25 +1320,17 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                           >
                             <div className={styles.field}>
                               <label htmlFor="promotion-reservations" className={styles.fieldLabel}>
-                                Necesarios para el premio
+                                Reservas o consumos necesarios
                               </label>
-                              <UnitInput
+                              <NumberUnitInput
                                 id="promotion-reservations"
-                                unit="visitas"
-                                type="number"
-                                min={form.requiresReservation ? 1 : 0}
-                                value={form.requiredReservations ?? ''}
-                                onChange={(event) => {
-                                  const raw = event.target.value
-                                  setForm({
-                                    ...form,
-                                    requiredReservations: raw === '' ? null : Number(raw),
-                                  })
-                                }}
+                                unit="veces"
+                                value={form.requiredReservations}
+                                onValue={(value) => setForm((current) => ({ ...current, requiredReservations: value }))}
                                 placeholder="3"
                               />
                               <p className={styles.fieldHelp}>
-                                Solo puede haber una oferta activa por cada número de visitas.
+                                Solo puede haber una oferta activa por cada número de reservas o consumos.
                               </p>
                             </div>
                           </OptionRow>
@@ -1396,18 +1376,18 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                       >
                         <div className={styles.field}>
                           <label htmlFor="promotion-max" className={styles.fieldLabel}>Plazas en total</label>
-                          <UnitInput
+                          <NumberUnitInput
                             id="promotion-max"
                             unit="plazas"
-                            type="number"
-                            min={1}
-                            inputMode="numeric"
-                            value={form.maxRedemptions ?? ''}
-                            onChange={(event) => setForm({
-                              ...form,
-                              maxRedemptions: Math.max(1, Math.floor(Number(event.target.value) || 1)),
-                            })}
+                            value={form.maxRedemptions}
+                            // Vacío mientras se escribe: 0 (si fuera null se cerraría la opción).
+                            onValue={(value) => setForm((current) => ({ ...current, maxRedemptions: value ?? 0 }))}
                           />
+                          {editingPromotion && editingPromotion.currentRedemptions > 0 ? (
+                            <p className={styles.fieldHelp}>
+                              Ya se han usado {editingPromotion.currentRedemptions}: no puedes poner menos.
+                            </p>
+                          ) : null}
                         </div>
                       </OptionRow>
 
@@ -1422,17 +1402,11 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                       >
                         <div className={styles.field}>
                           <label htmlFor="promotion-per-customer" className={styles.fieldLabel}>Usos por cliente</label>
-                          <UnitInput
+                          <NumberUnitInput
                             id="promotion-per-customer"
                             unit={form.maxClaimsPerCustomer === 1 ? 'vez' : 'veces'}
-                            type="number"
-                            min={1}
-                            inputMode="numeric"
-                            value={form.maxClaimsPerCustomer ?? ''}
-                            onChange={(event) => setForm({
-                              ...form,
-                              maxClaimsPerCustomer: Math.max(1, Math.floor(Number(event.target.value) || 1)),
-                            })}
+                            value={form.maxClaimsPerCustomer}
+                            onValue={(value) => setForm((current) => ({ ...current, maxClaimsPerCustomer: value ?? 0 }))}
                           />
                         </div>
                       </OptionRow>
@@ -1449,17 +1423,12 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                       >
                         <div className={styles.field}>
                           <label htmlFor="promotion-min-spend" className={styles.fieldLabel}>Importe mínimo</label>
-                          <UnitInput
+                          <NumberUnitInput
                             id="promotion-min-spend"
                             unit="€"
-                            type="number"
-                            min={0}
-                            step={0.5}
-                            value={((form.minimumSpendCents ?? 0) / 100).toFixed(2)}
-                            onChange={(event) => setForm({
-                              ...form,
-                              minimumSpendCents: Math.max(0, Math.round(Number(event.target.value) * 100) || 0),
-                            })}
+                            euros
+                            value={form.minimumSpendCents}
+                            onValue={(value) => setForm((current) => ({ ...current, minimumSpendCents: value }))}
                           />
                         </div>
                       </OptionRow>
@@ -1572,7 +1541,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                         Eliminar
                       </button>
                     )}
-                    <button type="button" className={styles.secondaryButton} onClick={closeDrawer}>
+                    <button type="button" className={styles.secondaryButton} onClick={requestCloseDrawer}>
                       {createdNotice ? 'Cerrar' : 'Cancelar'}
                     </button>
                     <button
@@ -1592,9 +1561,21 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
       ) : null}
 
       <ConfirmDialog
+        isOpen={confirmDiscard}
+        title="Cambios sin guardar"
+        message="Has cambiado la promoción y no la has guardado. ¿Salir y perder los cambios?"
+        confirmLabel="Salir sin guardar"
+        cancelLabel="Seguir editando"
+        variant="danger"
+        elevated
+        onConfirm={closeDrawer}
+        onCancel={() => setConfirmDiscard(false)}
+      />
+
+      <ConfirmDialog
         isOpen={deleteTarget !== null}
         title="Eliminar promoción"
-        message={`¿Eliminar "${deleteTarget?.title ?? ''}"? Esta acción no se puede deshacer.`}
+        message={`¿Eliminar «${deleteTarget?.title ?? ''}»? Desaparece para siempre, también su QR. Si solo quieres que no se vea, mejor páusala.`}
         confirmLabel="Eliminar"
         variant="danger"
         isLoading={saving}
@@ -1628,11 +1609,60 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
   )
 }
 
-/** Campo numérico con su unidad pegada a la derecha (€, %, min, plazas…). */
-function UnitInput({ unit, ...props }: InputHTMLAttributes<HTMLInputElement> & { unit: string }) {
+function formatNumberField(value: number | null, euros: boolean): string {
+  if (value == null) return ''
+  return euros ? (value / 100).toFixed(2).replace('.', ',').replace(/,00$/, '') : String(value)
+}
+
+/**
+ * Campo numérico con su unidad pegada a la derecha (€, %, min, plazas…).
+ * Se escribe libre (antes el número se corregía a cada tecla: borrar y escribir «10»
+ * acababa en «21», y en los euros el cursor saltaba). Lo que falte o sobre lo dice
+ * la validación al guardar. Con `euros`, el valor va en céntimos y admite coma.
+ */
+function NumberUnitInput({
+  unit,
+  value,
+  onValue,
+  euros = false,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
+  unit: string
+  value: number | null
+  onValue: (value: number | null) => void
+  euros?: boolean
+}) {
+  const [text, setText] = useState(() => formatNumberField(value, euros))
+  const [focused, setFocused] = useState(false)
+
+  // Si el valor cambia desde fuera (otra promo, «Sugerir»…), se enseña; mientras escribes, no.
+  useEffect(() => {
+    if (!focused) setText(formatNumberField(value, euros))
+  }, [value, euros, focused])
+
   return (
     <span className={styles.inputGroup}>
-      <input {...props} />
+      <input
+        {...props}
+        type="text"
+        inputMode={euros ? 'decimal' : 'numeric'}
+        autoComplete="off"
+        value={text}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={(event) => {
+          const raw = event.target.value.replace(/[^\d.,]/g, '')
+          setText(raw)
+          if (!raw.trim()) {
+            onValue(null)
+            return
+          }
+          const parsed = Number(raw.replace(',', '.'))
+          if (Number.isFinite(parsed)) {
+            onValue(euros ? Math.round(parsed * 100) : parsed)
+          }
+        }}
+      />
       <span className={styles.inputUnit} aria-hidden="true">{unit}</span>
     </span>
   )

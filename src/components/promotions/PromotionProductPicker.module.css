@@ -178,3 +178,15 @@
   line-height: 1.125rem;
   color: var(--color-ok, #1f6b45);
 }
+
+/* «Quitarlos»: enlace dentro del aviso de productos que ya no están en la carta. */
+.inlineLink {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent-ink, var(--color-accent-strong));
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}

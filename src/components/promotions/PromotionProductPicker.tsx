@@ -68,8 +68,25 @@ export default function PromotionProductPicker({
     <div className={styles.wrapper}>
       <div className={styles.header}>
         <label htmlFor="promotion-product-search">Productos de la carta</label>
-        <span className={styles.counter}>{selectedIds.length} seleccionados</span>
+        <span className={styles.counter}>
+          {selectedProducts.length} {selectedProducts.length === 1 ? 'seleccionado' : 'seleccionados'}
+        </span>
       </div>
+      {/* Elegidos que ya no están en la carta (borrados o desactivados): no salen en la promo. */}
+      {selectedIds.length > selectedProducts.length ? (
+        <p className={styles.hint}>
+          {selectedIds.length - selectedProducts.length === 1
+            ? 'Un producto elegido ya no está activo en la carta y no saldrá en la promoción.'
+            : `${selectedIds.length - selectedProducts.length} productos elegidos ya no están activos en la carta y no saldrán en la promoción.`}{' '}
+          <button
+            type="button"
+            className={styles.inlineLink}
+            onClick={() => onChange(selectedProducts.map((product) => product.id))}
+          >
+            Quitarlos
+          </button>
+        </p>
+      ) : null}
 
       {selectedProducts.length > 0 ? (
         <div className={styles.selectedList}>
@@ -79,6 +96,7 @@ export default function PromotionProductPicker({
               type="button"
               className={styles.selectedChip}
               onClick={() => toggleProduct(product.id)}
+              aria-label={`Quitar ${product.name}`}
             >
               <span>{product.name}</span>
               <span aria-hidden="true">×</span>
@@ -99,7 +117,7 @@ export default function PromotionProductPicker({
       />
 
       {products.length === 0 ? (
-        <p className={styles.empty}>No hay productos activos en la carta. Créalos en Carta digital.</p>
+        <p className={styles.empty}>No hay productos activos en la carta. Créalos en Mi restaurante → Carta.</p>
       ) : groupedProducts.length === 0 ? (
         <p className={styles.empty}>Ningún producto coincide con la búsqueda.</p>
       ) : (

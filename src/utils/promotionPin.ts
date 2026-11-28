@@ -9,10 +9,12 @@ export const PROMOTION_PIN_ROTATION_LABELS: Record<PromotionPinRotation, string>
 
 const PIN_LENGTH = 4
 
+/** PIN al azar de verdad (Math.random se puede adivinar). */
 export function generatePromotionPinCode(): string {
   const min = 10 ** (PIN_LENGTH - 1)
-  const max = 10 ** PIN_LENGTH - 1
-  return String(Math.floor(min + Math.random() * (max - min + 1)))
+  const span = 10 ** PIN_LENGTH - min
+  const [value] = globalThis.crypto.getRandomValues(new Uint32Array(1))
+  return String(min + (value % span))
 }
 
 export function normalizePromotionPinCode(value: string): string {

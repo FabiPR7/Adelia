@@ -804,6 +804,32 @@ export function validatePromotionInput(
     if (!input.activeFromTime || !input.activeToTime) {
       return 'Indica la franja horaria activa.'
     }
+    // Antes valía cualquier texto, y «Desde» igual a «Hasta» dejaba la promo sin franja.
+    if (!PROMO_TIME_PATTERN.test(input.activeFromTime) || !PROMO_TIME_PATTERN.test(input.activeToTime)) {
+      return 'Indica las horas de la franja como 13:00.'
+    }
+    if (input.activeFromTime === input.activeToTime) {
+      return 'La hora de inicio y la de fin no pueden ser la misma.'
+    }
+    // Asistencia puntual: las reservas se buscan dentro del mismo día.
+    if (input.type === 'attendance' && input.activeFromTime > input.activeToTime) {
+      return 'En asistencia puntual la franja no puede pasar de medianoche: la hora de fin tiene que ser posterior.'
+    }
+  }
+
+  const wholeInRange = (value: number | null, min: number, max: number) =>
+    value === null || (Number.isInteger(value) && value >= min && value <= max)
+  if (!wholeInRange(input.requiredReservations, 0, 1000)) {
+    return 'Las reservas o consumos necesarios tienen que ser un número entero (hasta 1.000).'
+  }
+  if (!wholeInRange(input.maxRedemptions, 1, 100000)) {
+    return 'Las plazas tienen que ser un número entero (mínimo 1).'
+  }
+  if (!wholeInRange(input.maxClaimsPerCustomer, 1, 1000)) {
+    return 'Los usos por cliente tienen que ser un número entero (mínimo 1).'
+  }
+  if (!wholeInRange(input.arrivalWindowMinutes, 1, 600)) {
+    return 'El tiempo para llegar tiene que ser un número entero de minutos (hasta 600).'
   }
 
   if (input.type === 'attendance') {
@@ -819,15 +845,19 @@ export function validatePromotionInput(
   if (input.minimumSpendEnabled) {
     if (
       input.minimumSpendCents === null
-      || !Number.isFinite(input.minimumSpendCents)
+      || !Number.isInteger(input.minimumSpendCents)
       || input.minimumSpendCents < 0
+      || input.minimumSpendCents > 10_000_00
     ) {
-      return 'Indica un gasto mínimo válido (0 € o más).'
+      return 'Indica un gasto mínimo válido (entre 0 y 10.000 €).'
     }
   }
 
   return null
 }
+
+/** Hora de una franja de promo (HH:MM, de 00:00 a 23:59). */
+export const PROMO_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export function validatePromotionOfferConfig(offer: PromotionOfferConfig): string | null {
   switch (offer.kind) {
@@ -859,10 +889,18 @@ export function validatePromotionOfferConfig(offer: PromotionOfferConfig): strin
       return null
     }
     case 'free_item':
+      return null
     case 'custom':
+      // Sin etiqueta el cliente veía «Personalizada» como premio.
+      if (!offer.customLabel.trim()) {
+        return 'Escribe la etiqueta destacada (por ejemplo «Café gratis» o «-20%»): es lo que ve el cliente.'
+      }
+      if (offer.customLabel.trim().length > 40) {
+        return 'La etiqueta destacada es muy larga (máximo 40 letras).'
+      }
       return null
     default:
-      return null
+      return 'Elige el tipo de oferta.'
   }
 }
 
