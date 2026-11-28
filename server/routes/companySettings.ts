@@ -12,6 +12,7 @@ import {
   serializeCompanyQrBranding,
   serializeFloorPlanForFirestore,
   serializeFloorPlansForFirestore,
+  validateCompanyContact,
   validateCompanySettingsPayload,
 } from '../company/sharedRules.ts'
 import { slugify, slugToAuthEmail } from '../../src/utils/helpers.ts'
@@ -28,6 +29,24 @@ type Params = Record<string, string>
 const COMPANY_TABLE_LIMIT = 80
 const QR_KINDS = new Set<QrBrandingKind>(['booking', 'menu', 'promotion'])
 
+/**
+ * El nombre del restaurante es también el nombre con el que se entra al panel. Si otro
+ * local ya entra con ese nombre, antes se le pisaba su entrada y se quedaba fuera.
+ */
+export async function loginNameTakenByOther(loginName: string, companyId: string): Promise<boolean> {
+  const loginId = slugify(loginName.trim())
+  if (!loginId) return false
+  const [loginSnap, slugSnap] = await Promise.all([
+    adminDb.collection('logins').doc(loginId).get(),
+    adminDb.collection('companies').where('slug', '==', loginId).limit(2).get(),
+  ])
+  const loginOwner = loginSnap.exists ? loginSnap.data()?.companyId : undefined
+  if (loginSnap.exists && loginOwner !== companyId) return true
+  return slugSnap.docs.some((docSnap) => docSnap.id !== companyId)
+}
+
+const NAME_TAKEN_MESSAGE = 'Ya hay otro restaurante en Adelia con ese nombre. Añade algo que lo distinga (por ejemplo, el barrio o la ciudad).'
+
 async function writeLoginIndex(loginName: string, authEmail: string, companyId: string) {
   const loginId = slugify(loginName.trim())
   if (!loginId) return
@@ -39,11 +58,17 @@ async function writeLoginIndex(loginName: string, authEmail: string, companyId: 
   })
 }
 
-/** Todo lo de «Mi restaurante» (contacto, perfil, reservas y horario, mapas…). */
+/**
+ * Todo lo de «Mi restaurante» (contacto, perfil, reservas y horario, mapas…).
+ * Con `?section=contact` solo se comprueba y se guarda lo de «Contacto»: antes guardar
+ * el teléfono podía fallar por un dato de otra parte (p. ej. la descripción del perfil)
+ * y reescribía también el horario o los mapas con lo que tuviera esta pestaña abierta.
+ */
 router.put('/:companyId/settings', async (req: Request<Params>, res: Response) => {
   try {
     const { companyId } = req.params
     if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const contactOnly = req.query.section === 'contact'
 
     let normalized: CompanySettingsPayload
     try {
@@ -52,7 +77,7 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
       res.status(400).json({ error: error instanceof Error ? error.message : 'Datos no válidos.' })
       return
     }
-    const validationError = validateCompanySettingsPayload(normalized)
+    const validationError = contactOnly ? validateCompanyContact(normalized) : validateCompanySettingsPayload(normalized)
     if (validationError) {
       res.status(400).json({ error: validationError })
       return
@@ -75,9 +100,20 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
     const authEmail =
       (credentialsSnap.data()?.authEmail as string | undefined)
       ?? slugToAuthEmail(String(companySnap.data()?.slug ?? ''))
+    if (nameChanged && await loginNameTakenByOther(trimmedName, companyId)) {
+      res.status(409).json({ error: NAME_TAKEN_MESSAGE })
+      return
+    }
 
     const batch = adminDb.batch()
-    batch.update(companyRef, {
+    batch.update(companyRef, contactOnly ? {
+      name: trimmedName,
+      contactEmail: normalized.contactEmail,
+      phone: normalized.phone,
+      website: normalized.website,
+      logoUrl: normalized.logoUrl,
+      updatedAt: FieldValue.serverTimestamp(),
+    } : {
       name: trimmedName,
       contactEmail: normalized.contactEmail,
       phone: normalized.phone,

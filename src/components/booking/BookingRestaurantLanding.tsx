@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, BookOpen, CalendarCheck, Clock, Mail, MapPin, Navigation, Phone, Tag } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarCheck, Clock, Globe, Mail, MapPin, Navigation, Phone, Tag } from 'lucide-react'
 import PublicRestaurantReviews from './PublicRestaurantReviews'
 import { useReviewWriter } from './WriteReviewButton'
 import RestaurantRouteMapModal from './RestaurantRouteMapModal'
@@ -16,6 +16,17 @@ import { computeAverageReviewRating } from '../../types/review'
 import { getCompanyMainPhotoUrl } from '../../utils/companyPhotos'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../utils/cloudinaryUrl'
 import { formatRestaurantLocation } from '../../utils/publicBooking'
+
+/** «https://www.turestaurante.com/» → «turestaurante.com». */
+function websiteLabel(url: string): string {
+  try {
+    const parsed = new URL(url)
+    const path = parsed.pathname === '/' ? '' : parsed.pathname
+    return `${parsed.hostname.replace(/^www\./, '')}${path}`
+  } catch {
+    return url
+  }
+}
 import { toGeoCoordinates } from '../../utils/mapCoordinates'
 import { getDaySchedule } from '../../utils/reservationSlots'
 import { getDaySchedulePeriods } from '../../utils/schedule'
@@ -450,6 +461,14 @@ export default function BookingRestaurantLanding({
                 <li>
                   <Mail size={18} aria-hidden="true" />
                   <a href={`mailto:${company.contactEmail}`}>{company.contactEmail}</a>
+                </li>
+              ) : null}
+              {company.website ? (
+                <li>
+                  <Globe size={18} aria-hidden="true" />
+                  <a href={company.website} target="_blank" rel="noopener noreferrer nofollow">
+                    {websiteLabel(company.website)}
+                  </a>
                 </li>
               ) : null}
             </ul>

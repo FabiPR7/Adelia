@@ -20,12 +20,12 @@ export function createSectionSnapshot(
         name: form.name,
         contactEmail: form.contactEmail,
         phone: form.phone,
-        location: form.location,
         website: form.website,
         logoUrl: form.logoUrl,
       })
     case 'profile':
       return JSON.stringify({
+        location: form.location,
         municipality: form.municipality,
         country: form.country,
         postalCode: form.postalCode,
@@ -101,7 +101,6 @@ export function applySectionSnapshot(
           name: parsed.name as string,
           contactEmail: parsed.contactEmail as string,
           phone: parsed.phone as string,
-          location: parsed.location as string,
           website: parsed.website as string,
           logoUrl: parsed.logoUrl as string,
         },
@@ -111,6 +110,7 @@ export function applySectionSnapshot(
         ...state,
         form: {
           ...form,
+          location: typeof parsed.location === 'string' ? parsed.location : form.location,
           municipality: parsed.municipality as string,
           country: parsed.country as string,
           postalCode: parsed.postalCode as string,

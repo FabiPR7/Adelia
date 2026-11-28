@@ -792,7 +792,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
                 {activeTab === 'account' ? <CompanyAccountSettings onOpenTab={attemptNavigate} /> : null}
                 {activeTab === 'appearance' ? <CompanyAppearanceSettings /> : null}
                 {inSettingsEditor ? (
-                  <CompanySettings ref={settingsRef} activeSection={settingsSection} />
+                  <CompanySettings ref={settingsRef} activeSection={settingsSection} onNavigate={attemptNavigate} />
                 ) : null}
               </>
             )}

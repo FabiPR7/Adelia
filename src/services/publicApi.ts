@@ -72,6 +72,8 @@ export interface PublicBookingCompany {
   planId: import('../data/companyPlans').CompanyPlanId
   phone: string
   contactEmail: string
+  /** Web propia del local ('' si no tiene). */
+  website?: string
   location: string
   municipality: string
   country: string

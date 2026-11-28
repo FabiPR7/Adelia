@@ -74,6 +74,13 @@ export function isValidWebsite(input: string): boolean {
   }
 }
 
+/** «turestaurante.com» se guarda como «https://turestaurante.com» para que el enlace funcione. */
+export function normalizeWebsite(input: string): string {
+  const trimmed = input.trim()
+  if (!trimmed) return ''
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+}
+
 export function isValidAddress(input: string): boolean {
   const trimmed = normalizeSpaces(input)
 
@@ -169,9 +176,10 @@ export function sanitizeMediaUrls(input: string[], maxItems: number): string[] {
     .slice(0, maxItems)
 }
 
+/** Lo que se edita en «Contacto». La dirección va en «Perfil → Ubicación», junto al mapa. */
 export function validateCompanyContact(payload: Pick<
   CompanySettingsPayload,
-  'name' | 'contactEmail' | 'phone' | 'location' | 'website' | 'logoUrl'
+  'name' | 'contactEmail' | 'phone' | 'website' | 'logoUrl'
 >): string | null {
   if (!isValidRestaurantName(payload.name)) {
     return 'Indica un nombre de restaurante válido (2-100 letras).'
@@ -183,10 +191,6 @@ export function validateCompanyContact(payload: Pick<
 
   if (!isValidSpanishPhone(payload.phone)) {
     return 'Indica un teléfono válido de España (9 dígitos, p. ej. 612 345 678).'
-  }
-
-  if (!isValidAddress(payload.location)) {
-    return 'Indica una dirección válida (mínimo 5 caracteres).'
   }
 
   if (!isValidContactEmail(payload.contactEmail)) {
@@ -206,8 +210,12 @@ export function validateCompanyContact(payload: Pick<
 
 export function validateCompanyProfile(payload: Pick<
   CompanySettingsPayload,
-  'municipality' | 'country' | 'postalCode' | 'description' | 'photos' | 'videos' | 'characteristics' | 'venueTypes' | 'amenities' | 'priceRange' | 'latitude' | 'longitude'
+  'location' | 'municipality' | 'country' | 'postalCode' | 'description' | 'photos' | 'videos' | 'characteristics' | 'venueTypes' | 'amenities' | 'priceRange' | 'latitude' | 'longitude'
 >): string | null {
+  if (!isValidAddress(payload.location)) {
+    return 'Indica una dirección válida (mínimo 5 caracteres).'
+  }
+
   if (!isValidMunicipality(payload.municipality)) {
     return 'Indica un municipio válido.'
   }
@@ -412,7 +420,7 @@ export function normalizeCompanySettingsPayload(
     phone: isValidSpanishPhone(payload.phone)
       ? formatSpanishPhoneForStorage(payload.phone)
       : payload.phone.trim(),
-    website: payload.website.trim(),
+    website: normalizeWebsite(payload.website),
     location: normalizeSpaces(payload.location),
     municipality: normalizeSpaces(payload.municipality),
     country: normalizeSpaces(payload.country) || 'España',

@@ -212,6 +212,47 @@
   color: var(--color-text-muted);
 }
 
+/* Aviso pequeño debajo de un campo. */
+.fieldNote {
+  margin: 0.4rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.fieldNoteWarn {
+  color: #9a5b12;
+}
+
+/* Dirección en «Contacto»: solo se enseña; se cambia en «Perfil → Ubicación». */
+.addressSummary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+  border: 1px solid var(--tone-line, #d9d2c9);
+  border-radius: 10px;
+  background: var(--color-cream);
+  color: var(--color-text);
+  font-size: 0.875rem;
+}
+
+.addressSummary > svg {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.addressSummary > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.addressSummary > button {
+  flex-shrink: 0;
+}
+
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

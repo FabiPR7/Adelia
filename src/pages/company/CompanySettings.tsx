@@ -142,6 +142,8 @@ const SETTINGS_SECTION_IDS = SETTINGS_SECTIONS
 
 interface CompanySettingsProps {
   activeSection: SettingsSection
+  /** Ir a otra parte de «Mi restaurante» (avisa si hay cambios sin guardar). */
+  onNavigate?: (section: SettingsSection) => void
 }
 
 export interface CompanySettingsHandle {
@@ -373,7 +375,7 @@ function computeScheduleSummary(schedule: CompanySchedule) {
 }
 
 const CompanySettings = forwardRef(function CompanySettings(
-  { activeSection }: CompanySettingsProps,
+  { activeSection, onNavigate }: CompanySettingsProps,
   ref: Ref<CompanySettingsHandle>,
 ) {
   const { company, refreshCompany } = useAuth()
@@ -630,11 +632,20 @@ const CompanySettings = forwardRef(function CompanySettings(
     setSavingSection('contact')
 
     try {
-      await updateCompanySettings(company.id, normalizedForm)
+      // Solo lo de «Contacto»: el resto de partes se guarda con su propio botón.
+      await updateCompanySettings(company.id, normalizedForm, { section: 'contact' })
       await refreshCompany()
-      setForm(normalizedForm)
+      const savedForm = {
+        ...form,
+        name: normalizedForm.name,
+        contactEmail: normalizedForm.contactEmail,
+        phone: normalizedForm.phone,
+        website: normalizedForm.website,
+        logoUrl: normalizedForm.logoUrl,
+      }
+      setForm(savedForm)
       markSectionSaved('contact', {
-        form: normalizedForm,
+        form: savedForm,
         tables,
         timeSlotMinutesInput,
       })
@@ -1204,7 +1215,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <label htmlFor="contact-name">Nombre del restaurante</label>
-              <span>Tal y como quieres que lo vean.</span>
+              <span>Tal y como quieres que lo vean. También es el nombre con el que entras al panel.</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1215,15 +1226,23 @@ const CompanySettings = forwardRef(function CompanySettings(
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Ej. Restaurante Carol"
                   autoComplete="organization"
+                  maxLength={100}
                 />
               </span>
+              {form.name.trim() && form.name.trim() !== company.name.trim() ? (
+                <p className={styles.fieldNote} role="status">
+                  Al guardar, entrarás al panel con «{form.name.trim()}». El nombre anterior también seguirá valiendo.
+                </p>
+              ) : null}
             </div>
           </div>
 
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
-              <label htmlFor="contact-email">Correo de contacto</label>
-              <span>Los clientes podrán escribirte aquí.</span>
+              <label htmlFor="contact-email">
+                Correo de contacto <span className={styles.optional}>· recomendado</span>
+              </label>
+              <span>No sale en tu ficha. Es donde te escribimos y el que sirve para recuperar la contraseña del panel. Puedes enseñarlo en los correos de reserva (Clientes → Correos).</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1235,15 +1254,21 @@ const CompanySettings = forwardRef(function CompanySettings(
                   onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
                   placeholder="reservas@restaurante.com"
                   autoComplete="email"
+                  maxLength={160}
                 />
               </span>
+              {!form.contactEmail.trim() ? (
+                <p className={`${styles.fieldNote} ${styles.fieldNoteWarn}`} role="status">
+                  Sin correo no podrás recuperar la contraseña del panel si la olvidas.
+                </p>
+              ) : null}
             </div>
           </div>
 
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <label htmlFor="contact-phone">Teléfono</label>
-              <span>Para llamadas y dudas de última hora.</span>
+              <span>Sale en tu ficha para que te llamen. Un número de España.</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1264,33 +1289,24 @@ const CompanySettings = forwardRef(function CompanySettings(
 
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
-              <label htmlFor="contact-address">Dirección</label>
-              <span>Escribe la calle y elígela de la lista: el municipio, el código postal y el mapa se rellenan solos.</span>
+              <span className={styles.settingsRowTitle}>Dirección</span>
+              {/* Antes también se editaba aquí y el mapa se quedaba en la dirección vieja. */}
+              <span>Se cambia en «Perfil → Ubicación», junto al municipio y el punto del mapa.</span>
             </div>
             <div className={styles.settingsRowField}>
-              <span className={styles.iconInput}>
+              <div className={styles.addressSummary}>
                 <MapPin size={16} aria-hidden="true" />
-                <AddressAutocomplete
-                  id="contact-address"
-                  value={form.location}
-                  onChange={(location) => setForm({ ...form, location })}
-                  onPick={(address) => {
-                    setForm({
-                      ...form,
-                      location: address.line,
-                      municipality: address.city || form.municipality,
-                      postalCode: address.postalCode || form.postalCode,
-                      country: address.country || form.country,
-                      latitude: address.lat,
-                      longitude: address.lng,
-                    })
-                    if (address.city) {
-                      setSelectedMunicipality(municipalityToCitySuggestion(address.city, address.country || form.country))
-                    }
-                  }}
-                  near={toGeoCoordinates(form.latitude, form.longitude)}
-                />
-              </span>
+                <span>
+                  {[form.location.trim(), [form.postalCode.trim(), form.municipality.trim()].filter(Boolean).join(' ')]
+                    .filter(Boolean)
+                    .join(' · ') || 'Aún no has puesto la dirección'}
+                </span>
+                {onNavigate ? (
+                  <button type="button" className={styles.shareAction} onClick={() => onNavigate('profile')}>
+                    Cambiar
+                  </button>
+                ) : null}
+              </div>
             </div>
           </div>
 
@@ -1299,7 +1315,7 @@ const CompanySettings = forwardRef(function CompanySettings(
               <label htmlFor="contact-web">
                 Página web <span className={styles.optional}>· opcional</span>
               </label>
-              <span>Si tienes web propia, la enlazamos desde tu ficha.</span>
+              <span>Si tienes web propia, sale en tu ficha con un enlace.</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>

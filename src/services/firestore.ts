@@ -1457,12 +1457,14 @@ export async function getTableMetaByCompany(
 export async function updateCompanySettings(
   companyId: string,
   payload: CompanySettingsPayload,
+  options?: { section?: 'contact' },
 ): Promise<void> {
   rejectIfDemoCompanyWrite(companyId)
   // Por la API: el servidor limpia y valida con las mismas reglas y guarda el local,
   // el nombre de acceso y el índice de inicio de sesión. El índice de Buscar lo
   // actualiza el servidor solo al cambiar el local.
-  await callCompanyApi(`/${encodeURIComponent(companyId)}/settings`, 'PUT', normalizeCompanySettingsPayload(payload), 'No se pudieron guardar los ajustes.')
+  const query = options?.section ? `?section=${options.section}` : ''
+  await callCompanyApi(`/${encodeURIComponent(companyId)}/settings${query}`, 'PUT', normalizeCompanySettingsPayload(payload), 'No se pudieron guardar los ajustes.')
 }
 
 /**

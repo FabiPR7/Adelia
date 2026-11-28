@@ -156,6 +156,17 @@ export async function loadBookableTables(companyId: string, planIdRaw: unknown) 
   return max == null ? tables : tables.slice(0, max)
 }
 
+export function publicWebsite(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) return ''
+  const raw = value.trim()
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : ''
+  } catch {
+    return ''
+  }
+}
+
 function mapPublicCompany(id: string, data: FirebaseFirestore.DocumentData) {
   const photos = stringList(data.photos, 5)
   const characteristics = stringList(data.characteristics, 20)
@@ -183,6 +194,8 @@ function mapPublicCompany(id: string, data: FirebaseFirestore.DocumentData) {
     planId,
     phone: (data.phone as string) ?? '',
     contactEmail: '',
+    // La web propia del local (solo http/https), que el panel promete enlazar en la ficha.
+    website: publicWebsite(data.website),
     location: (data.location as string) ?? '',
     municipality: (data.municipality as string) ?? '',
     country: (data.country as string) ?? '',
