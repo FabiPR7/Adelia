@@ -49,8 +49,9 @@ router.post('/:companyId/email-preview', async (req: Request<Record<string, stri
 
     res.json({ html, subject })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'No se pudo generar la vista previa.'
-    res.status(500).json({ error: message })
+    // El detalle técnico va al registro, no al restaurante.
+    console.error('Company email preview error:', error)
+    res.status(500).json({ error: 'No se pudo generar la vista previa.' })
   }
 })
 

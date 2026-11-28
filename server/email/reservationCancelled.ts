@@ -121,7 +121,7 @@ export function buildReservationCancelledText(data: ReservationCancelledEmailDat
   if (data.restaurantSlug) {
     lines.push('', `Reservar otra mesa: ${APP_URL}/reservar/${data.restaurantSlug}`)
   }
-  lines.push('', 'Reserva gestionada con adeliareservas — https://adeliareservas.com')
+  lines.push('', 'Reserva gestionada con Adelia — https://adeliareservas.com')
   return lines.join('\n')
 }
 

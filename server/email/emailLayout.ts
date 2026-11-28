@@ -24,7 +24,7 @@ export function buildAdeliaEmailFooter(options?: { logoMode?: 'cid' | 'data' | '
   return `<tr>
     <td style="padding:20px 28px 28px;border-top:1px solid #f0f0f0;text-align:center;background:#fafafa;">
       ${logoBlock}
-      <div style="font-size:12px;color:#9ca3af;">Reserva gestionada con adeliareservas</div>
+      <div style="font-size:12px;color:#9ca3af;">Reserva gestionada con Adelia · adeliareservas.com</div>
     </td>
   </tr>`
 }

@@ -32,7 +32,12 @@ import {
   DEFAULT_CONFIRMATION_EMAIL_TEMPLATE,
   DEFAULT_RECEIVED_EMAIL_TEMPLATE,
 } from '../../types'
-import { EMAIL_TEMPLATE_BOOLEAN_FIELDS, normalizeReservationEmailTemplate } from '../../utils/emailTemplates'
+import {
+  EMAIL_TEMPLATE_BOOLEAN_FIELDS,
+  EMAIL_TEMPLATE_FIELD_LIMITS,
+  HEX_COLOR_PATTERN,
+  normalizeReservationEmailTemplate,
+} from '../../utils/emailTemplates'
 import styles from './CompanyEmailTemplate.module.css'
 
 interface CompanyEmailTemplateProps {
@@ -130,6 +135,17 @@ function headerThumbStyle(
   return { background: '#f6f3ee', borderTop: `3px solid ${start}`, color: start }
 }
 
+/** Contraste de la letra blanca sobre un color (WCAG). Por debajo de 3 cuesta leerla. */
+function contrastWithWhite(hex: string): number {
+  if (!HEX_COLOR_PATTERN.test(hex)) return 21
+  const channel = (index: number) => {
+    const value = parseInt(hex.slice(index, index + 2), 16) / 255
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  }
+  const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+  return 1.05 / (luminance + 0.05)
+}
+
 function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
   const { company, refreshCompany } = useAuth()
   const demo = useCompanyDemo()
@@ -155,6 +171,9 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
     element: HTMLInputElement | HTMLTextAreaElement
   } | null>(null)
 
+  // Solo se recarga el formulario si cambia la plantilla guardada (o el tipo). Antes
+  // cualquier recarga de los datos del local borraba lo que se estaba escribiendo.
+  const storedKey = JSON.stringify(company?.emailTemplates[kind] ?? null)
   useEffect(() => {
     if (!company) {
       return
@@ -163,7 +182,8 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
     const next = normalizeReservationEmailTemplate(company.emailTemplates[kind], meta.defaults)
     setForm(next)
     setSavedForm(next)
-  }, [company, kind, meta.defaults])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storedKey, kind, meta.defaults])
 
   const isDirty = useMemo(
     () =>
@@ -172,14 +192,19 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
     [form, savedForm, meta.defaults],
   )
 
+  // Si llegan desordenadas (la red es así), solo vale la última petición.
+  const previewRequest = useRef(0)
   const loadPreview = useCallback(async () => {
     if (!company) {
       return
     }
 
+    const requestId = previewRequest.current + 1
+    previewRequest.current = requestId
     setIsPreviewLoading(true)
 
     const preview = await previewCompanyEmailTemplate(company.id, kind, form)
+    if (requestId !== previewRequest.current) return
 
     if (preview) {
       setPreviewHtml(preview.html)
@@ -191,6 +216,17 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
 
     setIsPreviewLoading(false)
   }, [company, form, kind])
+
+  // Cerrar o recargar la pestaña con cambios sin guardar: el navegador pregunta.
+  useEffect(() => {
+    if (!isDirty || demo) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [isDirty, demo])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -220,6 +256,13 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
 
   const handleSave = async () => {
     if (!company) {
+      return
+    }
+
+    // Un color a medio escribir (#12) se guardaba como el color por defecto sin avisar.
+    if (!HEX_COLOR_PATTERN.test(form.accentColor) || !HEX_COLOR_PATTERN.test(form.accentColorEnd)) {
+      setError('Revisa los colores: tienen que ser como #8a3f1c (almohadilla y 6 cifras o letras).')
+      setActiveTab('design')
       return
     }
 
@@ -265,7 +308,7 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
     const current = String(form[key] ?? '')
     const start = element?.selectionStart ?? current.length
     const end = element?.selectionEnd ?? current.length
-    const next = (current.slice(0, start) + token + current.slice(end)).slice(0, MAX_TEXT_LENGTH)
+    const next = (current.slice(0, start) + token + current.slice(end)).slice(0, EMAIL_TEMPLATE_FIELD_LIMITS[key] ?? MAX_TEXT_LENGTH)
     updateField(key, next as ReservationEmailTemplate[typeof key])
     if (element) {
       window.requestAnimationFrame(() => {
@@ -289,11 +332,13 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
   ) => {
     const value = String(form[key] ?? '')
     const id = `email-${kind}-${key}`
+    // El mismo límite que aplica el servidor al guardar (antes 500 en todos y se cortaba).
+    const limit = EMAIL_TEMPLATE_FIELD_LIMITS[key] ?? MAX_TEXT_LENGTH
     const commonProps = {
       id,
       value,
       placeholder: options.placeholder,
-      maxLength: MAX_TEXT_LENGTH,
+      maxLength: limit,
       onFocus: (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         lastFieldRef.current = { key, element: event.currentTarget }
       },
@@ -305,9 +350,9 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
       <div className={styles.field} key={key}>
         <div className={styles.fieldTop}>
           <label htmlFor={id}>{label}</label>
-          {value.length > MAX_TEXT_LENGTH * 0.7 ? (
+          {value.length > limit * 0.7 ? (
             <span className={styles.counter}>
-              {value.length}/{MAX_TEXT_LENGTH}
+              {value.length}/{limit}
             </span>
           ) : null}
         </div>
@@ -518,6 +563,12 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
                     </div>
                   ))}
                 </div>
+                {form.headerStyle !== 'light' && contrastWithWhite(form.accentColor) < 3 ? (
+                  <p className={styles.fieldHint} role="status">
+                    La letra de la cabecera es blanca y con este color cuesta leerla. Elige un color más
+                    oscuro o el estilo «Claro».
+                  </p>
+                ) : null}
               </div>
 
               <div className={styles.group}>
@@ -580,7 +631,7 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
               <div className={styles.fixedNotice}>
                 <img src={ADELIA_LOGO_EMAIL_URL} alt="" width={32} height={32} />
                 <p>
-                  <strong>Siempre incluido:</strong> el logo de Adelia y «Reserva gestionada con adeliareservas» al
+                  <strong>Siempre incluido:</strong> el logo de Adelia y «Reserva gestionada con Adelia» al
                   final del correo.
                 </p>
               </div>

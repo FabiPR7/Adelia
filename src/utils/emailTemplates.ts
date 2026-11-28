@@ -8,7 +8,31 @@ import {
 } from '../types'
 
 const MAX_FIELD_LENGTH = 500
-const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
+
+type TemplateTextKey = {
+  [K in keyof ReservationEmailTemplate]: ReservationEmailTemplate[K] extends string ? K : never
+}[keyof ReservationEmailTemplate]
+
+/**
+ * Largo máximo de cada texto. El panel los usa en cada campo y el servidor al guardar:
+ * antes el panel dejaba escribir 500 en todos y al guardar se cortaban sin avisar.
+ */
+export const EMAIL_TEMPLATE_FIELD_LIMITS: Partial<Record<TemplateTextKey, number>> = {
+  subject: 150,
+  headerEyebrow: 80,
+  headline: 120,
+  introMessage: MAX_FIELD_LENGTH,
+  preDetailsMessage: MAX_FIELD_LENGTH,
+  detailsSectionTitle: 80,
+  closingMessage: MAX_FIELD_LENGTH,
+  cancelButtonLabel: 60,
+  cancelHelpText: 240,
+  promotionTitle: 80,
+  promotionMessage: MAX_FIELD_LENGTH,
+  promotionCode: 40,
+  viewRestaurantButtonLabel: 60,
+}
 
 function sanitizeText(value: unknown, fallback: string, maxLength = MAX_FIELD_LENGTH): string {
   if (typeof value !== 'string') {
@@ -24,6 +48,11 @@ function sanitizeOptionalText(value: unknown, maxLength = MAX_FIELD_LENGTH): str
   }
 
   return value.trim().slice(0, maxLength)
+}
+
+/** Asunto en una sola línea (un salto de línea en el asunto puede romper el envío). */
+function sanitizeSubject(value: unknown): string {
+  return sanitizeOptionalText(typeof value === 'string' ? value.replace(/\s+/g, ' ') : value, 150)
 }
 
 function sanitizeColor(value: unknown, fallback: string): string {
@@ -48,11 +77,13 @@ function sanitizeLayoutStyle(value: unknown, fallback: EmailLayoutStyle): EmailL
 }
 
 export function normalizeReservationEmailTemplate(
-  value: ReservationEmailTemplate,
+  input: unknown,
   defaults: ReservationEmailTemplate,
 ): ReservationEmailTemplate {
+  // Lo guardado puede venir incompleto o con datos raros: cada campo se comprueba.
+  const value = (input && typeof input === 'object' ? input : {}) as Partial<Record<keyof ReservationEmailTemplate, unknown>>
   return {
-    subject: sanitizeOptionalText(value.subject),
+    subject: sanitizeSubject(value.subject),
     headerEyebrow: sanitizeText(value.headerEyebrow, defaults.headerEyebrow, 80),
     headline: sanitizeOptionalText(value.headline, 120),
     introMessage: sanitizeText(value.introMessage, defaults.introMessage),

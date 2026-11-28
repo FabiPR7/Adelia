@@ -56,17 +56,21 @@ function paragraphHtml(text: string, options?: { margin?: string; color?: string
     return ''
   }
 
-  return `<p style="margin:${margin};font-size:${size};line-height:1.6;color:${color};">${text}</p>`
+  // Los saltos de línea que escribe el restaurante se respetan (antes salía todo seguido).
+  return `<p style="margin:${margin};font-size:${size};line-height:1.6;color:${color};">${text.replace(/\r?\n/g, '<br />')}</p>`
 }
 
 function buildHeaderBackground(template: ReservationEmailTemplate): {
+  /** Color liso: siempre, aunque haya degradado. */
+  color0: string
   background: string
   color: string
   eyebrowOpacity: string
 } {
   if (template.headerStyle === 'light') {
     return {
-      background: '#faf7f2',
+      color0: '#faf7f2',
+      background: 'background-color:#faf7f2;',
       color: '#5c4a3a',
       eyebrowOpacity: '1',
     }
@@ -74,14 +78,18 @@ function buildHeaderBackground(template: ReservationEmailTemplate): {
 
   if (template.headerStyle === 'solid') {
     return {
-      background: template.accentColor,
+      color0: template.accentColor,
+      background: `background-color:${template.accentColor};`,
       color: '#ffffff',
       eyebrowOpacity: '0.9',
     }
   }
 
+  // Outlook y otros no pintan degradados: sin color de fondo debajo, la cabecera
+  // salía blanca con letra blanca (no se leía nada).
   return {
-    background: `linear-gradient(135deg,${template.accentColor} 0%,${template.accentColorEnd} 100%)`,
+    color0: template.accentColor,
+    background: `background-color:${template.accentColor};background-image:linear-gradient(135deg,${template.accentColor} 0%,${template.accentColorEnd} 100%);`,
     color: '#ffffff',
     eyebrowOpacity: '0.85',
   }
@@ -261,7 +269,7 @@ export function buildReservationEmailSubject(data: ReservationEmailBuildData): s
   }
 
   if (template.subject.trim()) {
-    return applyTemplatePlaceholders(template.subject, placeholders)
+    return applyTemplatePlaceholders(template.subject, placeholders).replace(/\s+/g, ' ').trim()
   }
 
   if (data.kind === 'received') {
@@ -330,7 +338,7 @@ export function buildReservationEmailHtml(
       <td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(17,24,39,0.08);">
           <tr>
-            <td style="padding:${compact ? '22px 22px 14px' : '28px 28px 16px'};background:${headerStyles.background};color:${headerStyles.color};text-align:center;">
+            <td bgcolor="${headerStyles.color0}" style="padding:${compact ? '22px 22px 14px' : '28px 28px 16px'};${headerStyles.background}color:${headerStyles.color};text-align:center;">
               ${restaurantLogoBlock}
               <div style="font-size:13px;letter-spacing:0.08em;text-transform:uppercase;opacity:${headerStyles.eyebrowOpacity};margin-bottom:8px;">${escapeHtml(template.headerEyebrow)}</div>
               ${restaurantNameBlock}
@@ -433,7 +441,7 @@ export function buildReservationEmailText(data: ReservationEmailBuildData): stri
     lines.push('', `Ver restaurante: ${buildRestaurantProfileUrl(data.restaurantSlug)}`)
   }
 
-  lines.push('', 'Reserva gestionada con adeliareservas — https://adeliareservas.com')
+  lines.push('', 'Reserva gestionada con Adelia — https://adeliareservas.com')
 
   return lines.join('\n')
 }
