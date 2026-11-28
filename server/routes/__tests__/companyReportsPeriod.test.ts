@@ -4,7 +4,7 @@ vi.mock('../../firebase-admin.ts', () => ({ adminDb: {} }))
 vi.mock('../../auth/verifyRequest.ts', () => ({ ensureCompanyOwner: vi.fn() }))
 vi.mock('../../stats/companyLedger.ts', () => ({ ledgerReady: vi.fn(), loadLedgerParts: vi.fn() }))
 
-const { parsePeriod } = await import('../companyReports.ts')
+const { parsePeriod, productReportRange } = await import('../companyReports.ts')
 
 const NOW = new Date('2026-11-28T12:00:00Z')
 
@@ -24,6 +24,12 @@ describe('periodo de los informes en el servidor', () => {
   it('el 4.º trimestre termina el 1 de enero', () => {
     const period = parsePeriod({ year: '2026', quarter: '4' }, NOW)
     expect(period?.end.toDate().toISOString()).toBe('2026-12-31T23:00:00.000Z')
+  })
+
+  it('productos: del 1 de octubre del año anterior al 1 de enero siguiente (hora de España)', () => {
+    const range = productReportRange(2026)
+    expect(range.start.toDate().toISOString()).toBe('2025-09-30T22:00:00.000Z')
+    expect(range.end.toDate().toISOString()).toBe('2026-12-31T23:00:00.000Z')
   })
 
   it('rechaza periodos raros', () => {

@@ -1,5 +1,7 @@
 import type { Reservation, ReservationStatus } from '../types'
-import { isDemoCompanyId } from '../data/companyPanelDemo'
+import type { VerifiedConsumptionRecord } from '../types/verifiedConsumption'
+import { getDemoVerifiedConsumptions, isDemoCompanyId } from '../data/companyPanelDemo'
+import { mapVerifiedConsumptionDoc } from '../utils/productReports'
 import { callCompanyApi } from './companyApi'
 import { getReservationsByCompany, mapMinSpendVerification } from './firestore'
 import { yearBounds } from './firestoreQuery'
@@ -69,6 +71,35 @@ export async function fetchYearReservationsForReports(
   options?: { fresh?: boolean },
 ): Promise<{ reservations: Reservation[]; truncated: boolean }> {
   return fetchReservationsForReports(companyId, { year }, options)
+}
+
+/**
+ * Consumos verificados del año y de su último trimestre anterior (para comparar enero
+ * y el 1.er trimestre). Los lee el servidor y los guarda 5 minutos.
+ */
+export async function fetchProductConsumptionsForReports(
+  companyId: string,
+  year: number,
+  options?: { fresh?: boolean },
+): Promise<{ records: VerifiedConsumptionRecord[]; truncated: boolean }> {
+  const start = new Date(year - 1, 9, 1)
+  const end = new Date(year + 1, 0, 1)
+  if (isDemoCompanyId(companyId)) {
+    const records = getDemoVerifiedConsumptions()
+      .filter((row) => row.reservationStartTime >= start && row.reservationStartTime < end)
+    return { records, truncated: false }
+  }
+  const data = await callCompanyApi<{ consumptions?: Array<Record<string, unknown>>; truncated?: boolean }>(
+    `/${encodeURIComponent(companyId)}/reports/products?${periodSearch({ year }, options?.fresh)}`,
+    'GET',
+    undefined,
+    'No se pudo cargar el informe de productos.',
+  )
+  const records = (data.consumptions ?? [])
+    .map((row) => mapVerifiedConsumptionDoc(String(row.id ?? ''), row))
+    .filter((row): row is VerifiedConsumptionRecord => row !== null)
+    .filter((row) => row.reservationStartTime >= start && row.reservationStartTime < end)
+  return { records, truncated: data.truncated === true }
 }
 
 /**

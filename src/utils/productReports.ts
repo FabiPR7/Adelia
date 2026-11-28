@@ -1,18 +1,18 @@
-import type { Reservation, ReservationMinSpendLineItem } from '../types'
+import type { ReservationMinSpendLineItem } from '../types'
 import type { VerifiedConsumptionRecord } from '../types/verifiedConsumption'
 import {
+  buildHourSlotChart,
   formatReportPeriodLabel,
   getReportDateRange,
   type DateRange,
+  type HourSlotChartData,
   type ReportPeriodConfig,
 } from './reservationReports'
-import { dateToTimeInput } from './helpers'
 
 export interface ProductReportKpis {
   verificationCount: number
   totalCents: number
   unitsSold: number
-  productLineCount: number
   withProductDetail: number
   withTotalOnly: number
 }
@@ -27,14 +27,9 @@ export interface ProductSalesAggregate {
 export interface ProductTrendChartData {
   labels: string[]
   revenueCents: number[]
-  unitsSold: number[]
 }
 
-export interface ProductHourChartData {
-  labels: string[]
-  values: number[]
-  max: number
-}
+const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
 function mapLineItems(raw: unknown): ReservationMinSpendLineItem[] {
   if (!Array.isArray(raw)) {
@@ -63,30 +58,20 @@ function mapLineItems(raw: unknown): ReservationMinSpendLineItem[] {
     .filter((item): item is ReservationMinSpendLineItem => item !== null)
 }
 
-export function verifiedConsumptionFromReservation(reservation: Reservation): VerifiedConsumptionRecord | null {
-  const verification = reservation.minSpendVerification
-  if (!verification) {
-    return null
+function toDate(value: unknown): Date | null {
+  const fromTimestamp = (value as { toDate?: () => Date } | null)?.toDate?.()
+  if (fromTimestamp) return fromTimestamp
+  if (typeof value === 'string') {
+    const parsed = new Date(value)
+    return Number.isNaN(parsed.getTime()) ? null : parsed
   }
-
-  return {
-    id: reservation.id,
-    companyId: reservation.companyId,
-    reservationId: reservation.id,
-    clientName: reservation.clientName,
-    clientEmail: reservation.clientEmail,
-    pax: reservation.pax,
-    reservationStartTime: reservation.startTime,
-    promotionId: reservation.promotionId ?? null,
-    minimumSpendCents: reservation.minimumSpendCents ?? 0,
-    mode: verification.mode,
-    totalCents: verification.totalCents,
-    lineItems: verification.lineItems,
-    verifiedAt: verification.verifiedAt,
-    meetsMinimumSpend: verification.meetsMinimumSpend,
-  }
+  return null
 }
 
+/**
+ * Un consumo verificado tal y como lo guarda el servidor. Los de «sin importe»
+ * (`skip`) no sirven para el informe y se descartan.
+ */
 export function mapVerifiedConsumptionDoc(
   id: string,
   data: Record<string, unknown>,
@@ -97,19 +82,17 @@ export function mapVerifiedConsumptionDoc(
     return null
   }
 
-  const verifiedAt = (data.verifiedAt as { toDate?: () => Date })?.toDate?.()
-    ?? (typeof data.verifiedAt === 'string' ? new Date(data.verifiedAt) : null)
-  const reservationStartTime = (data.reservationStartTime as { toDate?: () => Date })?.toDate?.()
-    ?? (typeof data.reservationStartTime === 'string' ? new Date(data.reservationStartTime) : null)
-
+  const verifiedAt = toDate(data.verifiedAt)
+  const reservationStartTime = toDate(data.reservationStartTime)
   if (!verifiedAt || !reservationStartTime) {
     return null
   }
 
+  const reservationId = typeof data.reservationId === 'string' ? data.reservationId : id
   return {
     id,
     companyId: typeof data.companyId === 'string' ? data.companyId : '',
-    reservationId: typeof data.reservationId === 'string' ? data.reservationId : id,
+    reservationId,
     clientName: typeof data.clientName === 'string' ? data.clientName : '',
     clientEmail: typeof data.clientEmail === 'string' ? data.clientEmail : '',
     pax: typeof data.pax === 'number' ? data.pax : 0,
@@ -121,29 +104,11 @@ export function mapVerifiedConsumptionDoc(
     lineItems: mapLineItems(data.lineItems),
     verifiedAt,
     meetsMinimumSpend: data.meetsMinimumSpend === true,
+    // Los consumos sin reserva (el cliente enseña el código en el local) no tienen reserva.
+    source: data.source === 'walk_in' || (data.source !== 'reservation' && reservationId.startsWith('consume-'))
+      ? 'walk_in'
+      : 'reservation',
   }
-}
-
-export function mergeVerifiedConsumptions(
-  fromSubcollection: VerifiedConsumptionRecord[],
-  reservations: Reservation[],
-): VerifiedConsumptionRecord[] {
-  const byId = new Map<string, VerifiedConsumptionRecord>()
-
-  for (const record of fromSubcollection) {
-    byId.set(record.reservationId, record)
-  }
-
-  for (const reservation of reservations) {
-    const mapped = verifiedConsumptionFromReservation(reservation)
-    if (mapped && !byId.has(mapped.reservationId)) {
-      byId.set(mapped.reservationId, mapped)
-    }
-  }
-
-  return [...byId.values()].sort(
-    (left, right) => right.verifiedAt.getTime() - left.verifiedAt.getTime(),
-  )
 }
 
 export function filterVerifiedInRange(
@@ -157,35 +122,52 @@ export function filterVerifiedInRange(
   )
 }
 
-function aggregateProducts(records: VerifiedConsumptionRecord[]): ProductSalesAggregate[] {
-  const productMap = new Map<string, ProductSalesAggregate>()
+function unitsOf(record: VerifiedConsumptionRecord): number {
+  return record.lineItems.reduce((sum, item) => sum + item.quantity, 0)
+}
+
+/**
+ * Suma por producto. El nombre que sale es el de la verificación más reciente: si el
+ * local lo renombró en la carta, el informe enseña el nombre de ahora.
+ */
+export function computeTopProducts(
+  records: VerifiedConsumptionRecord[],
+  limit = Number.POSITIVE_INFINITY,
+): ProductSalesAggregate[] {
+  const productMap = new Map<string, ProductSalesAggregate & { seenAt: number }>()
 
   for (const record of records) {
+    const seenAt = record.verifiedAt.getTime()
     for (const item of record.lineItems) {
       const existing = productMap.get(item.nodeId)
       if (existing) {
         existing.quantity += item.quantity
         existing.totalCents += item.lineTotalCents
+        if (seenAt > existing.seenAt && item.name) {
+          existing.name = item.name
+          existing.seenAt = seenAt
+        }
         continue
       }
 
       productMap.set(item.nodeId, {
         nodeId: item.nodeId,
-        name: item.name,
+        name: item.name || 'Producto',
         quantity: item.quantity,
         totalCents: item.lineTotalCents,
+        seenAt,
       })
     }
   }
 
-  return [...productMap.values()].sort(
-    (left, right) => right.quantity - left.quantity || right.totalCents - left.totalCents,
-  )
+  return [...productMap.values()]
+    .map(({ seenAt: _seenAt, ...product }) => product)
+    .sort((left, right) => right.quantity - left.quantity || right.totalCents - left.totalCents || left.name.localeCompare(right.name, 'es'))
+    .slice(0, limit)
 }
 
 export function computeProductKpis(records: VerifiedConsumptionRecord[]): ProductReportKpis {
   let unitsSold = 0
-  let productLineCount = 0
   let withProductDetail = 0
   let withTotalOnly = 0
   let totalCents = 0
@@ -194,10 +176,7 @@ export function computeProductKpis(records: VerifiedConsumptionRecord[]): Produc
     totalCents += record.totalCents
     if (record.mode === 'products' && record.lineItems.length > 0) {
       withProductDetail += 1
-      for (const item of record.lineItems) {
-        unitsSold += item.quantity
-        productLineCount += 1
-      }
+      unitsSold += unitsOf(record)
     } else {
       withTotalOnly += 1
     }
@@ -207,149 +186,57 @@ export function computeProductKpis(records: VerifiedConsumptionRecord[]): Produc
     verificationCount: records.length,
     totalCents,
     unitsSold,
-    productLineCount,
     withProductDetail,
     withTotalOnly,
   }
 }
 
-export function computeTopProducts(
-  records: VerifiedConsumptionRecord[],
-  limit = 8,
-): ProductSalesAggregate[] {
-  return aggregateProducts(records).slice(0, limit)
-}
-
+/** Ingresos verificados por día (mes), por mes (trimestre y año). */
 export function computeProductTrendChartData(
   records: VerifiedConsumptionRecord[],
   config: ReportPeriodConfig,
 ): ProductTrendChartData {
-  const range = getReportDateRange(config)
-  const filtered = filterVerifiedInRange(records, range)
-  const { granularity } = config
+  const filtered = filterVerifiedInRange(records, getReportDateRange(config))
 
-  if (granularity === 'annual') {
-    const buckets = Array.from({ length: 12 }, (_, index) => ({
-      label: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'][index],
-      revenueCents: 0,
-      unitsSold: 0,
-    }))
-
+  if (config.granularity === 'monthly') {
+    const daysInMonth = new Date(config.year, config.month, 0).getDate()
+    const revenueCents = Array.from({ length: daysInMonth }, () => 0)
     for (const record of filtered) {
-      const monthIndex = record.reservationStartTime.getMonth()
-      buckets[monthIndex].revenueCents += record.totalCents
-      buckets[monthIndex].unitsSold += record.lineItems.reduce((sum, item) => sum + item.quantity, 0)
+      revenueCents[record.reservationStartTime.getDate() - 1] += record.totalCents
     }
-
-    return {
-      labels: buckets.map((bucket) => bucket.label),
-      revenueCents: buckets.map((bucket) => bucket.revenueCents),
-      unitsSold: buckets.map((bucket) => bucket.unitsSold),
-    }
+    return { labels: revenueCents.map((_, index) => String(index + 1)), revenueCents }
   }
 
-  if (granularity === 'quarterly') {
-    const startMonth = (config.quarter - 1) * 3
-    const buckets = Array.from({ length: 3 }, (_, index) => ({
-      label: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'][startMonth + index],
-      revenueCents: 0,
-      unitsSold: 0,
-    }))
-
-    for (const record of filtered) {
-      const monthInQuarter = record.reservationStartTime.getMonth() - startMonth
-      if (monthInQuarter < 0 || monthInQuarter > 2) {
-        continue
-      }
-
-      buckets[monthInQuarter].revenueCents += record.totalCents
-      buckets[monthInQuarter].unitsSold += record.lineItems.reduce((sum, item) => sum + item.quantity, 0)
-    }
-
-    return {
-      labels: buckets.map((bucket) => bucket.label),
-      revenueCents: buckets.map((bucket) => bucket.revenueCents),
-      unitsSold: buckets.map((bucket) => bucket.unitsSold),
-    }
-  }
-
-  const daysInMonth = new Date(config.year, config.month, 0).getDate()
-  const buckets = Array.from({ length: daysInMonth }, (_, index) => ({
-    label: String(index + 1),
-    revenueCents: 0,
-    unitsSold: 0,
-  }))
-
+  const firstMonth = config.granularity === 'quarterly' ? (config.quarter - 1) * 3 : 0
+  const months = config.granularity === 'quarterly' ? 3 : 12
+  const revenueCents = Array.from({ length: months }, () => 0)
   for (const record of filtered) {
-    const dayIndex = record.reservationStartTime.getDate() - 1
-    if (dayIndex < 0 || dayIndex >= buckets.length) {
-      continue
+    const index = record.reservationStartTime.getMonth() - firstMonth
+    if (index >= 0 && index < months) {
+      revenueCents[index] += record.totalCents
     }
-
-    buckets[dayIndex].revenueCents += record.totalCents
-    buckets[dayIndex].unitsSold += record.lineItems.reduce((sum, item) => sum + item.quantity, 0)
   }
-
-  return {
-    labels: buckets.map((bucket) => bucket.label),
-    revenueCents: buckets.map((bucket) => bucket.revenueCents),
-    unitsSold: buckets.map((bucket) => bucket.unitsSold),
-  }
+  return { labels: MONTH_LABELS.slice(firstMonth, firstMonth + months), revenueCents }
 }
 
-export function computeProductHourChartData(records: VerifiedConsumptionRecord[]): ProductHourChartData {
-  const hourMap = new Map<string, number>()
-
-  for (const record of records) {
-    const hour = dateToTimeInput(record.reservationStartTime)
-    hourMap.set(hour, (hourMap.get(hour) ?? 0) + record.lineItems.reduce((sum, item) => sum + item.quantity, 0))
-  }
-
-  const sorted = [...hourMap.entries()].sort((left, right) => left[0].localeCompare(right[0]))
-  const values = sorted.map(([, value]) => value)
-  const max = Math.max(1, ...values)
-
-  return {
-    labels: sorted.map(([hour]) => hour),
-    values,
-    max,
-  }
-}
-
-export function getAvailableYearsFromVerified(records: VerifiedConsumptionRecord[]): number[] {
-  const years = new Set<number>()
-  const currentYear = new Date().getFullYear()
-  years.add(currentYear)
-
-  for (const record of records) {
-    years.add(record.reservationStartTime.getFullYear())
-  }
-
-  return [...years].sort((left, right) => right - left)
-}
-
-export function reservationsToVerifiedFallback(reservations: Reservation[]): VerifiedConsumptionRecord[] {
-  return reservations
-    .map((reservation) => verifiedConsumptionFromReservation(reservation))
-    .filter((record): record is VerifiedConsumptionRecord => record !== null)
+/**
+ * Ingresos verificados por franja horaria. Antes contaba unidades por hora exacta
+ * («16:43», «22:30»…): las verificaciones de «solo importe» salían a cero y cada
+ * minuto era una barra distinta.
+ */
+export function computeProductHourChartData(records: VerifiedConsumptionRecord[]): HourSlotChartData {
+  return buildHourSlotChart(records.map((record) => ({
+    hour: record.reservationStartTime.getHours(),
+    amount: record.totalCents,
+  })))
 }
 
 export function computeModeDistribution(records: VerifiedConsumptionRecord[]): {
   withProducts: number
   totalOnly: number
 } {
-  let withProducts = 0
-  let totalOnly = 0
-
-  for (const record of records) {
-    if (record.mode === 'products' && record.lineItems.length > 0) {
-      withProducts += 1
-    } else {
-      totalOnly += 1
-    }
-  }
-
-  return { withProducts, totalOnly }
+  const kpis = computeProductKpis(records)
+  return { withProducts: kpis.withProductDetail, totalOnly: kpis.withTotalOnly }
 }
 
 export { formatReportPeriodLabel, getReportDateRange }

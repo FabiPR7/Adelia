@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BadgeCheck,
   Clock,
@@ -11,8 +11,8 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import ProductModeDonut from '../../components/reports/ProductModeDonut'
-import ProductRevenueTrendChart from '../../components/reports/ProductRevenueTrendChart'
 import ProductTopBarChart from '../../components/reports/ProductTopBarChart'
+import { StackedAreaChart } from '../../components/reports/ReservationTrendChart'
 import ReservationHourSlotsChart from '../../components/reports/ReservationHourSlotsChart'
 import SortableTh from '../../components/reports/SortableTh'
 import {
@@ -32,14 +32,11 @@ import {
   reportStyles as styles,
   TableCard,
 } from '../../components/reports/ReportKit'
-import {
-  getFirestoreErrorMessage,
-  getVerifiedConsumptionsByCompany,
-} from '../../services/firestore'
+import { getFirestoreErrorMessage } from '../../services/firestore'
 import { reportYearOptions } from '../../services/firestoreQuery'
-import { fetchYearReservationsForReports } from '../../services/companyReports'
+import { fetchProductConsumptionsForReports } from '../../services/companyReports'
 import type { VerifiedConsumptionRecord } from '../../types/verifiedConsumption'
-import { formatDateSpanish, formatTimeSpanish } from '../../utils/helpers'
+import { formatTimeSpanish } from '../../utils/helpers'
 import { formatCentsAsEuros } from '../../utils/minimumSpendVerification'
 import { downloadExcelFile, formatExcelDate, formatExcelDateTime } from '../../utils/exportSpreadsheet'
 import {
@@ -58,9 +55,8 @@ import {
   filterVerifiedInRange,
   formatReportPeriodLabel,
   getReportDateRange,
-  mergeVerifiedConsumptions,
 } from '../../utils/productReports'
-import type { ReportPeriodConfig } from '../../utils/reservationReports'
+import { isOngoingPeriod, type ReportPeriodConfig } from '../../utils/reservationReports'
 
 type ProductSortKey = 'name' | 'quantity' | 'revenue'
 type VerificationSortKey = 'clientName' | 'startTime' | 'totalCents' | 'verifiedAt'
@@ -78,6 +74,20 @@ const VERIFICATION_SORT_DEFAULTS: Record<VerificationSortKey, SortState['directi
   verifiedAt: 'desc',
 }
 
+const shortDate = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+function formatShortDate(date: Date): string {
+  return shortDate.format(date).replace(/\./g, '').replace(/,/g, '')
+}
+
+/** Euros sin céntimos para los ejes y las barras («1,2 mil €» si pasa de mil). */
+function formatCompactEuros(cents: number): string {
+  const euros = cents / 100
+  if (euros >= 1000) {
+    return `${(euros / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} mil €`
+  }
+  return `${Math.round(euros).toLocaleString('es-ES')} €`
+}
+
 interface CompanyReportsProductsProps {
   companyId: string
 }
@@ -91,6 +101,7 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
     quarter: Math.floor(now.getMonth() / 3) + 1,
   })
   const [records, setRecords] = useState<VerifiedConsumptionRecord[]>([])
+  const [loadedYear, setLoadedYear] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [productSort, setProductSort] = useState<SortState>({ key: 'quantity', direction: 'desc' })
@@ -99,23 +110,27 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
 
   const [truncated, setTruncated] = useState(false)
 
-  const loadData = useCallback(async () => {
+  // Si se cambia de año mientras carga, la respuesta vieja se descarta (antes podía
+  // llegar tarde y enseñar las cifras de otro año).
+  const requestRef = useRef(0)
+  const loadData = useCallback(async (fresh = false) => {
+    const requestId = requestRef.current + 1
+    requestRef.current = requestId
     setLoading(true)
     setError(null)
 
     try {
-      // El año entero lo lee el servidor (sin el tope de 800 y guardado 5 minutos).
-      const [fromSubcollection, yearData] = await Promise.all([
-        getVerifiedConsumptionsByCompany(companyId),
-        fetchYearReservationsForReports(companyId, config.year),
-      ])
-
-      setRecords(mergeVerifiedConsumptions(fromSubcollection, yearData.reservations))
-      setTruncated(yearData.truncated)
+      // Solo las verificaciones del año (y del último trimestre anterior, para comparar).
+      const data = await fetchProductConsumptionsForReports(companyId, config.year, { fresh })
+      if (requestId !== requestRef.current) return
+      setRecords(data.records)
+      setTruncated(data.truncated)
+      setLoadedYear(config.year)
     } catch (err) {
+      if (requestId !== requestRef.current) return
       setError(getFirestoreErrorMessage(err))
     } finally {
-      setLoading(false)
+      if (requestId === requestRef.current) setLoading(false)
     }
   }, [companyId, config.year])
 
@@ -124,13 +139,17 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
   }, [loadData])
 
   const availableYears = useMemo(() => reportYearOptions(), [])
+  const ready = loadedYear === config.year
 
   const periodRecords = useMemo(
     () => filterVerifiedInRange(records, getReportDateRange(config)),
     [records, config],
   )
 
-  const previousConfig = previousPeriodConfig(config)
+  // Se cargan también octubre-diciembre del año anterior: enero y el 1.er trimestre
+  // se comparan con su periodo anterior de verdad (antes no tenían comparación fiable).
+  // El año entero no se compara: haría falta leer el año anterior completo.
+  const previousConfig = config.granularity === 'annual' ? null : previousPeriodConfig(config, { acrossYears: true })
   const previousKpis = useMemo(() => {
     if (!previousConfig) {
       return null
@@ -139,9 +158,9 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [records, previousConfig?.granularity, previousConfig?.month, previousConfig?.quarter, previousConfig?.year])
 
+  const ongoing = isOngoingPeriod(config)
   const kpis = useMemo(() => computeProductKpis(periodRecords), [periodRecords])
-  const topProducts = useMemo(() => computeTopProducts(periodRecords, 8), [periodRecords])
-  const allProducts = useMemo(() => computeTopProducts(periodRecords, 500), [periodRecords])
+  const allProducts = useMemo(() => computeTopProducts(periodRecords), [periodRecords])
   const trendData = useMemo(() => computeProductTrendChartData(records, config), [records, config])
   const modeData = useMemo(() => computeModeDistribution(periodRecords), [periodRecords])
   const hourSlotData = useMemo(() => computeProductHourChartData(periodRecords), [periodRecords])
@@ -218,11 +237,12 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
   const handleDownloadVerifications = () => {
     downloadExcelFile(
       `verificaciones-${periodLabel.replaceAll(' ', '-')}.csv`,
-      ['Cliente', 'Fecha reserva', 'Hora', 'Modo', 'Total (€)', 'Productos', 'Verificado el'],
+      ['Cliente', 'Visita', 'Hora', 'Reserva', 'Modo', 'Total (€)', 'Productos', 'Verificado el'],
       sortedVerifications.map((record) => [
         record.clientName,
         formatExcelDate(record.reservationStartTime),
         formatTimeSpanish(record.reservationStartTime),
+        record.source === 'walk_in' ? 'Sin reserva' : 'Con reserva',
         record.mode === 'products' ? 'Por productos' : 'Importe total',
         (record.totalCents / 100).toFixed(2).replace('.', ','),
         record.lineItems.map((item) => `${item.quantity}× ${item.name}`).join('; ') || '—',
@@ -244,19 +264,19 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
         periodLabel={periodLabel}
         loading={loading}
         onChange={setConfig}
-        onRefresh={() => void loadData()}
+        onRefresh={() => void loadData(true)}
       />
 
       {error ? <div className={styles.error} role="alert">{error}</div> : null}
       {truncated ? (
         <div className={styles.error} role="status">
-          Este año tiene más de 10.000 reservas y solo se cuentan las primeras. Escríbenos y lo
+          Este año tiene más de 10.000 verificaciones y solo se cuentan las primeras. Escríbenos y lo
           ampliamos para tu local.
         </div>
       ) : null}
 
-      {loading && records.length === 0 ? (
-        <LoadingState />
+      {!ready ? (
+        error ? null : <LoadingState />
       ) : (
         <>
           <KpiGrid columns={4}>
@@ -266,7 +286,9 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
               value={formatCentsAsEuros(kpis.totalCents)}
               delta={computeDelta(kpis.totalCents, previousKpis?.totalCents)}
               deltaLabel={prevLabel}
-              hint={previousKpis ? `vs. ${prevLabel}` : undefined}
+              hint={ongoing
+                ? `El periodo aún no ha terminado: ${previousKpis ? 'la comparación cambiará' : 'las cifras pueden cambiar'}.`
+                : previousKpis ? `vs. ${prevLabel}` : undefined}
               tone="good"
             />
             <KpiCard
@@ -275,6 +297,7 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
               value={formatNumber(kpis.unitsSold)}
               delta={computeDelta(kpis.unitsSold, previousKpis?.unitsSold)}
               deltaLabel={prevLabel}
+              hint={kpis.withTotalOnly > 0 ? 'solo de las verificaciones por productos' : undefined}
             />
             <KpiCard
               icon={BadgeCheck}
@@ -291,25 +314,40 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
               delta={prevAverageTicket != null && kpis.verificationCount ? computeDelta(averageTicket, prevAverageTicket) : null}
               deltaLabel={prevLabel}
               hint="por verificación"
-              tone="warn"
             />
           </KpiGrid>
 
           <ChartsGrid>
-            <ReportCard wide icon={TrendingUp} title="Evolución" subtitle={`Ingresos y unidades · ${periodLabel}`}>
-              <ProductRevenueTrendChart data={trendData} />
+            <ReportCard
+              wide
+              icon={TrendingUp}
+              title="Evolución"
+              subtitle={`Ingresos verificados por ${config.granularity === 'monthly' ? 'día' : 'mes'} · ${periodLabel}`}
+            >
+              <StackedAreaChart
+                labels={trendData.labels}
+                series={[{ key: 'revenue', label: 'Ingresos verificados', color: '#3f9a6b', values: trendData.revenueCents }]}
+                emptyText="Sin consumo verificado en este periodo"
+                ariaLabel={`Ingresos verificados por ${config.granularity === 'monthly' ? 'día' : 'mes'}`}
+                formatTick={formatCompactEuros}
+              />
             </ReportCard>
-            <ReportCard icon={Trophy} title="Más pedidos" subtitle="Top productos por unidades">
-              <ProductTopBarChart products={topProducts} metric="quantity" />
+            <ReportCard icon={Trophy} title="Más pedidos" subtitle="Los productos con más unidades">
+              <ProductTopBarChart products={allProducts} metric="quantity" />
             </ReportCard>
-            <ReportCard icon={Euro} title="Más facturan" subtitle="Top productos por ingresos">
-              <ProductTopBarChart products={topProducts} metric="revenue" />
+            <ReportCard icon={Euro} title="Más facturan" subtitle="Los productos con más ingresos">
+              <ProductTopBarChart products={allProducts} metric="revenue" />
             </ReportCard>
             <ReportCard icon={PieChart} title="Cómo se verifica" subtitle="Detalle por productos o solo el importe">
               <ProductModeDonut withProducts={modeData.withProducts} totalOnly={modeData.totalOnly} />
             </ReportCard>
-            <ReportCard icon={Clock} title="Por hora de reserva" subtitle="En qué franjas se piden más productos">
-              <ReservationHourSlotsChart data={hourSlotData} />
+            <ReportCard icon={Clock} title="Por franja horaria" subtitle="Ingresos verificados según la hora de la visita">
+              <ReservationHourSlotsChart
+                data={hourSlotData}
+                formatValue={formatCompactEuros}
+                emptyText="Sin consumo verificado en este periodo"
+                what="Ingresos verificados"
+              />
             </ReportCard>
           </ChartsGrid>
 
@@ -360,7 +398,7 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
 
           <TableCard
             title="Verificaciones de consumo"
-            meta={`Cada reserva con consumo validado con tu código · ${periodLabel}`}
+            meta={`${sortedVerifications.length} ${sortedVerifications.length === 1 ? 'verificación' : 'verificaciones'} · ${periodLabel}`}
             search={{ value: query, onChange: setQuery, placeholder: 'Buscar cliente o producto' }}
             onDownload={handleDownloadVerifications}
             downloadDisabled={sortedVerifications.length === 0}
@@ -376,7 +414,7 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
                   <thead>
                     <tr>
                       <SortableTh label="Cliente" sortKey="clientName" sort={verificationSort} onSort={onVerificationSort} />
-                      <SortableTh label="Reserva" sortKey="startTime" sort={verificationSort} onSort={onVerificationSort} />
+                      <SortableTh label="Visita" sortKey="startTime" sort={verificationSort} onSort={onVerificationSort} />
                       <th scope="col">Modo</th>
                       <th scope="col">Productos</th>
                       <SortableTh label="Total" sortKey="totalCents" sort={verificationSort} onSort={onVerificationSort} />
@@ -388,7 +426,8 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
                       <tr key={record.id}>
                         <td><strong>{record.clientName || '—'}</strong></td>
                         <td className={styles.nowrap}>
-                          {formatDateSpanish(record.reservationStartTime)} · {formatTimeSpanish(record.reservationStartTime)}
+                          {formatShortDate(record.reservationStartTime)} · {formatTimeSpanish(record.reservationStartTime)}
+                          {record.source === 'walk_in' ? <span className={styles.subline}>sin reserva</span> : null}
                         </td>
                         <td>
                           <span className={`${styles.chip} ${record.mode === 'products' ? styles.chipOk : styles.chipInfo}`}>
@@ -398,8 +437,8 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
                         <td>
                           {record.lineItems.length > 0 ? (
                             <span className={styles.tagList}>
-                              {record.lineItems.map((item) => (
-                                <span key={`${record.id}-${item.nodeId}`} className={styles.tag}>
+                              {record.lineItems.map((item, itemIndex) => (
+                                <span key={`${record.id}-${item.nodeId}-${itemIndex}`} className={styles.tag} title={`${item.quantity}× ${item.name}`}>
                                   {item.quantity}× {item.name}
                                 </span>
                               ))}
@@ -409,7 +448,7 @@ function CompanyReportsProducts({ companyId }: CompanyReportsProductsProps) {
                           )}
                         </td>
                         <td className={styles.nowrap}><strong>{formatCentsAsEuros(record.totalCents)}</strong></td>
-                        <td className={`${styles.nowrap} ${styles.muted}`}>{formatDateSpanish(record.verifiedAt)}</td>
+                        <td className={`${styles.nowrap} ${styles.muted}`}>{formatShortDate(record.verifiedAt)}</td>
                       </tr>
                     ))}
                   </tbody>

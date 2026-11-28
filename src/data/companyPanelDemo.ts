@@ -742,6 +742,7 @@ export function getDemoVerifiedConsumptions(): VerifiedConsumptionRecord[] {
         lineItems,
         verifiedAt: new Date(row.endTime.getTime() + 20 * 60 * 1000),
         meetsMinimumSpend: totalCents >= 2500,
+        source: 'reservation' as const,
       }
     })
 }

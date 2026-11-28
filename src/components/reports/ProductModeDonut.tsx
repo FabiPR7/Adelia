@@ -79,7 +79,7 @@ function ProductModeDonut({ withProducts, totalOnly }: ProductModeDonutProps) {
 
   return (
     <div className={styles.wrap}>
-      <svg className={styles.donut} viewBox="0 0 180 180" role="img" aria-label="Modo de verificación de consumo">
+      <svg className={styles.donut} viewBox="0 0 180 180" role="img" aria-label={`${arcs.map((arc) => `${arc.label}: ${arc.value} (${arc.percent} %)`).join('; ')}`}>
         {arcs.map((arc) => (
           arc.path ? (
             <path
@@ -106,7 +106,7 @@ function ProductModeDonut({ withProducts, totalOnly }: ProductModeDonutProps) {
             <span className={styles.legendLabel}>{arc.label}</span>
             <span className={styles.legendValue}>
               {arc.value}
-              <em>{arc.percent}%</em>
+              <em>· {arc.percent} %</em>
             </span>
           </li>
         ))}

@@ -599,6 +599,13 @@
   white-space: nowrap;
 }
 
+/* Segunda línea pequeña dentro de una celda (p. ej. «sin reserva»). */
+.subline {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
 .personCell {
   display: flex;
   align-items: center;
@@ -670,9 +677,13 @@
 }
 
 .tag {
-  display: inline-flex;
-  align-items: center;
+  /* Un nombre de producto muy largo se corta con «…» en vez de ensanchar la tabla. */
+  display: inline-block;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
   height: 1.375rem;
+  line-height: 1.25rem;
   padding: 0 0.5rem;
   border: 1px solid var(--line);
   border-radius: 6px;

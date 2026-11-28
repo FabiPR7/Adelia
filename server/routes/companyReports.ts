@@ -207,6 +207,75 @@ router.get('/:companyId/reports/clients/history', async (req: Request<Record<str
   }
 })
 
+/**
+ * Consumos verificados para el informe de productos: los del año elegido y los del
+ * último trimestre del anterior (para comparar enero y el 1.er trimestre).
+ *
+ * Antes la web leía directo las 100 últimas verificaciones de cualquier año, y además
+ * el año entero de reservas solo para sacar de ellas las verificaciones. Ahora se leen
+ * solo las verificaciones (una lectura por cada una), guardadas 5 minutos.
+ */
+const PRODUCT_FIELDS = [
+  'reservationId', 'clientName', 'pax', 'reservationStartTime', 'promotionId', 'minimumSpendCents',
+  'mode', 'totalCents', 'lineItems', 'verifiedAt', 'meetsMinimumSpend', 'source',
+] as const
+const productCache = new Map<string, { at: number; rows: Row[]; truncated: boolean }>()
+
+export function productReportRange(year: number): { start: Timestamp; end: Timestamp } {
+  return {
+    start: Timestamp.fromDate(madridMonthStart(year - 1, 9)),
+    end: Timestamp.fromDate(madridMonthStart(year + 1, 0)),
+  }
+}
+
+async function loadProductRows(companyId: string, year: number): Promise<{ rows: Row[]; truncated: boolean }> {
+  const { start, end } = productReportRange(year)
+  const rows: Row[] = []
+  let last: FirebaseFirestore.QueryDocumentSnapshot | null = null
+  for (;;) {
+    let query = adminDb.collection('companies').doc(companyId).collection('verifiedConsumptions')
+      .where('reservationStartTime', '>=', start)
+      .where('reservationStartTime', '<', end)
+      .orderBy('reservationStartTime', 'asc')
+      .select(...PRODUCT_FIELDS)
+      .limit(PAGE_SIZE)
+    if (last) query = query.startAfter(last)
+    const snap = await query.get()
+    for (const docSnap of snap.docs) {
+      rows.push({ id: docSnap.id, ...(serialize(docSnap.data()) as Row) })
+    }
+    if (snap.size < PAGE_SIZE || rows.length >= MAX_ROWS) {
+      return { rows: rows.slice(0, MAX_ROWS), truncated: rows.length >= MAX_ROWS && snap.size === PAGE_SIZE }
+    }
+    last = snap.docs[snap.docs.length - 1]
+  }
+}
+
+router.get('/:companyId/reports/products', async (req: Request<Record<string, string>>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const period = parsePeriod({ year: req.query.year })
+    if (!period) {
+      res.status(400).json({ error: 'Año no válido.' })
+      return
+    }
+    const year = Number(req.query.year)
+    const key = `${companyId}:${year}`
+    const hit = productCache.get(key)
+    if (hit && Date.now() - hit.at < CACHE_MS && req.query.fresh !== '1') {
+      res.json({ consumptions: hit.rows, truncated: hit.truncated })
+      return
+    }
+    const { rows, truncated } = await loadProductRows(companyId, year)
+    remember(productCache, key, { at: Date.now(), rows, truncated })
+    res.json({ consumptions: rows, truncated })
+  } catch (error) {
+    console.error('company reports products error:', error)
+    res.status(500).json({ error: 'No se pudo cargar el informe de productos.' })
+  }
+})
+
 router.get('/:companyId/reports/reservations/summary', async (req: Request<Record<string, string>>, res: Response) => {
   try {
     const { companyId } = req.params

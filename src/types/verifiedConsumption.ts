@@ -16,6 +16,8 @@ export interface VerifiedConsumptionRecord {
   lineItems: ReservationMinSpendLineItem[]
   verifiedAt: Date
   meetsMinimumSpend: boolean
+  /** Con reserva, o sin reserva (el cliente enseñó su código en el local). */
+  source: 'reservation' | 'walk_in'
 }
 
 export type VerifiedConsumptionSource = 'reservation' | 'walk_in'

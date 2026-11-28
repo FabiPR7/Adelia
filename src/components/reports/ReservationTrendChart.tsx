@@ -62,6 +62,8 @@ interface StackedAreaChartProps {
   series: StackedSeries[]
   emptyText: string
   ariaLabel: string
+  /** Cómo se escriben los números del eje (por defecto, tal cual). */
+  formatTick?: (value: number) => string
 }
 
 /**
@@ -69,7 +71,7 @@ interface StackedAreaChartProps {
  * ejes van fuera del dibujo como texto normal. Antes iban dentro y en el móvil
  * salían aplastados. Lo usan los informes de reservas y de clientes.
  */
-export function StackedAreaChart({ labels, series, emptyText, ariaLabel }: StackedAreaChartProps) {
+export function StackedAreaChart({ labels, series, emptyText, ariaLabel, formatTick }: StackedAreaChartProps) {
   const plotWidth = WIDTH - PADDING.left - PADDING.right
   const plotHeight = HEIGHT - PADDING.top - PADDING.bottom
   const data = { labels }
@@ -159,11 +161,15 @@ export function StackedAreaChart({ labels, series, emptyText, ariaLabel }: Stack
           {yTicks.map((tick) => (
             <span
               key={`y-${tick}`}
-              className={styles.yTick}
-              style={{ top: `${PADDING.top + plotHeight - (tick / maxValue) * plotHeight}px` }}
+              // Con euros («150 €») no cabe a la izquierda: va encima de su línea.
+              className={formatTick ? styles.yTickAbove : styles.yTick}
+              style={{
+                top: `${PADDING.top + plotHeight - (tick / maxValue) * plotHeight}px`,
+                left: formatTick ? `${(PADDING.left / WIDTH) * 100}%` : undefined,
+              }}
               aria-hidden="true"
             >
-              {tick}
+              {formatTick ? formatTick(tick) : tick}
             </span>
           ))}
 

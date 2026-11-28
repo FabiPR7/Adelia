@@ -1,81 +1,54 @@
 import type { ProductSalesAggregate } from '../../utils/productReports'
+import { formatCentsAsEuros } from '../../utils/minimumSpendVerification'
 import shared from './reportCharts.module.css'
 import styles from './ProductTopBarChart.module.css'
 
 interface ProductTopBarChartProps {
   products: ProductSalesAggregate[]
   metric: 'quantity' | 'revenue'
+  limit?: number
 }
 
-const WIDTH = 640
-const HEIGHT = 220
-const PADDING = { top: 12, right: 12, bottom: 12, left: 120 }
+/**
+ * Filas normales (nombre, barra y cifra) en vez de un dibujo escalado: en el móvil el
+ * dibujo se encogía a la mitad, los textos quedaban de 5 px y los nombres se cortaban
+ * a 15 letras. Ahora el nombre se lee entero (o hasta dos líneas).
+ */
+function ProductTopBarChart({ products, metric, limit = 8 }: ProductTopBarChartProps) {
+  const valueOf = (product: ProductSalesAggregate) => (metric === 'quantity' ? product.quantity : product.totalCents)
+  const ranked = [...products]
+    .filter((product) => valueOf(product) > 0)
+    .sort((left, right) => valueOf(right) - valueOf(left) || left.name.localeCompare(right.name, 'es'))
+    .slice(0, limit)
+  const maxValue = Math.max(1, ...ranked.map(valueOf))
 
-function ProductTopBarChart({ products, metric }: ProductTopBarChartProps) {
-  const values = products.map((product) => (metric === 'quantity' ? product.quantity : product.totalCents))
-  const maxValue = Math.max(1, ...values)
-  const plotWidth = WIDTH - PADDING.left - PADDING.right
-  const plotHeight = HEIGHT - PADDING.top - PADDING.bottom
-  const barGap = 8
-  const barHeight = products.length > 0
-    ? (plotHeight - barGap * (products.length - 1)) / products.length
-    : 0
-  const hasData = values.some((value) => value > 0)
+  if (ranked.length === 0) {
+    return <div className={shared.empty}>Sin productos verificados en este periodo</div>
+  }
 
   return (
-    <div className={shared.chartBody}>
-      {!hasData ? (
-        <div className={shared.empty}>Sin productos verificados en este periodo</div>
-      ) : (
-        <svg
-          className={`${shared.plot} ${styles.plot}`}
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          role="img"
-          aria-label="Productos más vendidos en verificaciones"
-        >
-          {products.map((product, index) => {
-            const value = metric === 'quantity' ? product.quantity : product.totalCents
-            const barWidth = (value / maxValue) * plotWidth
-            const y = PADDING.top + index * (barHeight + barGap)
-            const isTop = index === 0 && value > 0
-            const label = product.name.length > 16 ? `${product.name.slice(0, 15)}…` : product.name
-
-            return (
-              <g key={product.nodeId}>
-                <text
-                  x={PADDING.left - 8}
-                  y={y + barHeight / 2 + 4}
-                  textAnchor="end"
-                  fontSize="10"
-                  fill="#8a3f1c"
-                >
-                  {label}
-                </text>
-                <rect
-                  x={PADDING.left}
-                  y={y}
-                  width={Math.max(barWidth, value > 0 ? 4 : 0)}
-                  height={barHeight}
-                  rx={6}
-                  fill={isTop ? '#3f9a6b' : 'rgba(138, 63, 28, 0.32)'}
-                />
-                {value > 0 && (
-                  <text
-                    x={PADDING.left + barWidth + 6}
-                    y={y + barHeight / 2 + 4}
-                    fontSize="10"
-                    fontWeight="600"
-                    fill="#8a3f1c"
-                  >
-                    {metric === 'quantity' ? value : `${(value / 100).toFixed(2).replace('.', ',')} €`}
-                  </text>
-                )}
-              </g>
-            )
-          })}
-        </svg>
-      )}
-    </div>
+    <ol
+      className={styles.list}
+      aria-label={metric === 'quantity' ? 'Productos más pedidos, por unidades' : 'Productos que más facturan'}
+    >
+      {ranked.map((product, index) => {
+        const value = valueOf(product)
+        return (
+          <li key={product.nodeId} className={styles.row}>
+            <span className={styles.name} title={product.name}>{product.name}</span>
+            <span className={styles.value}>
+              {metric === 'quantity' ? `${value} ${value === 1 ? 'ud.' : 'uds.'}` : formatCentsAsEuros(value)}
+            </span>
+            <span className={styles.track} aria-hidden="true">
+              <span
+                className={`${styles.bar} ${index === 0 ? styles.top : ''}`}
+                style={{ width: `${Math.max(2, (value / maxValue) * 100)}%` }}
+              />
+            </span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 

@@ -8,7 +8,8 @@
 }
 
 .yTick,
-.xTick {
+.xTick,
+.yTickAbove {
   position: absolute;
   font-size: 0.6875rem;
   line-height: 1;
@@ -23,6 +24,10 @@
   width: 26px;
   text-align: right;
   transform: translateY(-50%);
+}
+
+.yTickAbove {
+  transform: translateY(calc(-100% - 2px));
 }
 
 .xTick {

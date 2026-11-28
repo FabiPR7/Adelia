@@ -26,9 +26,8 @@ import type {
 } from '../types'
 import { defaultGamificationState } from '../types/gamification'
 import type { CustomerGamificationState, ClaimedPromotionRecord, MissionProgress } from '../types/gamification'
-import type { CustomerVerifiedConsumption, VerifiedConsumptionRecord } from '../types/verifiedConsumption'
+import type { CustomerVerifiedConsumption } from '../types/verifiedConsumption'
 import { parseCompanyReviewStats } from '../types/review'
-import { mapVerifiedConsumptionDoc } from '../utils/productReports'
 import type { PublicPromotion } from './publicPromotions'
 import { getNextLadderPromotionId, sortCompanyLadderPromotions } from '../utils/promotionReservationProgress'
 import { defaultTurns, parseFloorPlans, primaryFloorPlan } from '../types/company'
@@ -45,7 +44,6 @@ import {
   filterDemoReservations,
   getDemoCompany,
   getDemoTables,
-  getDemoVerifiedConsumptions,
   isDemoCompanyId,
   rejectIfDemoCompanyWrite,
 } from '../data/companyPanelDemo'
@@ -1087,27 +1085,6 @@ export async function getReservationsByCompany(
   rows.sort((left, right) => left.startTime.getTime() - right.startTime.getTime())
   reservationQueryCache.set(cacheKey, { at: Date.now(), rows })
   return rows
-}
-
-export async function getVerifiedConsumptionsByCompany(
-  companyId: string,
-): Promise<VerifiedConsumptionRecord[]> {
-  if (isDemoCompanyId(companyId)) {
-    return getDemoVerifiedConsumptions()
-  }
-
-  const snapshot = await getDocs(
-    query(
-      collection(db, 'companies', companyId, 'verifiedConsumptions'),
-      orderBy('verifiedAt', 'desc'),
-      limit(100),
-    ),
-  ).catch(() => getDocs(query(collection(db, 'companies', companyId, 'verifiedConsumptions'), limit(100))))
-
-  return snapshot.docs
-    .map((item) => mapVerifiedConsumptionDoc(item.id, item.data()))
-    .filter((record): record is VerifiedConsumptionRecord => record !== null)
-    .sort((left, right) => right.verifiedAt.getTime() - left.verifiedAt.getTime())
 }
 
 async function queryCustomerReservations(

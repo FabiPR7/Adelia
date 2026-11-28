@@ -181,13 +181,17 @@ export function computeWeekdayChartData(reservations: Reservation[]): WeekdayCha
 }
 
 export function computeHourSlotChartData(reservations: Reservation[]): HourSlotChartData {
+  return buildHourSlotChart(reservations.map((reservation) => ({ hour: reservation.startTime.getHours(), amount: 1 })))
+}
+
+/** Reparte cantidades por franja horaria (reservas, euros…). */
+export function buildHourSlotChart(entries: Array<{ hour: number; amount: number }>): HourSlotChartData {
   const values = HOUR_SLOTS.map(() => 0)
 
-  for (const reservation of reservations) {
-    const hour = reservation.startTime.getHours()
-    const slotIndex = HOUR_SLOTS.findIndex((slot) => slot.test(hour))
+  for (const entry of entries) {
+    const slotIndex = HOUR_SLOTS.findIndex((slot) => slot.test(entry.hour))
     if (slotIndex !== -1) {
-      values[slotIndex] += 1
+      values[slotIndex] += entry.amount
     }
   }
 
