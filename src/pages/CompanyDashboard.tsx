@@ -266,6 +266,8 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
   const [isSavingUnsaved, setIsSavingUnsaved] = useState(false)
   const [openGroups, setOpenGroups] = useState<Record<SidebarGroupId, boolean>>(CLOSED_GROUPS)
   const [reservationCreateSignal, setReservationCreateSignal] = useState(0)
+  // Día que abre Reservas al venir de «Marcar asistencia» en Inicio (la más antigua sin marcar).
+  const [reservationFocus, setReservationFocus] = useState<{ date: Date; key: number } | null>(null)
   const settingsRef = useRef<CompanySettingsHandle>(null)
   const favoritesKey = company?.id ? favoritesStorageKey(company.id, demo) : null
   const [favorites, setFavorites] = useState<CompanyTab[]>([])
@@ -752,9 +754,18 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
               />
             ) : (
               <>
-                {activeTab === 'home' ? <CompanyHome companyId={company.id} onOpenTab={attemptNavigate} /> : null}
+                {activeTab === 'home' ? (
+                  <CompanyHome
+                    companyId={company.id}
+                    onOpenTab={attemptNavigate}
+                    onOpenReservationsDay={(date) => {
+                      setReservationFocus({ date, key: Date.now() })
+                      attemptNavigate('reservations')
+                    }}
+                  />
+                ) : null}
                 {activeTab === 'reservations' ? (
-                  <CompanyReservations companyId={company.id} createSignal={reservationCreateSignal} />
+                  <CompanyReservations companyId={company.id} createSignal={reservationCreateSignal} focus={reservationFocus} />
                 ) : null}
                 {activeTab === 'clients-reservations' ? <CompanyClients companyId={company.id} /> : null}
                 {activeTab === 'clients-promotions' ? <CompanyPromotions companyId={company.id} /> : null}

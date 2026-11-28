@@ -35,11 +35,16 @@
 }
 
 .error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin: 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #efc7c7;
+  border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
   border-radius: 10px;
-  background: var(--tone-light, #fbeaea);
+  background: var(--color-danger-bg);
   color: var(--color-error);
 }
 
@@ -49,7 +54,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #f0d9b5;
+  border: 1px solid color-mix(in srgb, var(--color-warn) 28%, transparent);
   border-radius: 12px;
   background: var(--tone-light, #fff8ec);
   color: var(--tone-amber, #5c3a00);
@@ -62,14 +67,14 @@
 .noticeButton {
   min-height: 36px;
   padding: 0 0.9rem;
-  border: 1px solid #e2c089;
+  border: 1px solid color-mix(in srgb, var(--color-warn) 40%, transparent);
   border-radius: 8px;
   background: var(--color-surface);
   color: var(--tone-amber, #5c3a00);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
 .noticeButton:hover {
@@ -271,6 +276,16 @@
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.secondaryButton:hover {
+  background: var(--color-beige);
+}
+
+.noticeButton:active,
+.secondaryButton:active {
+  transform: scale(0.97);
 }
 
 .empty {
@@ -482,15 +497,15 @@
 }
 
 .dot_danger {
-  background: #c2410c;
+  background: var(--tone-red, #c2410c);
 }
 
 .dot_warn {
-  background: #b45309;
+  background: var(--tone-amber, #b45309);
 }
 
 .dot_info {
-  background: #2b4c8c;
+  background: var(--tone-blue, #2b4c8c);
 }
 
 .attentionText {
@@ -537,7 +552,7 @@
   width: 100%;
   max-width: 28px;
   border-radius: 6px 6px 2px 2px;
-  background: #d9d2ca;
+  background: var(--color-beige-dark);
 }
 
 .chartBarToday {
@@ -644,7 +659,7 @@
 }
 
 .starsOff {
-  color: #ddd6ce;
+  color: var(--color-beige-dark);
 }
 
 .reviewText {
@@ -667,7 +682,7 @@
 .skeletonCard,
 .skeletonBlock {
   border-radius: 12px;
-  background: linear-gradient(90deg, #efebe6 0%, var(--tone-light, #f6f4f1) 50%, #efebe6 100%);
+  background: linear-gradient(90deg, var(--color-beige) 0%, var(--color-surface) 50%, var(--color-beige) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
@@ -705,7 +720,8 @@
   }
 
   .attentionItem,
-  .noticeButton {
+  .noticeButton,
+  .secondaryButton {
     transition: none;
   }
 }

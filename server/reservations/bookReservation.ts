@@ -106,3 +106,40 @@ export async function createReservationWithOccupiedSlot<T = void>(options: {
     return prepared
   })
 }
+
+/**
+ * Cambia mesa u hora de una reserva comprobando el hueco DENTRO de la transacción,
+ * igual que al crearla: si un cliente reserva ese hueco a la vez, uno de los dos
+ * recibe 409 en vez de quedar dos reservas en la misma mesa.
+ */
+export async function updateReservationWithOccupiedSlot(options: {
+  reservationRef: DocumentReference
+  update: Record<string, unknown>
+  companyId: string
+  tableId: string
+  startTime: Date
+  endTime: Date
+}): Promise<void> {
+  const { start: dayStart, end: dayEnd } = dayBounds(options.startTime)
+  const overlapQuery = adminDb
+    .collection('reservations')
+    .where('companyId', '==', options.companyId)
+    .where('tableId', '==', options.tableId)
+    .where('startTime', '>=', Timestamp.fromDate(dayStart))
+    .where('startTime', '<', Timestamp.fromDate(dayEnd))
+    .limit(200)
+
+  await adminDb.runTransaction(async (transaction) => {
+    const overlapSnap = await transaction.get(overlapQuery)
+    if (tableOccupiedInSnapshot(
+      overlapSnap.docs,
+      options.tableId,
+      options.startTime,
+      options.endTime,
+      options.reservationRef.id,
+    )) {
+      throw new SlotUnavailableError()
+    }
+    transaction.update(options.reservationRef, options.update)
+  })
+}

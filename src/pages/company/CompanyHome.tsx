@@ -8,12 +8,15 @@ import type { CompanyTab, Reservation, RestaurantTable } from '../../types'
 import type { CompanyPromotion } from '../../types/company'
 import type { CompanyReview } from '../../types/review'
 import { cleanReviewExcerpt } from '../../utils/reviewCommentTags'
+import { reservationStatusView } from '../../utils/reservationStatusView'
 import styles from './CompanyHome.module.css'
 import { formatNumber } from '../../utils/formatNumber'
 
 interface CompanyHomeProps {
   companyId: string
   onOpenTab: (tab: CompanyTab) => void
+  /** Abre Reservas en ese día (para marcar la asistencia que quedó pendiente). */
+  onOpenReservationsDay?: (date: Date) => void
 }
 
 function startOfDay(date: Date): Date {
@@ -36,6 +39,11 @@ function sameDay(a: Date, b: Date): boolean {
   return a.toDateString() === b.toDateString()
 }
 
+/** Estrellas de 0 a 5 (una nota rara no rompe la pantalla). */
+function starCount(rating: number): number {
+  return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)))
+}
+
 function timeLabel(date: Date): string {
   return date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
 }
@@ -52,8 +60,13 @@ function greeting(now: Date): string {
   return 'Buenas noches'
 }
 
-function delta(current: number, previous: number, unit: string): { text: string; tone: 'up' | 'down' | 'flat' } {
+function delta(
+  current: number,
+  previous: number,
+  [one, many]: [string, string],
+): { text: string; tone: 'up' | 'down' | 'flat' } {
   const diff = current - previous
+  const unit = Math.abs(diff) === 1 ? one : many
   if (diff === 0) return { text: `Igual que el mismo día de la semana pasada`, tone: 'flat' }
   const sign = diff > 0 ? '+' : '−'
   return {
@@ -62,20 +75,9 @@ function delta(current: number, previous: number, unit: string): { text: string;
   }
 }
 
-type RowStatus = { label: string; tone: 'ok' | 'info' | 'warn' | 'muted' | 'danger' }
-
-function rowStatus(reservation: Reservation, now: Date): RowStatus {
-  if (reservation.status === 'cancelled') {
-    return reservation.noShow ? { label: 'No vino', tone: 'danger' } : { label: 'Cancelada', tone: 'muted' }
-  }
-  if (reservation.status === 'confirmed') return { label: 'Asistió', tone: 'ok' }
-  return reservation.startTime.getTime() <= now.getTime()
-    ? { label: 'Por marcar', tone: 'warn' }
-    : { label: 'Reservada', tone: 'info' }
-}
 
 /** Portada del panel: el servicio de hoy, cómo va la semana y lo que necesita atención. */
-function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
+function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHomeProps) {
   const { company } = useAuth()
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [tables, setTables] = useState<RestaurantTable[]>([])
@@ -132,7 +134,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
         setError(null)
       })
       .catch(() => {
-        if (!cancelled) setError('No se pudieron cargar los datos. Recarga la página.')
+        if (!cancelled) setError('No se pudieron cargar los datos.')
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -159,8 +161,12 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
     const tablesUsedToday = new Set(todayActive.map((row) => row.tableId).filter(Boolean)).size
 
     const weekAgo = addDays(today, -6)
-    const tomorrow = addDays(today, 1)
-    const pastWeek = reservations.filter((row) => row.startTime >= weekAgo && row.startTime < tomorrow)
+    // Faltas sobre las reservas que ya han pasado (no sobre las de esta noche ni las canceladas).
+    const pastWeek = reservations.filter((row) => (
+      row.startTime >= weekAgo
+      && row.startTime.getTime() <= now.getTime()
+      && (row.status !== 'cancelled' || row.noShow === true)
+    ))
     const noShows = pastWeek.filter((row) => row.noShow === true).length
 
     // Por marcar: también las de días anteriores que se quedaron sin marcar (última semana).
@@ -267,8 +273,8 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
       pendingAttendance,
       pendingToday,
       reviewCount,
-      reservationsDelta: delta(todayActive.length, lastWeekRows.length, 'reservas'),
-      guestsDelta: delta(guestsToday, guestsLastWeek, 'comensales'),
+      reservationsDelta: delta(todayActive.length, lastWeekRows.length, ['reserva', 'reservas']),
+      guestsDelta: delta(guestsToday, guestsLastWeek, ['comensal', 'comensales']),
       week,
       weekMax,
       weekTotal,
@@ -285,6 +291,16 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
     const map = new Map(tables.map((table) => [table.id, table.name]))
     return (id: string) => map.get(id) ?? '—'
   }, [tables])
+
+  // Al día más antiguo sin marcar: si no, se abría hoy y no se veían las de días anteriores.
+  const openPendingAttendance = () => {
+    const oldest = data.pendingAttendance.reduce(
+      (first, row) => (row.startTime < first ? row.startTime : first),
+      now,
+    )
+    if (onOpenReservationsDay) onOpenReservationsDay(oldest)
+    else onOpenTab('reservations')
+  }
 
   const firstName = (company?.name ?? '').trim()
   const dateLabel = now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -313,7 +329,14 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
         </div>
       </header>
 
-      {error ? <p className={styles.error} role="alert">{error}</p> : null}
+      {error ? (
+        <div className={styles.error} role="alert">
+          <span>{error}</span>
+          <button type="button" className={styles.secondaryButton} onClick={() => setReloadKey((key) => key + 1)}>
+            Reintentar
+          </button>
+        </div>
+      ) : null}
 
       {data.pendingAttendance.length > 0 ? (
         <div className={styles.notice} role="status">
@@ -332,8 +355,12 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
               : ''}
             .
           </span>
-          <button type="button" className={styles.noticeButton} onClick={() => onOpenTab('reservations')}>
-            Marcar asistencia
+          <button
+            type="button"
+            className={styles.noticeButton}
+            onClick={openPendingAttendance}
+          >
+            {data.pendingAttendance.length > data.pendingToday ? 'Ir a marcarlas' : 'Marcar asistencia'}
           </button>
         </div>
       ) : null}
@@ -364,8 +391,8 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
           <span className={styles.kpiValue}>{data.noShows}</span>
           <span className={`${styles.kpiDelta} ${data.noShows > 0 ? styles.delta_down : ''}`}>
             {data.pastWeekCount > 0
-              ? `${((data.noShows / data.pastWeekCount) * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} % de las reservas`
-              : 'Sin reservas esta semana'}
+              ? `${((data.noShows / data.pastWeekCount) * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} % de las reservas pasadas`
+              : 'Aún no hay reservas pasadas esta semana'}
           </span>
         </section>
       </div>
@@ -405,7 +432,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
                 </thead>
                 <tbody>
                   {data.todayRows.map((row) => {
-                    const status = rowStatus(row, now)
+                    const status = reservationStatusView(row, now.getTime())
                     const tags = [
                       row.promotionId ? 'Promo' : '',
                       row.depositAmountCents ? `Fianza ${formatNumber((row.depositAmountCents / 100))} €` : '',
@@ -451,7 +478,7 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
               <ul className={styles.attentionList}>
                 {data.attention.map((item) => (
                   <li key={item.id}>
-                    <button type="button" className={styles.attentionItem} onClick={() => onOpenTab(item.tab)}>
+                    <button type="button" className={styles.attentionItem} onClick={() => (item.id === 'attendance' ? openPendingAttendance() : onOpenTab(item.tab))}>
                       <span className={`${styles.dot} ${styles[`dot_${item.tone}`]}`} aria-hidden="true" />
                       <span className={styles.attentionText}>
                         <span className={styles.attentionTitle}>{item.title}</span>
@@ -548,8 +575,8 @@ function CompanyHome({ companyId, onOpenTab }: CompanyHomeProps) {
                   <div className={styles.reviewHead}>
                     <span className={styles.clientName}>{review.customerName || 'Cliente'}</span>
                     <span className={styles.stars} aria-label={`${review.rating} de 5`}>
-                      {'★'.repeat(Math.round(review.rating))}
-                      <span className={styles.starsOff}>{'★'.repeat(5 - Math.round(review.rating))}</span>
+                      {'★'.repeat(starCount(review.rating))}
+                      <span className={styles.starsOff}>{'★'.repeat(5 - starCount(review.rating))}</span>
                     </span>
                   </div>
                   {/* Los productos y promos etiquetados vienen como [[p|…|nombre]]: se muestra solo el nombre. */}

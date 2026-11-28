@@ -9,9 +9,11 @@ import {
   parseBookingDate,
 } from '../reservationSlots.ts'
 import { defaultSchedule } from '../utils.ts'
+import { SlotUnavailableError, updateReservationWithOccupiedSlot } from '../reservations/bookReservation.ts'
 import {
   attendanceChangeBlock,
   editReservationBlock,
+  promotionVisitStatusFor,
   type StoredReservationState,
 } from '../reservations/panelReservationRules.ts'
 
@@ -21,7 +23,6 @@ import {
 
 const router = Router()
 
-const PROMOTION_VISIT_STATUSES = new Set(['pending', 'eligible', 'not_eligible', 'n/a'])
 const stripTags = (input: string) => input.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim()
 
 type Params = Record<string, string>
@@ -56,7 +57,7 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
   try {
     const owned = await loadOwnedReservation(req, res)
     if (!owned) return
-    const { status, promotionVisitStatus } = req.body as Record<string, unknown>
+    const { status } = req.body as Record<string, unknown>
     if (status !== 'confirmed' && status !== 'cancelled') {
       res.status(400).json({ error: 'Estado no válido.' })
       return
@@ -80,13 +81,9 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
       update.noShow = false
       update.cancelledBy = FieldValue.delete()
     }
-    if (promotionVisitStatus !== undefined) {
-      if (typeof promotionVisitStatus !== 'string' || !PROMOTION_VISIT_STATUSES.has(promotionVisitStatus)) {
-        res.status(400).json({ error: 'Estado de la promo no válido.' })
-        return
-      }
-      update.promotionVisitStatus = promotionVisitStatus
-    }
+    // Si la visita cuenta para la promo lo decide el servidor: con gasto mínimo,
+    // solo lo verificado con el PIN (antes el panel podía mandar «eligible»).
+    update.promotionVisitStatus = promotionVisitStatusFor(owned.data, status)
     update.updatedAt = Timestamp.now()
     update.updatedBy = 'restaurant'
     await owned.ref.update(update)
@@ -97,23 +94,8 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
   }
 })
 
-/** Estado de la promo de una reserva (válida, no válida…). */
-router.patch('/:companyId/reservations/:reservationId/promotion-visit', async (req: Request<Params>, res: Response) => {
-  try {
-    const owned = await loadOwnedReservation(req, res)
-    if (!owned) return
-    const { promotionVisitStatus } = req.body as Record<string, unknown>
-    if (typeof promotionVisitStatus !== 'string' || !PROMOTION_VISIT_STATUSES.has(promotionVisitStatus)) {
-      res.status(400).json({ error: 'Estado de la promo no válido.' })
-      return
-    }
-    await owned.ref.update({ promotionVisitStatus, updatedAt: Timestamp.now(), updatedBy: 'restaurant' })
-    res.json({ ok: true })
-  } catch (error) {
-    console.error('Company reservation promo status error:', error)
-    res.status(500).json({ error: 'No se pudo cambiar el estado de la promo.' })
-  }
-})
+// Sin ruta para cambiar a mano si la visita cuenta para la promo: lo decide el
+// servidor al pasar lista y, con gasto mínimo, la verificación con el PIN.
 
 /** Cancelar desde el restaurante (no es culpa del cliente: noShow = false). */
 router.post('/:companyId/reservations/:reservationId/cancel', async (req: Request<Params>, res: Response) => {
@@ -243,7 +225,7 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
       }
     }
 
-    await owned.ref.update({
+    const update = {
       tableId,
       clientName,
       clientEmail,
@@ -256,7 +238,28 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
       ...(status === 'cancelled' ? { cancelledBy: 'restaurant', noShow: false } : {}),
       updatedAt: Timestamp.now(),
       updatedBy: 'restaurant',
-    })
+    }
+    if (slotChanged && status !== 'cancelled') {
+      // Mesa u hora nuevas: se vuelve a mirar el hueco dentro de la transacción.
+      try {
+        await updateReservationWithOccupiedSlot({
+          reservationRef: owned.ref,
+          update,
+          companyId,
+          tableId,
+          startTime,
+          endTime,
+        })
+      } catch (slotError) {
+        if (slotError instanceof SlotUnavailableError) {
+          res.status(409).json({ error: slotError.message })
+          return
+        }
+        throw slotError
+      }
+    } else {
+      await owned.ref.update(update)
+    }
     res.json({ ok: true, startTime: startTime.toISOString(), endTime: endTime.toISOString() })
   } catch (error) {
     console.error('Company reservation update error:', error)

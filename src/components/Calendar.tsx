@@ -22,6 +22,12 @@ interface CalendarProps {
   highlightSelection?: boolean
 }
 
+/** «28 de noviembre, 4 reservas»: lo que lee el lector de pantalla en cada día. */
+function dayLabel(day: Date, count: number): string {
+  const base = `${day.getDate()} de ${MONTH_NAMES[day.getMonth()].toLowerCase()}`
+  return count > 0 ? `${base}, ${count} ${count === 1 ? 'reserva' : 'reservas'}` : base
+}
+
 function Calendar({
   selectedDate,
   onSelectDate,
@@ -118,6 +124,9 @@ function Calendar({
                 }
               }}
               disabled={isDisabled}
+              aria-label={dayLabel(day, count)}
+              aria-pressed={highlightSelection ? isSelected : undefined}
+              aria-current={isToday ? 'date' : undefined}
             >
               <span className={styles.dayNumber}>{day.getDate()}</span>
               {count > 0 && (

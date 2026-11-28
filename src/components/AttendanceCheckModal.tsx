@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ConfirmDialog from './ConfirmDialog'
 import { dateToTimeInput } from '../utils/helpers'
 import type { PromotionVisitStatus, Reservation } from '../types'
@@ -12,6 +12,7 @@ import {
   buildDepositCancelConfirmCopy,
   reservationHasAuthorizedDeposit,
 } from '../utils/reservationDeposit'
+import { reservationStatusView } from '../utils/reservationStatusView'
 import styles from './AttendanceCheckModal.module.css'
 
 interface AttendanceCheckModalProps {
@@ -48,6 +49,16 @@ function AttendanceCheckModal({
         .sort((a, b) => a.clientName.localeCompare(b.clientName, 'es')),
     [hour, reservations],
   )
+
+  // Escape cierra la ventana (si no está abierta la confirmación de la fianza, que tiene la suya).
+  useEffect(() => {
+    if (!isOpen || pendingCancelReservation) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onDismiss()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen, onDismiss, pendingCancelReservation])
 
   if (!isOpen && !pendingCancelReservation) {
     return null
@@ -163,7 +174,7 @@ function AttendanceCheckModal({
                         </>
                       ) : reservation.status === 'confirmed' ? (
                         <span className={styles.resultYes}>
-                          Sí · Confirmada
+                          Asistió
                           {verification
                             ? verification.meetsMinimumSpend
                               ? ' · Mínimo OK'
@@ -173,7 +184,8 @@ function AttendanceCheckModal({
                               : ''}
                         </span>
                       ) : (
-                        <span className={styles.resultNo}>No · Cancelada</span>
+                        // «No vino» o «Cancelada» (si la canceló el cliente o el local), como en el resto del panel.
+                        <span className={styles.resultNo}>{reservationStatusView(reservation).label}</span>
                       )}
                     </div>
                   </li>

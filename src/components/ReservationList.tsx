@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { dateToTimeInput, formatTimeSpanish, isPastCalendarDate, isReservationStartInPast, startOfDay } from '../utils/helpers'
 import type { Reservation } from '../types'
 import { reservationStatusView, type ReservationTone } from '../utils/reservationStatusView'
@@ -38,6 +38,12 @@ function ReservationList({
 }: ReservationListProps) {
   const [nameSearchQuery, setNameSearchQuery] = useState('')
   const [hourFilter, setHourFilter] = useState('')
+  // Otro día, otros filtros: la hora elegida de un día dejaba el siguiente vacío.
+  const dayKey = selectedDate.toDateString()
+  useEffect(() => {
+    setNameSearchQuery('')
+    setHourFilter('')
+  }, [dayKey])
 
   const formattedDate = new Intl.DateTimeFormat('es-ES', {
     weekday: 'long',

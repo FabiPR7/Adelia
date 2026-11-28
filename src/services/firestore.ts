@@ -1384,7 +1384,7 @@ function reservationApiPath(companyId: string, reservationId: string, suffix = '
 export async function updateReservationStatus(
   reservationId: string,
   status: 'confirmed' | 'cancelled',
-  options?: { promotionVisitStatus?: PromotionVisitStatus; companyId?: string },
+  options?: { companyId?: string },
 ): Promise<void> {
   rejectIfDemoCompanyWrite()
   // Por la API: «no asistió» cuenta como ausencia del cliente (lo pone el servidor).
@@ -1394,7 +1394,7 @@ export async function updateReservationStatus(
   await callCompanyApi(
     reservationApiPath(companyId, reservationId, '/status'),
     'PATCH',
-    { status, ...(options?.promotionVisitStatus ? { promotionVisitStatus: options.promotionVisitStatus } : {}) },
+    { status },
     'No se pudo cambiar el estado de la reserva.',
   )
   invalidateCompanyReservationCache()
@@ -1410,20 +1410,6 @@ export async function cancelReservationByRestaurant(reservationId: string, known
   const companyId = knownCompanyId ?? await reservationCompanyId(reservationId)
   await callCompanyApi(reservationApiPath(companyId, reservationId, '/cancel'), 'POST', {}, 'No se pudo cancelar la reserva.')
   invalidateCompanyReservationCache()
-}
-
-export async function updateReservationPromotionVisitStatus(
-  reservationId: string,
-  promotionVisitStatus: PromotionVisitStatus,
-): Promise<void> {
-  rejectIfDemoCompanyWrite()
-  const companyId = await reservationCompanyId(reservationId)
-  await callCompanyApi(
-    reservationApiPath(companyId, reservationId, '/promotion-visit'),
-    'PATCH',
-    { promotionVisitStatus },
-    'No se pudo cambiar el estado de la promo.',
-  )
 }
 
 export async function getReservationCountsByMonth(

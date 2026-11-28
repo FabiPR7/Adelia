@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Reservation, RestaurantTable } from '../types'
+import { reservationStatusView, type ReservationTone } from '../utils/reservationStatusView'
 import styles from './ReservationTimeline.module.css'
 
 interface ReservationTimelineProps {
@@ -9,17 +10,6 @@ interface ReservationTimelineProps {
   onOpen?: (reservation: Reservation) => void
 }
 
-type Tone = 'ok' | 'info' | 'warn' | 'muted' | 'danger'
-
-function toneFor(reservation: Reservation, now: number): { tone: Tone; label: string } {
-  if (reservation.status === 'cancelled') {
-    return reservation.noShow ? { tone: 'danger', label: 'No vino' } : { tone: 'muted', label: 'Cancelada' }
-  }
-  if (reservation.status === 'confirmed') return { tone: 'ok', label: 'Asistió' }
-  return reservation.startTime.getTime() <= now
-    ? { tone: 'warn', label: 'Por marcar' }
-    : { tone: 'info', label: 'Reservada' }
-}
 
 function minutesOfDay(date: Date): number {
   return date.getHours() * 60 + date.getMinutes()
@@ -31,11 +21,12 @@ function hhmm(totalMinutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
-const LEGEND: Array<{ tone: Tone; label: string }> = [
+// Las canceladas no se pintan aquí (dejan la mesa libre); las de «No vino» sí.
+const LEGEND: Array<{ tone: ReservationTone; label: string }> = [
   { tone: 'info', label: 'Reservada' },
   { tone: 'warn', label: 'Por marcar' },
   { tone: 'ok', label: 'Asistió' },
-  { tone: 'muted', label: 'Cancelada' },
+  { tone: 'danger', label: 'No vino' },
 ]
 
 /** Vista de servicio: una fila por mesa y las horas en horizontal. */
@@ -107,7 +98,7 @@ function ReservationTimeline({ reservations, tables, onOpen }: ReservationTimeli
                       const end = rawEnd <= start ? 24 * 60 : rawEnd
                       const left = ((start - from) / span) * 100
                       const width = (Math.max(15, end - start) / span) * 100
-                      const { tone, label } = toneFor(row, now)
+                      const { tone, label } = reservationStatusView(row, now)
                       const content = (
                         <>
                           <span className={styles.blockName}>{row.clientName || 'Cliente'}</span>

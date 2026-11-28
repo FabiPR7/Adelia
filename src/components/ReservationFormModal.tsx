@@ -159,6 +159,16 @@ function ReservationFormModal({
     setError(null)
   }, [isOpen, reservation])
 
+  // Escape cierra el formulario (mientras no se está guardando).
+  useEffect(() => {
+    if (!isOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSaving) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen, isSaving, onClose])
+
   const handleModeChange = (mode: PickerMode) => {
     setPickerMode(mode)
     setForm((current) => ({ ...current, tableId: '', time: '' }))
@@ -439,7 +449,6 @@ function ReservationFormModal({
                   value={form.pax}
                   onChange={(e) => setForm({ ...form, pax: Number(e.target.value) || 1 })}
                   required
-                  disabled={!form.tableId}
                   aria-invalid={Boolean(selectedTable && form.pax > selectedTable.capacity)}
                 />
                 {selectedTable && form.pax > selectedTable.capacity ? (
@@ -549,8 +558,9 @@ function ReservationFormModal({
           </section>
 
           <div className={styles.actions}>
+            {/* «Cerrar», no «Cancelar»: al editar parecía que cancelaba la reserva. */}
             <button type="button" className={styles.cancelButton} onClick={onClose}>
-              Cancelar
+              Cerrar
             </button>
             <button
               type="submit"

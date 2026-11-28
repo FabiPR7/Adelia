@@ -43,16 +43,18 @@ interface CompanyReservationsProps {
   companyId: string
   /** Sube cuando se pulsa «+ Nueva reserva» en la barra superior del panel. */
   createSignal?: number
+  /** Día que se abre al venir de Inicio («Marcar asistencia»). */
+  focus?: { date: Date; key: number } | null
 }
 
 function sortReservations(items: Reservation[]) {
   return [...items].sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
 }
 
-function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservationsProps) {
+function CompanyReservations({ companyId, createSignal = 0, focus = null }: CompanyReservationsProps) {
   const { company } = useAuth()
   const demo = useCompanyDemo()
-  const [selectedDate, setSelectedDate] = useState(new Date())
+  const [selectedDate, setSelectedDate] = useState(() => focus?.date ?? new Date())
   const [allReservations, setAllReservations] = useState<Reservation[]>([])
   const [calendarReservations, setCalendarReservations] = useState<Reservation[]>([])
   const [tables, setTables] = useState<RestaurantTable[]>([])
@@ -228,6 +230,12 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
     setModalOpen(true)
   }
 
+  // Inicio pide abrir un día concreto (asistencia pendiente de días anteriores).
+  useEffect(() => {
+    if (focus) setSelectedDate(focus.date)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.key])
+
   // «+ Nueva reserva» de la barra superior: abre el mismo formulario que el botón de esta pantalla.
   useEffect(() => {
     if (createSignal > 0 && !demo && acceptsReservations) {
@@ -259,7 +267,7 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
     }
     // Con fianza hay que pasar por Editar → Cancelar, que gestiona la devolución:
     // se abre directamente (antes se cerraba sin hacer nada ni decir por qué).
-    if (reservationToDelete.depositPaymentIntentId) {
+    if (reservationHasAuthorizedDeposit(reservationToDelete)) {
       const withDeposit = reservationToDelete
       setReservationToDelete(null)
       setError('Esta reserva tiene fianza: elige «Cancelada» en el estado y guarda para gestionar la devolución.')
@@ -392,7 +400,7 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
       await updateReservationStatus(
         reservationId,
         status,
-        { companyId, ...(promotionVisitStatus ? { promotionVisitStatus } : {}) },
+        { companyId },
       )
 
       const marked = allReservations.find((reservation) => reservation.id === reservationId)
@@ -658,7 +666,7 @@ function CompanyReservations({ companyId, createSignal = 0 }: CompanyReservation
       <ConfirmDialog
         isOpen={Boolean(reservationToDelete)}
         title="Cancelar reserva"
-        message={reservationToDelete?.depositPaymentIntentId
+        message={reservationToDelete && reservationHasAuthorizedDeposit(reservationToDelete)
           ? 'Esta reserva tiene fianza: cancélala desde Editar para gestionar la devolución.'
           : 'Se avisará al cliente (y a sus invitados) de que has cancelado la reserva. No pierde XP por ello.'}
         confirmLabel="Sí, cancelar"

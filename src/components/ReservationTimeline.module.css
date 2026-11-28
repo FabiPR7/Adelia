@@ -108,7 +108,7 @@
 
 .track {
   position: relative;
-  background-image: linear-gradient(to right, #f1ede8 1px, transparent 1px);
+  background-image: linear-gradient(to right, var(--tone-line, #f1ede8) 1px, transparent 1px);
 }
 
 .block {
@@ -170,20 +170,20 @@ button.block:focus-visible {
 }
 
 .tone_info {
-  background: var(--tone-soft, #e6ecf8);
-  border-color: #a9bce3;
+  background: var(--tone-blue-bg, #e6ecf8);
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
   color: var(--tone-blue, #1e3a70);
 }
 
 .tone_warn {
   background: var(--tone-amber-bg, #fff1d6);
-  border-color: #ebc27a;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
   color: var(--tone-amber, #6b3f00);
 }
 
 .tone_ok {
-  background: var(--tone-soft, #e3f1ea);
-  border-color: #9fd0b6;
+  background: var(--tone-green-bg, #e3f1ea);
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
   color: var(--tone-green, #14532d);
 }
 
@@ -194,8 +194,8 @@ button.block:focus-visible {
 }
 
 .tone_danger {
-  background: var(--tone-light, #fbeaea);
-  border-color: #e6b3b3;
+  background: var(--tone-red-bg, #fbeaea);
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
   color: var(--tone-red, #8a2525);
 }
 

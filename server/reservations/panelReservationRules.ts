@@ -59,3 +59,20 @@ export function editReservationBlock(
   }
   return null
 }
+
+/**
+ * Si la visita cuenta para la promo, lo decide el servidor (no el panel):
+ * - con gasto mínimo, solo vale lo verificado con el PIN («eligible» ya guardado);
+ *   si no, queda «pending» hasta verificarlo;
+ * - con promo sin gasto mínimo, cuenta al asistir;
+ * - sin promo, o si no vino, no aplica.
+ */
+export function promotionVisitStatusFor(
+  reservation: { minimumSpendCents?: unknown; promotionId?: unknown; promotionVisitStatus?: unknown },
+  status: 'confirmed' | 'cancelled',
+): 'eligible' | 'pending' | 'n/a' {
+  if (status === 'cancelled') return 'n/a'
+  const minimum = typeof reservation.minimumSpendCents === 'number' ? reservation.minimumSpendCents : 0
+  if (minimum > 0) return reservation.promotionVisitStatus === 'eligible' ? 'eligible' : 'pending'
+  return typeof reservation.promotionId === 'string' && reservation.promotionId ? 'eligible' : 'n/a'
+}

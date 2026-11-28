@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attendanceChangeBlock, editReservationBlock } from '../panelReservationRules.ts'
+import { attendanceChangeBlock, editReservationBlock, promotionVisitStatusFor } from '../panelReservationRules.ts'
 
 const NOW = Date.UTC(2026, 10, 28, 20, 0)
 const MIN = 60_000
@@ -36,5 +36,18 @@ describe('editReservationBlock', () => {
   it('no deja moverla al pasado ni marcar «Asistió» antes de la hora', () => {
     expect(editReservationBlock(future, { status: 'completed', startMs: NOW - 30 * MIN, slotChanged: true }, NOW)?.error).toMatch(/ya ha pasado/)
     expect(editReservationBlock(future, { status: 'confirmed', startMs: NOW + 120 * MIN, slotChanged: false }, NOW)?.error).toMatch(/Asistió/)
+  })
+})
+
+describe('promotionVisitStatusFor', () => {
+  it('con gasto mínimo solo vale lo verificado con el PIN', () => {
+    expect(promotionVisitStatusFor({ minimumSpendCents: 2000, promotionId: 'p1' }, 'confirmed')).toBe('pending')
+    expect(promotionVisitStatusFor({ minimumSpendCents: 2000, promotionId: 'p1', promotionVisitStatus: 'eligible' }, 'confirmed')).toBe('eligible')
+  })
+
+  it('promo sin mínimo cuenta al asistir; sin promo o si no vino, no aplica', () => {
+    expect(promotionVisitStatusFor({ promotionId: 'p1' }, 'confirmed')).toBe('eligible')
+    expect(promotionVisitStatusFor({}, 'confirmed')).toBe('n/a')
+    expect(promotionVisitStatusFor({ promotionId: 'p1', promotionVisitStatus: 'eligible' }, 'cancelled')).toBe('n/a')
   })
 })
