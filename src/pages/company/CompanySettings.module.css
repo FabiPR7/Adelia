@@ -224,6 +224,33 @@
   color: #9a5b12;
 }
 
+/* Nombre, tipo de local y municipio: cuántas veces se pueden cambiar. */
+.lockNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.lockNoteWarn {
+  color: #9a5b12;
+  font-weight: 600;
+}
+
+.lockFieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lockFieldset:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* Dirección en «Contacto»: solo se enseña; se cambia en «Perfil → Ubicación». */
 .addressSummary {
   display: flex;

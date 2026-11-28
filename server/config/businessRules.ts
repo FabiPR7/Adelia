@@ -55,6 +55,9 @@ export interface BusinessRules {
   attendanceEarlyMinutes: number
   /** Pasar lista: hasta estos días después de la reserva (luego ya no se castiga ni premia). */
   attendanceMaxDays: number
+  /** Nombre, tipo de local y municipio: cuántas veces se pueden cambiar en la ventana de días. */
+  profileLockedMaxChanges: number
+  profileLockedWindowDays: number
 }
 
 export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
@@ -91,6 +94,8 @@ export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
   nowUnknownToHour: 24,
   attendanceEarlyMinutes: 15,
   attendanceMaxDays: 7,
+  profileLockedMaxChanges: 2,
+  profileLockedWindowDays: 365,
 }
 
 const CACHE_MS = 5 * 60 * 1000
@@ -160,6 +165,8 @@ export function parseBusinessRules(data: Record<string, unknown> | undefined): B
     nowMissedMinutes: Math.min(60, positiveInt(d.nowMissedMinutes) ?? base.nowMissedMinutes),
     attendanceEarlyMinutes: Math.min(120, nonNegativeInt(d.attendanceEarlyMinutes) ?? base.attendanceEarlyMinutes),
     attendanceMaxDays: Math.min(60, positiveInt(d.attendanceMaxDays) ?? base.attendanceMaxDays),
+    profileLockedMaxChanges: Math.min(50, positiveInt(d.profileLockedMaxChanges) ?? base.profileLockedMaxChanges),
+    profileLockedWindowDays: Math.min(3650, positiveInt(d.profileLockedWindowDays) ?? base.profileLockedWindowDays),
   }
 }
 

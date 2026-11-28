@@ -13,8 +13,16 @@ import {
   serializeFloorPlanForFirestore,
   serializeFloorPlansForFirestore,
   validateCompanyContact,
+  validateCompanyProfile,
   validateCompanySettingsPayload,
 } from '../company/sharedRules.ts'
+import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
+import {
+  allLockedStatus,
+  applyLockedChanges,
+  changedLockedFields,
+  parseChangeLog,
+} from '../company/profileChangeLimits.ts'
 import { slugify, slugToAuthEmail } from '../../src/utils/helpers.ts'
 import type { CompanySettingsPayload } from '../../src/types/index.ts'
 import type { CompanyEmailTemplates, FloorPlan, QrBrandingConfig, QrBrandingKind } from '../../src/types/company.ts'
@@ -58,10 +66,29 @@ async function writeLoginIndex(loginName: string, authEmail: string, companyId: 
   })
 }
 
+function lockedRules() {
+  const rules = getBusinessRules()
+  return { max: rules.profileLockedMaxChanges, windowDays: rules.profileLockedWindowDays }
+}
+
+/** Cuántas veces más se puede cambiar el nombre, el tipo de local y el municipio. */
+router.get('/:companyId/settings/change-limits', async (req: Request<Params>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    await ensureBusinessRules()
+    const snap = await adminDb.collection('companies').doc(companyId).get()
+    res.json({ limits: allLockedStatus(parseChangeLog(snap.data()?.profileChanges), lockedRules()) })
+  } catch (error) {
+    console.error('Company change limits error:', error)
+    res.status(500).json({ error: 'No se pudieron cargar los límites.' })
+  }
+})
+
 /**
  * Todo lo de «Mi restaurante» (contacto, perfil, reservas y horario, mapas…).
- * Con `?section=contact` solo se comprueba y se guarda lo de «Contacto»: antes guardar
- * el teléfono podía fallar por un dato de otra parte (p. ej. la descripción del perfil)
+ * Con `?section=contact` o `?section=profile` solo se comprueba y se guarda esa parte:
+ * antes guardar el teléfono podía fallar por un dato de otra parte (p. ej. la descripción)
  * y reescribía también el horario o los mapas con lo que tuviera esta pestaña abierta.
  */
 router.put('/:companyId/settings', async (req: Request<Params>, res: Response) => {
@@ -69,6 +96,7 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
     const { companyId } = req.params
     if (!(await ensureCompanyOwner(req, res, companyId))) return
     const contactOnly = req.query.section === 'contact'
+    const profileOnly = req.query.section === 'profile'
 
     let normalized: CompanySettingsPayload
     try {
@@ -77,7 +105,9 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
       res.status(400).json({ error: error instanceof Error ? error.message : 'Datos no válidos.' })
       return
     }
-    const validationError = contactOnly ? validateCompanyContact(normalized) : validateCompanySettingsPayload(normalized)
+    const validationError = contactOnly
+      ? validateCompanyContact(normalized)
+      : profileOnly ? validateCompanyProfile(normalized) : validateCompanySettingsPayload(normalized)
     if (validationError) {
       res.status(400).json({ error: validationError })
       return
@@ -93,9 +123,23 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
       return
     }
 
-    const trimmedName = normalized.name.trim()
-    const currentName = String(companySnap.data()?.name ?? '').trim()
+    const currentData = companySnap.data() ?? {}
+    const trimmedName = profileOnly ? String(currentData.name ?? '').trim() : normalized.name.trim()
+    const currentName = String(currentData.name ?? '').trim()
     const nameChanged = trimmedName !== currentName
+
+    // Nombre, tipo de local y municipio: solo unas pocas veces al año.
+    await ensureBusinessRules()
+    const changed = changedLockedFields(currentData, {
+      ...(profileOnly ? {} : { name: trimmedName }),
+      ...(contactOnly ? {} : { venueTypes: normalized.venueTypes, municipality: normalized.municipality }),
+    })
+    const locked = applyLockedChanges(parseChangeLog(currentData.profileChanges), changed, lockedRules())
+    if ('error' in locked) {
+      res.status(409).json({ error: locked.error })
+      return
+    }
+    const changeLogPatch = changed.length > 0 ? { profileChanges: locked.log } : {}
     const ownerUid = companySnap.data()?.ownerUid as string | undefined
     const authEmail =
       (credentialsSnap.data()?.authEmail as string | undefined)
@@ -112,8 +156,27 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
       phone: normalized.phone,
       website: normalized.website,
       logoUrl: normalized.logoUrl,
+      ...changeLogPatch,
+      updatedAt: FieldValue.serverTimestamp(),
+    } : profileOnly ? {
+      location: normalized.location,
+      municipality: normalized.municipality,
+      country: normalized.country,
+      postalCode: normalized.postalCode,
+      latitude: normalized.latitude,
+      longitude: normalized.longitude,
+      description: normalized.description,
+      photos: normalized.photos,
+      mainPhotoIndex: normalized.mainPhotoIndex,
+      videos: normalized.videos,
+      characteristics: normalized.characteristics,
+      venueTypes: normalized.venueTypes,
+      amenities: normalized.amenities,
+      priceRange: normalized.priceRange,
+      ...changeLogPatch,
       updatedAt: FieldValue.serverTimestamp(),
     } : {
+      ...changeLogPatch,
       name: trimmedName,
       contactEmail: normalized.contactEmail,
       phone: normalized.phone,

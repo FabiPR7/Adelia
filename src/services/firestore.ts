@@ -1457,7 +1457,7 @@ export async function getTableMetaByCompany(
 export async function updateCompanySettings(
   companyId: string,
   payload: CompanySettingsPayload,
-  options?: { section?: 'contact' },
+  options?: { section?: 'contact' | 'profile' },
 ): Promise<void> {
   rejectIfDemoCompanyWrite(companyId)
   // Por la API: el servidor limpia y valida con las mismas reglas y guarda el local,

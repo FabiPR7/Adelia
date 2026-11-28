@@ -44,6 +44,12 @@ import {
 } from '../../services/firestore'
 import type { Company, CompanySchedule, CompanySettingsPayload, DaySchedule, SchedulePeriod, SettingsSection, TableInput } from '../../types'
 import {
+  fetchProfileChangeLimits,
+  formatLockDate,
+  type LockedProfileField,
+  type ProfileChangeLimits,
+} from '../../services/companyChangeLimits'
+import {
   createNamedFloorPlan,
   defaultFloorPlan,
   MAX_FLOOR_PLANS,
@@ -90,6 +96,7 @@ import {
   Users,
   Image as ImageIcon,
   Link2,
+  Lock,
   Mail,
   MapPin,
   Palette,
@@ -422,6 +429,16 @@ const CompanySettings = forwardRef(function CompanySettings(
     null,
   )
   const saveHandlersRef = useRef<Partial<Record<SettingsSection, () => Promise<boolean>>>>({})
+  // Nombre, tipo de local y municipio: solo unas pocas veces al año (lo decide el servidor).
+  const [changeLimits, setChangeLimits] = useState<ProfileChangeLimits | null>(null)
+  const loadChangeLimits = () => {
+    if (!company?.id) return
+    void fetchProfileChangeLimits(company.id).then(setChangeLimits)
+  }
+  useEffect(() => {
+    loadChangeLimits()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [company?.id])
 
   const editorState = useMemo<SettingsEditorState | null>(() => {
     if (!form) {
@@ -616,6 +633,39 @@ const CompanySettings = forwardRef(function CompanySettings(
     return <p className={styles.loading}>Cargando configuración…</p>
   }
 
+  const sameText = (left: string, right: string) => left.trim().toLowerCase() === right.trim().toLowerCase()
+  const lockedChanged: Record<LockedProfileField, boolean> = {
+    name: Boolean(company.name.trim()) && !sameText(form.name, company.name),
+    venueTypes: (company.venueTypes ?? []).length > 0
+      && [...(company.venueTypes ?? [])].sort().join('|') !== [...form.venueTypes].sort().join('|'),
+    municipality: Boolean(company.municipality?.trim()) && !sameText(form.municipality, company.municipality ?? ''),
+  }
+  const isLocked = (field: LockedProfileField) => (changeLimits?.[field]?.remaining ?? 1) <= 0
+  /** Una línea: cuántas veces se puede cambiar, o hasta cuándo está bloqueado. */
+  const lockNote = (field: LockedProfileField) => {
+    const status = changeLimits?.[field]
+    if (!status) return null
+    if (status.remaining <= 0) {
+      return (
+        <span className={styles.lockNote}>
+          <Lock size={12} aria-hidden="true" /> Bloqueado hasta el {formatLockDate(status.nextAt)}
+        </span>
+      )
+    }
+    if (lockedChanged[field]) {
+      return (
+        <span className={`${styles.lockNote} ${styles.lockNoteWarn}`}>
+          <Lock size={12} aria-hidden="true" /> Al guardar te {status.remaining - 1 === 1 ? 'quedará 1 cambio' : `quedarán ${status.remaining - 1} cambios`} este año
+        </span>
+      )
+    }
+    return (
+      <span className={styles.lockNote}>
+        <Lock size={12} aria-hidden="true" /> Solo {status.max} cambios al año
+      </span>
+    )
+  }
+
   const handleSaveContact = async (): Promise<boolean> => {
     setError(null)
     setSuccess(null)
@@ -649,6 +699,7 @@ const CompanySettings = forwardRef(function CompanySettings(
         tables,
         timeSlotMinutesInput,
       })
+      loadChangeLimits()
       setSuccess('Contacto guardado correctamente.')
       return true
     } catch (err) {
@@ -684,17 +735,36 @@ const CompanySettings = forwardRef(function CompanySettings(
     setSavingSection('profile')
 
     try {
-      await updateCompanySettings(company.id, normalizedForm)
+      // Solo lo del perfil: antes guardaba también el contacto, el horario y los mapas.
+      await updateCompanySettings(company.id, normalizedForm, { section: 'profile' })
       await refreshCompany()
-      setForm(normalizedForm)
+      const savedForm = {
+        ...form,
+        location: normalizedForm.location,
+        municipality: normalizedForm.municipality,
+        country: normalizedForm.country,
+        postalCode: normalizedForm.postalCode,
+        latitude: normalizedForm.latitude,
+        longitude: normalizedForm.longitude,
+        description: normalizedForm.description,
+        photos: normalizedForm.photos,
+        mainPhotoIndex: normalizedForm.mainPhotoIndex,
+        videos: normalizedForm.videos,
+        characteristics: normalizedForm.characteristics,
+        venueTypes: normalizedForm.venueTypes,
+        amenities: normalizedForm.amenities,
+        priceRange: normalizedForm.priceRange,
+      }
+      setForm(savedForm)
       setSelectedMunicipality(
         municipalityToCitySuggestion(normalizedForm.municipality, normalizedForm.country),
       )
       markSectionSaved('profile', {
-        form: normalizedForm,
+        form: savedForm,
         tables,
         timeSlotMinutesInput,
       })
+      loadChangeLimits()
       setSuccess('Perfil guardado correctamente.')
       return true
     } catch (err) {
@@ -1215,6 +1285,7 @@ const CompanySettings = forwardRef(function CompanySettings(
             <div className={styles.settingsRowLabel}>
               <label htmlFor="contact-name">Nombre del restaurante</label>
               <span>También es tu nombre para entrar al panel.</span>
+              {lockNote('name')}
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1226,6 +1297,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                   placeholder="Ej. Restaurante Carol"
                   autoComplete="organization"
                   maxLength={100}
+                  disabled={isLocked('name')}
                 />
               </span>
               {form.name.trim() && form.name.trim() !== company.name.trim() ? (
@@ -1441,8 +1513,8 @@ const CompanySettings = forwardRef(function CompanySettings(
               </h3>
               <p>
                 {profileCompleteness.percent === 100
-                  ? 'Tienes todo lo que los clientes miran antes de reservar.'
-                  : 'Los locales con el perfil completo aparecen mejor en las búsquedas y reciben más reservas.'}
+                  ? 'Tienes todo lo que miran antes de reservar.'
+                  : 'Completo, apareces más y recibes más reservas.'}
               </p>
             </div>
           </div>
@@ -1459,13 +1531,13 @@ const CompanySettings = forwardRef(function CompanySettings(
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardHead}>
             <h3>Ubicación</h3>
-            <p>Obligatoria para aparecer en Adelia y en el mapa de la app.</p>
+            <p>Obligatoria para salir en Adelia y en el mapa.</p>
           </div>
 
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <label htmlFor="location-address" className={styles.settingsRowTitle}>Dirección</label>
-              <span>Escribe la calle y elígela: el municipio, el código postal, el país y el mapa se rellenan solos.</span>
+              <span>Elígela de la lista y se rellena lo demás.</span>
             </div>
             <div className={styles.settingsRowField}>
               <span className={styles.iconInput}>
@@ -1475,6 +1547,11 @@ const CompanySettings = forwardRef(function CompanySettings(
                   value={form.location}
                   onChange={(location) => setForm({ ...form, location })}
                   onPick={(address) => {
+                    // Con el municipio bloqueado no se puede elegir una dirección de otra ciudad.
+                    if (isLocked('municipality') && address.city && !sameText(address.city, form.municipality)) {
+                      setError(`Esa dirección es de otro municipio y no puedes cambiarlo hasta el ${formatLockDate(changeLimits?.municipality.nextAt ?? null)}.`)
+                      return
+                    }
                     setForm({
                       ...form,
                       location: address.line,
@@ -1492,15 +1569,24 @@ const CompanySettings = forwardRef(function CompanySettings(
                   placeholder="Calle Mayor, 12"
                 />
               </span>
+              {/* Si se escribe la calle sin elegirla de la lista, el mapa se queda donde estaba. */}
+              {form.location.trim() !== (company.location ?? '').trim()
+                && form.latitude === company.latitude && form.longitude === company.longitude ? (
+                  <p className={`${styles.fieldNote} ${styles.fieldNoteWarn}`} role="status">
+                    Mueve el punto del mapa a la nueva dirección.
+                  </p>
+                ) : null}
             </div>
           </div>
 
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Municipio</span>
-              <span>Elígelo de la lista para que te encuentren al buscar por ciudad.</span>
+              <span>Decide tu liga en Compite.</span>
+              {lockNote('municipality')}
             </div>
             <div className={styles.settingsRowField}>
+              <fieldset className={styles.lockFieldset} disabled={isLocked('municipality')}>
               <div className={styles.cityField}>
                 <CityAutocomplete
                   value={selectedMunicipality}
@@ -1518,6 +1604,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                   compact
                 />
               </div>
+              </fieldset>
               <div className={styles.locationFieldsRow}>
                 <label>
                   Código postal
@@ -1545,7 +1632,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Punto en el mapa</span>
-              <span>Arrastra el marcador hasta la puerta del local. Así llegan sin perderse.</span>
+              <span>Arrastra el marcador hasta la puerta.</span>
               {form.latitude != null && form.longitude != null ? (
                 <span className={styles.rowStatusOk}>
                   <MapPin size={13} aria-hidden="true" /> Ubicación marcada
@@ -1578,15 +1665,17 @@ const CompanySettings = forwardRef(function CompanySettings(
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardHead}>
             <h3>Cómo es tu local</h3>
-            <p>Lo usan los filtros de la app: cuanto más completo, más te encuentran.</p>
+            <p>Lo usan los filtros de búsqueda.</p>
           </div>
 
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Tipo de local</span>
-              <span>Hasta {MAX_COMPANY_VENUE_TYPES}. Puedes ser restaurante y bar a la vez.</span>
+              <span>Hasta {MAX_COMPANY_VENUE_TYPES}. Cuenta en las misiones de los clientes.</span>
+              {lockNote('venueTypes')}
             </div>
             <div className={`${styles.settingsRowField} ${styles.settingsRowFieldWide}`}>
+              <fieldset className={styles.lockFieldset} disabled={isLocked('venueTypes')}>
               <div className={styles.embeddedPicker}>
                 <ProfileToggleGrid
                   label="Tipo de local"
@@ -1597,13 +1686,14 @@ const CompanySettings = forwardRef(function CompanySettings(
                   onChange={(venueTypes) => setForm({ ...form, venueTypes })}
                 />
               </div>
+              </fieldset>
             </div>
           </div>
 
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Precio medio</span>
-              <span>Opcional. Lo que suele gastar una persona.</span>
+              <span>Opcional. Por persona.</span>
             </div>
             <div className={styles.settingsRowField}>
               <div className={styles.priceRow} role="group" aria-label="Rango de precio">
@@ -1634,7 +1724,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Servicios</span>
-              <span>Activa solo lo que tiene tu local: terraza, wifi, pagos, accesibilidad…</span>
+              <span>Solo lo que tienes.</span>
             </div>
             <div className={`${styles.settingsRowField} ${styles.settingsRowFieldWide}`}>
               <div className={styles.embeddedPicker}>
@@ -1652,7 +1742,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Características</span>
-              <span>Hasta {MAX_COMPANY_CHARACTERISTICS} palabras que te definan: romántico, para grupos, vistas…</span>
+              <span>Hasta {MAX_COMPANY_CHARACTERISTICS} que te definan.</span>
             </div>
             <div className={`${styles.settingsRowField} ${styles.settingsRowFieldWide}`}>
               <div className={styles.embeddedPicker}>
@@ -1670,7 +1760,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <label htmlFor="profile-description">Descripción</label>
-              <span>Cuéntalo como se lo contarías a un cliente: cocina, ambiente, qué os hace especiales.</span>
+              <span>Cocina, ambiente y qué os hace especiales.</span>
             </div>
             <div className={styles.settingsRowField}>
               <textarea
@@ -1694,12 +1784,12 @@ const CompanySettings = forwardRef(function CompanySettings(
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardHead}>
             <h3>Fotos y vídeos</h3>
-            <p>La foto principal es la que sale en las búsquedas y arriba en tu ficha.</p>
+            <p>La principal sale en las búsquedas.</p>
           </div>
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Fotos</span>
-              <span>Hasta {MAX_COMPANY_PHOTOS}. Pon primero la mejor: sala, platos estrella, terraza.</span>
+              <span>Hasta {MAX_COMPANY_PHOTOS}. La mejor, primero.</span>
               <span className={form.photos.length >= 3 ? styles.rowStatusOk : styles.rowStatusTodo}>
                 <ImageIcon size={13} aria-hidden="true" /> {form.photos.length} de {MAX_COMPANY_PHOTOS}
               </span>
@@ -1727,7 +1817,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Vídeos</span>
-              <span>Opcional. Un clip corto del ambiente engancha mucho.</span>
+              <span>Opcional. Un clip corto.</span>
             </div>
             <div className={`${styles.settingsRowField} ${styles.settingsRowFieldWide}`}>
               <div className={styles.embeddedPicker}>
@@ -1766,8 +1856,8 @@ const CompanySettings = forwardRef(function CompanySettings(
                 {company.deactivatedByAdmin
                   ? 'Adelia ha desactivado tu restaurante. Escríbenos a soporte para volver a activarlo.'
                   : company.deactivated
-                  ? 'Los clientes no pueden encontrarte, ver tu carta ni reservar. Tú conservas el acceso al panel.'
-                  : 'Los clientes pueden encontrarte, ver tu carta y reservar. Si lo desactivas, desapareces de «Descubrir» y se paran las reservas y las promociones.'}
+                  ? 'Nadie puede encontrarte ni reservar. Tú sigues entrando al panel.'
+                  : 'Te encuentran y reservan. Si lo desactivas, desapareces y se paran las reservas.'}
               </p>
               <label
                 className={`${styles.visibilitySwitchInline} ${

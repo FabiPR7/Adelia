@@ -116,7 +116,16 @@ function LocationMapPicker({
       map.invalidateSize()
     }, 280)
 
+    // El mapa puede nacer escondido (p. ej. «Perfil» se monta mientras ves «Contacto»):
+    // con tamaño 0 no se dibuja y salía gris. Al aparecer o cambiar de tamaño, se redibuja.
+    const container = mapContainerRef.current
+    const resizeObserver = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(() => map.invalidateSize())
+    resizeObserver?.observe(container)
+
     return () => {
+      resizeObserver?.disconnect()
       map.remove()
       mapRef.current = null
       markerRef.current = null

@@ -3,6 +3,7 @@
 export {
   normalizeCompanySettingsPayload,
   validateCompanyContact,
+  validateCompanyProfile,
   validateCompanySettingsPayload,
 } from '../../src/utils/companyValidation.ts'
 export { normalizeCompanyEmailTemplates } from '../../src/utils/emailTemplates.ts'
