@@ -4,6 +4,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+  /* Zona de toque de 32 px de alto (antes 18 px). */
+  min-height: 2rem;
   padding: 0;
   border: none;
   background: transparent;

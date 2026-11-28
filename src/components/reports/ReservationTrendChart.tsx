@@ -10,10 +10,11 @@ const WIDTH = 640
 const HEIGHT = 180
 const PADDING = { top: 14, right: 12, bottom: 28, left: 32 }
 
-const SERIES = [
-  { key: 'confirmed' as const, label: 'Asistieron', color: '#3f9a6b', fill: 'rgba(63, 154, 107, 0.26)' },
-  { key: 'completed' as const, label: 'Reservadas', color: '#2b4c8c', fill: 'rgba(43, 76, 140, 0.2)' },
-  { key: 'cancelled' as const, label: 'Canceladas', color: '#c2553b', fill: 'rgba(194, 85, 59, 0.2)' },
+export const TREND_SERIES = [
+  { key: 'attended' as const, label: 'Asistieron', color: '#3f9a6b' },
+  { key: 'pending' as const, label: 'Por marcar', color: '#b7791f' },
+  { key: 'upcoming' as const, label: 'Próximas', color: '#2b4c8c' },
+  { key: 'cancelled' as const, label: 'Canceladas', color: '#c2553b' },
 ]
 
 export function buildAreaPath(
@@ -49,32 +50,40 @@ export function buildAreaPath(
   return `M ${xAt(0)},${yAt(topValues[0])} L ${topPoints} L ${bottomPoints} Z`
 }
 
+/**
+ * El dibujo se estira a lo ancho de la tarjeta; los números de los ejes van fuera
+ * del dibujo como texto normal. Antes iban dentro y en el móvil salían aplastados.
+ */
 function ReservationTrendChart({ data }: ReservationTrendChartProps) {
   const plotWidth = WIDTH - PADDING.left - PADDING.right
   const plotHeight = HEIGHT - PADDING.top - PADDING.bottom
 
-  const stackedConfirmed = data.confirmed
-  const stackedCompleted = data.confirmed.map((value, index) => value + data.completed[index])
-  const stackedCancelled = data.confirmed.map(
-    (value, index) => value + data.completed[index] + data.cancelled[index],
-  )
+  const zeros = data.labels.map(() => 0)
+  let running = zeros
+  const stacks = TREND_SERIES.map((series) => {
+    const values = data[series.key]
+    const bottom = running
+    const top = running.map((value, index) => value + values[index])
+    running = top
+    return { ...series, values, bottom, top }
+  })
 
-  const maxValue = Math.max(1, ...stackedCancelled)
+  const maxValue = Math.max(1, ...running)
   const hasData = data.total.some((value) => value > 0)
-  const yTicks = [0, Math.ceil(maxValue / 2), maxValue]
-
-  // Una capa sin datos no se dibuja: su borde pintaba encima de la de abajo
-  // (picos rojos de «canceladas» con 0 canceladas).
-  const stacks = [
-    { bottom: data.confirmed.map(() => 0), top: stackedConfirmed, values: data.confirmed, ...SERIES[0] },
-    { bottom: stackedConfirmed, top: stackedCompleted, values: data.completed, ...SERIES[1] },
-    { bottom: stackedCompleted, top: stackedCancelled, values: data.cancelled, ...SERIES[2] },
-  ].filter((stack) => stack.values.some((value) => value > 0))
+  const yTicks = [...new Set([0, Math.ceil(maxValue / 2), maxValue])]
+  const visibleSeries = stacks.filter((stack) => stack.values.some((value) => value > 0))
+  const labelStep = data.labels.length > 16 ? 3 : data.labels.length > 8 ? 2 : 1
+  const xPercent = (index: number) => {
+    const x = data.labels.length === 1
+      ? PADDING.left + plotWidth / 2
+      : PADDING.left + (index / (data.labels.length - 1)) * plotWidth
+    return (x / WIDTH) * 100
+  }
 
   return (
     <div className={shared.chartBody}>
       <div className={shared.legend} aria-hidden="true">
-        {SERIES.map((series) => (
+        {(visibleSeries.length > 0 ? visibleSeries : stacks).map((series) => (
           <span key={series.key} className={shared.legendItem}>
             <span className={shared.legendSwatch} style={{ background: series.color }} />
             {series.label}
@@ -85,74 +94,76 @@ function ReservationTrendChart({ data }: ReservationTrendChartProps) {
       {!hasData ? (
         <div className={shared.empty}>Sin reservas en este periodo</div>
       ) : (
-        <svg
-          className={`${shared.plot} ${styles.plot}`}
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          preserveAspectRatio="none"
-          role="img"
-          aria-label="Tendencia apilada de reservas por estado"
-        >
-          <defs>
-            {SERIES.map((series) => (
-              <linearGradient key={series.key} id={`grad-${series.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={series.color} stopOpacity="0.45" />
-                <stop offset="100%" stopColor={series.color} stopOpacity="0.08" />
-              </linearGradient>
-            ))}
-          </defs>
+        <div className={styles.frame}>
+          <svg
+            className={`${shared.plot} ${styles.plot}`}
+            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={`Reservas por ${data.labels.length === 12 ? 'mes' : 'día o semana'}, por estado`}
+          >
+            <defs>
+              {TREND_SERIES.map((series) => (
+                <linearGradient key={series.key} id={`grad-${series.key}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={series.color} stopOpacity="0.45" />
+                  <stop offset="100%" stopColor={series.color} stopOpacity="0.08" />
+                </linearGradient>
+              ))}
+            </defs>
 
-          {yTicks.map((tick) => {
-            const y = PADDING.top + plotHeight - (tick / maxValue) * plotHeight
-            return (
-              <g key={tick}>
+            {yTicks.map((tick) => {
+              const y = PADDING.top + plotHeight - (tick / maxValue) * plotHeight
+              return (
                 <line
+                  key={tick}
                   x1={PADDING.left}
                   y1={y}
                   x2={WIDTH - PADDING.right}
                   y2={y}
                   stroke="rgba(28, 25, 23, 0.07)"
+                  vectorEffect="non-scaling-stroke"
                 />
-                <text x={PADDING.left - 6} y={y + 3} textAnchor="end" fontSize="10" fill="#a29a91">
-                  {tick}
-                </text>
-              </g>
-            )
-          })}
+              )
+            })}
 
-          {stacks.map((stack) => (
-            <path
-              key={stack.key}
-              d={buildAreaPath(stack.bottom, stack.top, maxValue, plotWidth, plotHeight)}
-              fill={`url(#grad-${stack.key})`}
-              stroke={stack.color}
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
+            {/* Una capa sin datos no se dibuja: su borde pintaba encima de la de abajo. */}
+            {visibleSeries.map((stack) => (
+              <path
+                key={stack.key}
+                d={buildAreaPath(stack.bottom, stack.top, maxValue, plotWidth, plotHeight)}
+                fill={`url(#grad-${stack.key})`}
+                stroke={stack.color}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+
+          {yTicks.map((tick) => (
+            <span
+              key={`y-${tick}`}
+              className={styles.yTick}
+              style={{ top: `${PADDING.top + plotHeight - (tick / maxValue) * plotHeight}px` }}
+              aria-hidden="true"
+            >
+              {tick}
+            </span>
           ))}
 
-          {data.labels.map((label, index) => {
-            if (data.labels.length > 16 && index % 2 !== 0) {
-              return null
-            }
-
-            const x = data.labels.length === 1
-              ? PADDING.left + plotWidth / 2
-              : PADDING.left + (index / (data.labels.length - 1)) * plotWidth
-
-            return (
-              <text
-                key={`${label}-${index}`}
-                x={x}
-                y={HEIGHT - 8}
-                textAnchor="middle"
-                fontSize="10"
-                fill="#a29a91"
+          {data.labels.map((label, index) => (
+            index % labelStep === 0 ? (
+              <span
+                key={`x-${label}-${index}`}
+                className={styles.xTick}
+                style={{ left: `${xPercent(index)}%` }}
+                aria-hidden="true"
               >
                 {label}
-              </text>
-            )
-          })}
-        </svg>
+              </span>
+            ) : null
+          ))}
+        </div>
       )}
     </div>
   )

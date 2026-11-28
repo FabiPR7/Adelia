@@ -28,15 +28,25 @@ export const QUARTER_OPTIONS = [
   { value: 4, label: '4.º trimestre (oct – dic)' },
 ]
 
-/** Periodo anterior dentro del mismo año (los datos se cargan por año). */
-export function previousPeriodConfig(config: ReportPeriodConfig): ReportPeriodConfig | null {
+/**
+ * Periodo anterior. Por defecto, dentro del mismo año (los informes que cargan un año
+ * entero no tienen el anterior). Con `acrossYears`, enero se compara con diciembre, el
+ * 1.er trimestre con el 4.º y un año con el anterior.
+ */
+export function previousPeriodConfig(
+  config: ReportPeriodConfig,
+  options?: { acrossYears?: boolean },
+): ReportPeriodConfig | null {
   if (config.granularity === 'monthly' && config.month > 1) {
     return { ...config, month: config.month - 1 }
   }
   if (config.granularity === 'quarterly' && config.quarter > 1) {
     return { ...config, quarter: config.quarter - 1 }
   }
-  return null
+  if (!options?.acrossYears) return null
+  if (config.granularity === 'monthly') return { ...config, year: config.year - 1, month: 12 }
+  if (config.granularity === 'quarterly') return { ...config, year: config.year - 1, quarter: 4 }
+  return { ...config, year: config.year - 1 }
 }
 
 export function previousPeriodLabel(config: ReportPeriodConfig): string {

@@ -1,7 +1,18 @@
 const EXCEL_SEPARATOR = ';'
 
+/**
+ * Un texto que empieza por =, +, -, @ Excel lo ejecuta como fórmula. Los nombres y
+ * comentarios los escriben los clientes: se neutraliza con un apóstrofo delante. Un
+ * teléfono («+34 600…») o un número con signo se dejan como están.
+ */
+export function neutralizeFormula(text: string): string {
+  if (/^[=@\t\r]/.test(text)) return `'${text}`
+  if (/^[+-]/.test(text) && !/^[+-]?[\d\s().,]+$/.test(text)) return `'${text}`
+  return text
+}
+
 function escapeCell(value: string | number): string {
-  const text = String(value)
+  const text = typeof value === 'string' ? neutralizeFormula(value) : String(value)
   if (text.includes(EXCEL_SEPARATOR) || text.includes('"') || text.includes('\n')) {
     return `"${text.replace(/"/g, '""')}"`
   }

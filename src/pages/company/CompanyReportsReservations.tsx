@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarCheck,
   CalendarDays,
@@ -31,11 +31,16 @@ import {
   reportStyles as styles,
   TableCard,
 } from '../../components/reports/ReportKit'
-import { getFirestoreErrorMessage, getReservationsByCompany } from '../../services/firestore'
-import { fetchYearReservationsForReports } from '../../services/companyReports'
-import { COMPANY_RESERVATION_RANGE_LIMIT, reportYearOptions } from '../../services/firestoreQuery'
+import { getFirestoreErrorMessage } from '../../services/firestoreErrors'
+import {
+  fetchReservationsForReports,
+  fetchReservationSummaryForReports,
+  type ReportPeriodQuery,
+  type ReservationPeriodSummary,
+} from '../../services/companyReports'
+import { reportYearOptions } from '../../services/firestoreQuery'
 import type { Reservation } from '../../types'
-import { formatDateSpanish, formatTimeSpanish } from '../../utils/helpers'
+import { formatTimeSpanish } from '../../utils/helpers'
 import { downloadExcelFile, formatExcelDate, formatExcelDateTime } from '../../utils/exportSpreadsheet'
 import {
   compareDates,
@@ -52,7 +57,10 @@ import {
   filterReservationsInRange,
   formatReportPeriodLabel,
   getReportDateRange,
+  isOngoingPeriod,
+  reportStatusKind,
   type ReportPeriodConfig,
+  type ReportStatusKind,
 } from '../../utils/reservationReports'
 
 type ReservationSortKey = 'name' | 'startTime' | 'pax' | 'createdAt'
@@ -70,17 +78,36 @@ interface CompanyReportsReservationsProps {
   companyId: string
 }
 
+const STATUS_CHIP: Record<ReportStatusKind, { label: string; className: string }> = {
+  attended: { label: 'Asistió', className: styles.chipOk },
+  pending: { label: 'Por marcar', className: styles.chipWarn },
+  upcoming: { label: 'Próxima', className: styles.chipInfo },
+  cancelled: { label: 'Cancelada', className: styles.chipMuted },
+  noShow: { label: 'No vino', className: styles.chipBad },
+}
+
 /** Estado como lo entiende el local (el servidor guarda las activas como `completed`). */
 function reservationStatus(reservation: Reservation, now: number): { label: string; className: string } {
-  if (reservation.status === 'cancelled') {
-    return reservation.noShow
-      ? { label: 'No vino', className: styles.chipBad }
-      : { label: 'Cancelada', className: styles.chipMuted }
-  }
-  if (reservation.status === 'confirmed') return { label: 'Asistió', className: styles.chipOk }
-  return reservation.startTime.getTime() <= now
-    ? { label: 'Por marcar', className: styles.chipWarn }
-    : { label: 'Reservada', className: styles.chipInfo }
+  return STATUS_CHIP[reportStatusKind(reservation, now)]
+}
+
+/** Fecha corta para la tabla («sáb 14 nov 2026»): la larga ensanchaba la tabla en el móvil. */
+const shortDate = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+function formatShortDate(date: Date): string {
+  return shortDate.format(date).replace(/\./g, '').replace(/,/g, '')
+}
+
+function periodQuery(config: ReportPeriodConfig): ReportPeriodQuery {
+  if (config.granularity === 'monthly') return { year: config.year, month: config.month }
+  if (config.granularity === 'quarterly') return { year: config.year, quarter: config.quarter }
+  return { year: config.year }
+}
+
+function configKey(config: ReportPeriodConfig): string {
+  const { year } = config
+  if (config.granularity === 'monthly') return `m:${year}:${config.month}`
+  if (config.granularity === 'quarterly') return `q:${year}:${config.quarter}`
+  return `y:${year}`
 }
 
 function initials(name: string): string {
@@ -88,7 +115,7 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase()
 }
 
-function summarize(list: Reservation[]) {
+function summarize(list: Reservation[], nowMs: number) {
   const cancelled = list.filter((row) => row.status === 'cancelled')
   const attended = list.filter((row) => row.status === 'confirmed')
   const pax = list.filter((row) => row.status !== 'cancelled').reduce((sum, row) => sum + (row.pax || 0), 0)
@@ -98,6 +125,9 @@ function summarize(list: Reservation[]) {
     cancelled: cancelled.length,
     noShows: cancelled.filter((row) => row.noShow).length,
     pax,
+    /** Las que ya han pasado (las próximas aún no pueden haber asistido). */
+    past: list.filter((row) => row.startTime.getTime() <= nowMs).length,
+    pending: list.filter((row) => reportStatusKind(row, nowMs) === 'pending').length,
   }
 }
 
@@ -110,41 +140,42 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
     quarter: Math.floor(now.getMonth() / 3) + 1,
   })
   const [reservations, setReservations] = useState<Reservation[]>([])
+  const [previous, setPrevious] = useState<ReservationPeriodSummary | null>(null)
+  // De qué periodo son los datos cargados: mientras llega otro, no se mezclan.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const requestRef = useRef(0)
   const [sort, setSort] = useState<SortState>({ key: 'startTime', direction: 'desc' })
   const [query, setQuery] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP)
 
-  const loadReservations = useCallback(async () => {
+  const loadReservations = useCallback(async (fresh = false) => {
+    // Si se cambia de periodo antes de que llegue la respuesta, solo vale la última.
+    const requestId = requestRef.current + 1
+    requestRef.current = requestId
     setLoading(true)
     setError(null)
 
     try {
-      // Se lee solo lo que se enseña: el periodo elegido y el anterior para comparar.
-      const current = getReportDateRange(config)
-      const previous = previousPeriodConfig(config)
-      const from = previous ? getReportDateRange(previous).start : current.start
-      const to = new Date(current.end.getTime() + 1)
-      if (config.granularity === 'monthly') {
-        const data = await getReservationsByCompany(companyId, { from, to })
-        setReservations(data)
-        setTruncated(data.length >= COMPANY_RESERVATION_RANGE_LIMIT)
-      } else {
-        // Trimestre y año: el servidor lee los años enteros por páginas (sin el tope
-        // de 800, que antes dejaba fuera el periodo actual en locales con mucho
-        // movimiento) y los guarda 5 minutos.
-        const years = [...new Set([from.getFullYear(), current.end.getFullYear()])]
-        const results = await Promise.all(years.map((year) => fetchYearReservationsForReports(companyId, year)))
-        const byId = new Map(results.flatMap((result) => result.reservations).map((row) => [row.id, row]))
-        setReservations([...byId.values()].filter((row) => row.startTime >= from && row.startTime < to))
-        setTruncated(results.some((result) => result.truncated))
-      }
+      // Se leen solo las reservas del periodo elegido. Para comparar con el anterior
+      // bastan sus cifras (recuentos en el servidor), sin leer sus reservas.
+      const previousConfig = previousPeriodConfig(config, { acrossYears: true })
+      const [currentData, previousSummary] = await Promise.all([
+        fetchReservationsForReports(companyId, periodQuery(config), { fresh }),
+        previousConfig ? fetchReservationSummaryForReports(companyId, periodQuery(previousConfig), { fresh }) : null,
+      ])
+      if (requestId !== requestRef.current) return
+      setReservations(currentData.reservations)
+      setTruncated(currentData.truncated)
+      setPrevious(previousSummary)
+      setLoadedKey(configKey(config))
     } catch (err) {
+      if (requestId !== requestRef.current) return
       setError(getFirestoreErrorMessage(err))
     } finally {
-      setLoading(false)
+      if (requestId === requestRef.current) setLoading(false)
     }
   }, [companyId, config])
 
@@ -163,18 +194,13 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
     [reservations, config],
   )
 
-  const previousConfig = previousPeriodConfig(config)
-  const previousReservations = useMemo(
-    () => (previousConfig ? filterReservationsInRange(reservations, getReportDateRange(previousConfig)) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [reservations, previousConfig?.month, previousConfig?.quarter, previousConfig?.granularity, previousConfig?.year],
-  )
+  const ready = loadedKey === configKey(config)
+  // La hora de «ahora» se fija al cargar: así las cifras no cambian solas entre pintadas.
+  const nowMs = useMemo(() => Date.now(), [reservations])
+  const current = useMemo(() => summarize(periodReservations, nowMs), [periodReservations, nowMs])
 
-  const current = useMemo(() => summarize(periodReservations), [periodReservations])
-  const previous = useMemo(() => (previousReservations ? summarize(previousReservations) : null), [previousReservations])
-
-  const trendData = useMemo(() => computeTrendChartData(periodReservations, config), [periodReservations, config])
-  const statusData = useMemo(() => computeStatusDistribution(periodReservations), [periodReservations])
+  const trendData = useMemo(() => computeTrendChartData(periodReservations, config, nowMs), [periodReservations, config, nowMs])
+  const statusData = useMemo(() => computeStatusDistribution(periodReservations, nowMs), [periodReservations, nowMs])
   const weekdayData = useMemo(() => computeWeekdayChartData(periodReservations), [periodReservations])
   const hourSlotData = useMemo(() => computeHourSlotChartData(periodReservations), [periodReservations])
 
@@ -221,8 +247,9 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
 
   const periodLabel = formatReportPeriodLabel(config)
   const prevLabel = previousPeriodLabel(config)
-  const nowMs = Date.now()
-  const pct = (value: number) => (current.total > 0 ? Math.round((value / current.total) * 100) : 0)
+  const ongoing = isOngoingPeriod(config, new Date(nowMs))
+  const pct = (value: number, of = current.total) => (of > 0 ? Math.round((value / of) * 100) : 0)
+  const activeCount = current.total - current.cancelled
 
   const handleDownload = () => {
     downloadExcelFile(
@@ -254,19 +281,19 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
         periodLabel={periodLabel}
         loading={loading}
         onChange={setConfig}
-        onRefresh={() => void loadReservations()}
+        onRefresh={() => void loadReservations(true)}
       />
 
       {error ? <div className={styles.error} role="alert">{error}</div> : null}
-      {truncated ? (
+      {ready && truncated ? (
         <div className={styles.error} role="status">
-          Este periodo tiene más de {COMPANY_RESERVATION_RANGE_LIMIT} reservas y solo se cuentan las
-          primeras. Elige un periodo más corto (mes o trimestre) para ver las cifras completas.
+          Este periodo tiene más de 10.000 reservas y solo se cuentan las primeras.
+          {config.granularity === 'monthly' ? null : ' Elige un periodo más corto (mes o trimestre) para ver las cifras completas.'}
         </div>
       ) : null}
 
-      {loading && reservations.length === 0 ? (
-        <LoadingState />
+      {!ready ? (
+        error ? null : <LoadingState />
       ) : (
         <>
           <KpiGrid columns={4}>
@@ -276,7 +303,9 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
               value={formatNumber(current.total)}
               delta={computeDelta(current.total, previous?.total)}
               deltaLabel={prevLabel}
-              hint={previous ? `vs. ${prevLabel}` : undefined}
+              hint={ongoing
+                ? `El periodo aún no ha terminado: ${previous ? 'la comparación cambiará' : 'las cifras pueden cambiar'}.`
+                : previous ? `vs. ${prevLabel}` : undefined}
               tone="info"
             />
             <KpiCard
@@ -285,17 +314,21 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
               value={formatNumber(current.pax)}
               delta={computeDelta(current.pax, previous?.pax)}
               deltaLabel={prevLabel}
-              hint={current.total - current.cancelled > 0
-                ? `${formatNumber(current.pax / (current.total - current.cancelled), 1)} de media por mesa`
+              hint={activeCount > 0
+                ? `${formatNumber(current.pax / activeCount, 1)} de media por reserva`
                 : undefined}
             />
             <KpiCard
               icon={CircleCheck}
               label="Asistieron"
               value={formatNumber(current.attended)}
-              suffix={current.total ? `· ${pct(current.attended)} %` : undefined}
+              /* % de las que ya han pasado: las próximas aún no pueden haber venido. */
+              suffix={current.past ? `· ${pct(current.attended, current.past)} %` : undefined}
               delta={computeDelta(current.attended, previous?.attended)}
               deltaLabel={prevLabel}
+              hint={current.pending > 0
+                ? `${current.pending} sin marcar si vinieron`
+                : current.past < current.total ? `de las ${current.past} que ya han pasado` : undefined}
               tone="good"
             />
             <KpiCard
@@ -333,7 +366,7 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
               wide
               icon={Clock}
               title="Franjas horarias"
-              subtitle={`Comida y cena en bloques de 2 horas · ${periodLabel}`}
+              subtitle={`En bloques de 2 horas · ${periodLabel}`}
             >
               <ReservationHourSlotsChart data={hourSlotData} />
             </ReportCard>
@@ -386,17 +419,17 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
                             <span className={styles.personCell}>
                               <span className={styles.avatar} aria-hidden="true">{initials(reservation.clientName)}</span>
                               <span className={styles.personText}>
-                                <strong>{reservation.clientName || 'Cliente'}</strong>
+                                <strong title={reservation.clientName}>{reservation.clientName || 'Cliente'}</strong>
                                 {reservation.clientEmail ? <span>{reservation.clientEmail}</span> : null}
                               </span>
                             </span>
                           </td>
-                          <td className={styles.nowrap}>{formatDateSpanish(reservation.startTime)}</td>
+                          <td className={styles.nowrap}>{formatShortDate(reservation.startTime)}</td>
                           <td className={styles.nowrap}>{formatTimeSpanish(reservation.startTime)}</td>
                           <td>{reservation.pax}</td>
                           <td><span className={`${styles.chip} ${status.className}`}>{status.label}</span></td>
                           <td className={`${styles.nowrap} ${styles.muted}`}>
-                            {formatDateSpanish(reservation.createdAt)}
+                            {formatShortDate(reservation.createdAt)}
                           </td>
                         </tr>
                       )

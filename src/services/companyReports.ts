@@ -4,34 +4,113 @@ import { callCompanyApi } from './companyApi'
 import { getReservationsByCompany, mapMinSpendVerification } from './firestore'
 import { yearBounds } from './firestoreQuery'
 
+/** Un periodo de informe: el año entero, o un mes (1-12) o un trimestre (1-4) de ese año. */
+export interface ReportPeriodQuery {
+  year: number
+  month?: number
+  quarter?: number
+}
+
+export interface ReservationPeriodSummary {
+  total: number
+  attended: number
+  cancelled: number
+  noShows: number
+  pax: number
+}
+
+function periodBounds(period: ReportPeriodQuery): { start: Date; end: Date } {
+  if (period.month) return { start: new Date(period.year, period.month - 1, 1), end: new Date(period.year, period.month, 1) }
+  if (period.quarter) {
+    const first = (period.quarter - 1) * 3
+    return { start: new Date(period.year, first, 1), end: new Date(period.year, first + 3, 1) }
+  }
+  return yearBounds(period.year)
+}
+
+function periodSearch(period: ReportPeriodQuery, fresh?: boolean): string {
+  const params = new URLSearchParams({ year: String(period.year) })
+  if (period.month) params.set('month', String(period.month))
+  if (period.quarter) params.set('quarter', String(period.quarter))
+  if (fresh) params.set('fresh', '1')
+  return params.toString()
+}
+
 /**
- * Las reservas de un año para los informes de clientes y productos. Las lee el
- * servidor por páginas (sin el tope de 800) y las guarda 5 minutos por local y año.
+ * Las reservas de un periodo para los informes. Las lee el servidor por páginas (sin
+ * el tope de 800) y las guarda 5 minutos; `fresh` es el botón «Actualizar».
  */
-export async function fetchYearReservationsForReports(
+export async function fetchReservationsForReports(
   companyId: string,
-  year: number,
+  period: ReportPeriodQuery,
+  options?: { fresh?: boolean },
 ): Promise<{ reservations: Reservation[]; truncated: boolean }> {
+  const range = periodBounds(period)
   if (isDemoCompanyId(companyId)) {
-    const range = yearBounds(year)
     return { reservations: await getReservationsByCompany(companyId, { from: range.start, to: range.end }), truncated: false }
   }
   const data = await callCompanyApi<{ reservations?: Array<Record<string, unknown>>; truncated?: boolean }>(
-    `/${encodeURIComponent(companyId)}/reports/reservations?year=${year}`,
+    `/${encodeURIComponent(companyId)}/reports/reservations?${periodSearch(period, options?.fresh)}`,
     'GET',
     undefined,
     'No se pudo cargar el informe.',
   )
-  const reservations = (data.reservations ?? []).map(toReservation)
+  const reservations = (data.reservations ?? [])
+    .map(toReservation)
+    // El servidor corta a las 00:00 de España; aquí, a las del navegador.
+    .filter((row) => row.startTime >= range.start && row.startTime < range.end)
   return { reservations, truncated: data.truncated === true }
 }
 
-function date(value: unknown): Date {
+/** Año entero (informes de clientes y productos). */
+export async function fetchYearReservationsForReports(
+  companyId: string,
+  year: number,
+): Promise<{ reservations: Reservation[]; truncated: boolean }> {
+  return fetchReservationsForReports(companyId, { year })
+}
+
+/**
+ * Cifras de un periodo para compararlo con el actual, sin leer sus reservas (recuentos
+ * en el servidor). Si no se pueden sacar, devuelve null y el informe sale sin comparación.
+ */
+export async function fetchReservationSummaryForReports(
+  companyId: string,
+  period: ReportPeriodQuery,
+  options?: { fresh?: boolean },
+): Promise<ReservationPeriodSummary | null> {
+  if (isDemoCompanyId(companyId)) {
+    const range = periodBounds(period)
+    const rows = await getReservationsByCompany(companyId, { from: range.start, to: range.end })
+    const cancelled = rows.filter((row) => row.status === 'cancelled')
+    return {
+      total: rows.length,
+      attended: rows.filter((row) => row.status === 'confirmed').length,
+      cancelled: cancelled.length,
+      noShows: rows.filter((row) => row.noShow).length,
+      pax: rows.filter((row) => row.status !== 'cancelled').reduce((sum, row) => sum + (row.pax || 0), 0),
+    }
+  }
+  try {
+    const data = await callCompanyApi<{ summary?: ReservationPeriodSummary }>(
+      `/${encodeURIComponent(companyId)}/reports/reservations/summary?${periodSearch(period, options?.fresh)}`,
+      'GET',
+      undefined,
+      'No se pudo cargar la comparación.',
+    )
+    return data.summary ?? null
+  } catch {
+    return null
+  }
+}
+
+function date(value: unknown, fallback?: Date): Date {
   const parsed = typeof value === 'string' ? new Date(value) : null
-  return parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date()
+  return parsed && !Number.isNaN(parsed.getTime()) ? parsed : fallback ?? new Date(0)
 }
 
 function toReservation(row: Record<string, unknown>): Reservation {
+  const startTime = date(row.startTime)
   return {
     id: String(row.id ?? ''),
     companyId: String(row.companyId ?? ''),
@@ -41,11 +120,12 @@ function toReservation(row: Record<string, unknown>): Reservation {
     clientPhone: String(row.clientPhone ?? ''),
     pax: typeof row.pax === 'number' ? row.pax : 0,
     notes: typeof row.notes === 'string' ? row.notes : '',
-    startTime: date(row.startTime),
-    endTime: date(row.endTime),
+    startTime,
+    endTime: date(row.endTime, startTime),
     status: row.status as ReservationStatus,
     cancelToken: '',
-    createdAt: date(row.createdAt),
+    // Sin fecha de creación se usa la de la reserva (antes salía «hoy»).
+    createdAt: date(row.createdAt, startTime),
     customerUid: typeof row.customerUid === 'string' ? row.customerUid : null,
     promotionId: typeof row.promotionId === 'string' ? row.promotionId : null,
     minimumSpendCents: typeof row.minimumSpendCents === 'number' ? row.minimumSpendCents : null,

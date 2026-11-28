@@ -3,7 +3,6 @@ import { isValidClientEmail, normalizeClientEmail } from '../utils/clientIdentit
 import {
   filterReservationsInRange,
   formatReportPeriodLabel,
-  getAvailableYears,
   getReportDateRange,
   type DateRange,
   type ReportGranularity,
@@ -11,7 +10,7 @@ import {
 } from './reservationReports'
 
 export type { ReportGranularity, ReportPeriodConfig }
-export { filterReservationsInRange, formatReportPeriodLabel, getAvailableYears, getReportDateRange }
+export { filterReservationsInRange, formatReportPeriodLabel, getReportDateRange }
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 

@@ -98,7 +98,8 @@
 }
 
 .segmentedButton {
-  height: 1.875rem;
+  /* Misma altura que los desplegables de al lado (antes 30 px, difícil con el dedo). */
+  height: 2.25rem;
   padding: 0 0.875rem;
   border: 0;
   border-radius: 6px;
@@ -603,6 +604,8 @@
   align-items: center;
   gap: 0.625rem;
   min-width: 10rem;
+  /* Un nombre muy largo se corta con «…» (antes ensanchaba la tabla a 1.500 px en el móvil). */
+  max-width: 18rem;
 }
 
 .avatar {
@@ -623,6 +626,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
   line-height: 1.3;
 }
 

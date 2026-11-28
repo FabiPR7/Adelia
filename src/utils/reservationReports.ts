@@ -14,26 +14,31 @@ export interface DateRange {
   end: Date
 }
 
-export interface ReservationKpis {
-  total: number
-  cancelled: number
-  confirmed: number
-  completed: number
+/**
+ * Cómo está cada reserva para el local. El servidor guarda las activas como
+ * `completed`: si su hora ya pasó y nadie marcó la asistencia es «Por marcar»; si no,
+ * «Próxima». Antes el informe las juntaba todas como «Reservadas» (también las de
+ * hace semanas sin marcar).
+ */
+export type ReportStatusKind = 'attended' | 'pending' | 'upcoming' | 'cancelled' | 'noShow'
+
+export function reportStatusKind(reservation: Reservation, nowMs: number): ReportStatusKind {
+  if (reservation.status === 'cancelled') return reservation.noShow ? 'noShow' : 'cancelled'
+  if (reservation.status === 'confirmed') return 'attended'
+  return reservation.startTime.getTime() <= nowMs ? 'pending' : 'upcoming'
 }
 
 export interface TrendChartData {
   labels: string[]
   total: number[]
+  attended: number[]
+  pending: number[]
+  upcoming: number[]
+  /** Canceladas y «no vino». */
   cancelled: number[]
-  confirmed: number[]
-  completed: number[]
 }
 
-export interface StatusDistributionData {
-  confirmed: number
-  cancelled: number
-  completed: number
-}
+export type StatusDistributionData = Record<ReportStatusKind, number>
 
 export interface WeekdayChartData {
   labels: string[]
@@ -47,25 +52,20 @@ export interface HourSlotChartData {
   max: number
 }
 
+// Antes solo había franjas de 12 a 24 h y las reservas de la mañana (un bar que
+// sirve desayunos) o de después de medianoche desaparecían del gráfico.
 const HOUR_SLOTS = [
-  { start: 12, end: 14, label: '12-14h' },
-  { start: 14, end: 16, label: '14-16h' },
-  { start: 16, end: 18, label: '16-18h' },
-  { start: 18, end: 20, label: '18-20h' },
-  { start: 20, end: 22, label: '20-22h' },
-  { start: 22, end: 24, label: '22-00h' },
+  { label: 'Antes de 12h', test: (hour: number) => hour >= 6 && hour < 12, optional: true },
+  { label: '12-14h', test: (hour: number) => hour >= 12 && hour < 14, optional: false },
+  { label: '14-16h', test: (hour: number) => hour >= 14 && hour < 16, optional: false },
+  { label: '16-18h', test: (hour: number) => hour >= 16 && hour < 18, optional: false },
+  { label: '18-20h', test: (hour: number) => hour >= 18 && hour < 20, optional: false },
+  { label: '20-22h', test: (hour: number) => hour >= 20 && hour < 22, optional: false },
+  { label: 'Desde 22h', test: (hour: number) => hour >= 22 || hour < 6, optional: false },
 ] as const
 
 const DAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-
-function isCancelled(reservation: Reservation): boolean {
-  return reservation.status === 'cancelled'
-}
-
-function isConfirmed(reservation: Reservation): boolean {
-  return reservation.status === 'confirmed'
-}
 
 function dayOfWeekIndex(date: Date): number {
   const day = date.getDay()
@@ -106,126 +106,64 @@ export function filterReservationsInRange(
   })
 }
 
-function isCompleted(reservation: Reservation): boolean {
-  return reservation.status === 'completed'
-}
-
-export function computeReservationKpis(reservations: Reservation[]): ReservationKpis {
-  let cancelled = 0
-  let confirmed = 0
-  let completed = 0
-
-  for (const reservation of reservations) {
-    if (isCancelled(reservation)) {
-      cancelled += 1
-    } else if (isConfirmed(reservation)) {
-      confirmed += 1
-    } else if (isCompleted(reservation)) {
-      completed += 1
-    }
-  }
-
-  return {
-    total: reservations.length,
-    cancelled,
-    confirmed,
-    completed,
-  }
+/** Índice del día de la semana dentro del trimestre, contando días de calendario (no horas). */
+function quarterWeekIndex(date: Date, start: Date): number {
+  const days = Math.round(
+    (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+      - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86_400_000,
+  )
+  return Math.floor(days / 7)
 }
 
 export function computeTrendChartData(
   reservations: Reservation[],
   config: ReportPeriodConfig,
+  nowMs = Date.now(),
 ): TrendChartData {
   const range = getReportDateRange(config)
+  let labels: string[]
+  let bucketOf: (reservation: Reservation) => number
 
   if (config.granularity === 'monthly') {
     const daysInMonth = range.end.getDate()
-    const labels = Array.from({ length: daysInMonth }, (_, index) => String(index + 1))
-    const total = Array(daysInMonth).fill(0)
-    const cancelled = Array(daysInMonth).fill(0)
-    const confirmed = Array(daysInMonth).fill(0)
-    const completed = Array(daysInMonth).fill(0)
-
-    for (const reservation of reservations) {
-      const dayIndex = reservation.startTime.getDate() - 1
-      total[dayIndex] += 1
-      if (isCancelled(reservation)) {
-        cancelled[dayIndex] += 1
-      } else if (isConfirmed(reservation)) {
-        confirmed[dayIndex] += 1
-      } else if (isCompleted(reservation)) {
-        completed[dayIndex] += 1
-      }
-    }
-
-    return { labels, total, cancelled, confirmed, completed }
+    labels = Array.from({ length: daysInMonth }, (_, index) => String(index + 1))
+    bucketOf = (reservation) => reservation.startTime.getDate() - 1
+  } else if (config.granularity === 'quarterly') {
+    const numWeeks = quarterWeekIndex(range.end, range.start) + 1
+    labels = Array.from({ length: numWeeks }, (_, index) => `S${index + 1}`)
+    bucketOf = (reservation) => Math.min(numWeeks - 1, quarterWeekIndex(reservation.startTime, range.start))
+  } else {
+    labels = MONTH_NAMES
+    bucketOf = (reservation) => reservation.startTime.getMonth()
   }
 
-  if (config.granularity === 'quarterly') {
-    const startMs = range.start.getTime()
-    const msWeek = 7 * 24 * 60 * 60 * 1000
-    const numWeeks = Math.max(1, Math.ceil((range.end.getTime() - startMs + 1) / msWeek))
-    const labels = Array.from({ length: numWeeks }, (_, index) => `S${index + 1}`)
-    const total = Array(numWeeks).fill(0)
-    const cancelled = Array(numWeeks).fill(0)
-    const confirmed = Array(numWeeks).fill(0)
-    const completed = Array(numWeeks).fill(0)
-
-    for (const reservation of reservations) {
-      const weekIndex = Math.min(
-        numWeeks - 1,
-        Math.floor((reservation.startTime.getTime() - startMs) / msWeek),
-      )
-      total[weekIndex] += 1
-      if (isCancelled(reservation)) {
-        cancelled[weekIndex] += 1
-      } else if (isConfirmed(reservation)) {
-        confirmed[weekIndex] += 1
-      } else if (isCompleted(reservation)) {
-        completed[weekIndex] += 1
-      }
-    }
-
-    return { labels, total, cancelled, confirmed, completed }
+  const empty = () => Array(labels.length).fill(0) as number[]
+  const data: TrendChartData = {
+    labels,
+    total: empty(),
+    attended: empty(),
+    pending: empty(),
+    upcoming: empty(),
+    cancelled: empty(),
   }
-
-  const total = Array(12).fill(0)
-  const cancelled = Array(12).fill(0)
-  const confirmed = Array(12).fill(0)
-  const completed = Array(12).fill(0)
 
   for (const reservation of reservations) {
-    const monthIndex = reservation.startTime.getMonth()
-    total[monthIndex] += 1
-    if (isCancelled(reservation)) {
-      cancelled[monthIndex] += 1
-    } else if (isConfirmed(reservation)) {
-      confirmed[monthIndex] += 1
-    } else if (isCompleted(reservation)) {
-      completed[monthIndex] += 1
-    }
+    const index = bucketOf(reservation)
+    if (index < 0 || index >= labels.length) continue
+    data.total[index] += 1
+    const kind = reportStatusKind(reservation, nowMs)
+    data[kind === 'noShow' ? 'cancelled' : kind][index] += 1
   }
 
-  return { labels: MONTH_NAMES, total, cancelled, confirmed, completed }
+  return data
 }
 
-export function computeStatusDistribution(reservations: Reservation[]): StatusDistributionData {
-  let confirmed = 0
-  let cancelled = 0
-  let completed = 0
-
+export function computeStatusDistribution(reservations: Reservation[], nowMs = Date.now()): StatusDistributionData {
+  const counts: StatusDistributionData = { attended: 0, pending: 0, upcoming: 0, cancelled: 0, noShow: 0 }
   for (const reservation of reservations) {
-    if (isCancelled(reservation)) {
-      cancelled += 1
-    } else if (isConfirmed(reservation)) {
-      confirmed += 1
-    } else if (isCompleted(reservation)) {
-      completed += 1
-    }
+    counts[reportStatusKind(reservation, nowMs)] += 1
   }
-
-  return { confirmed, cancelled, completed }
+  return counts
 }
 
 export function computeWeekdayChartData(reservations: Reservation[]): WeekdayChartData {
@@ -247,37 +185,21 @@ export function computeHourSlotChartData(reservations: Reservation[]): HourSlotC
 
   for (const reservation of reservations) {
     const hour = reservation.startTime.getHours()
-    const slotIndex = HOUR_SLOTS.findIndex(
-      (slot) => hour >= slot.start && hour < slot.end,
-    )
-
+    const slotIndex = HOUR_SLOTS.findIndex((slot) => slot.test(hour))
     if (slotIndex !== -1) {
       values[slotIndex] += 1
     }
   }
 
+  // La franja de la mañana solo sale si hay reservas en ella.
+  const visible = HOUR_SLOTS.map((slot, index) => ({ slot, value: values[index] }))
+    .filter(({ slot, value }) => !slot.optional || value > 0)
+
   return {
-    labels: HOUR_SLOTS.map((slot) => slot.label),
-    values,
-    max: Math.max(1, ...values),
+    labels: visible.map(({ slot }) => slot.label),
+    values: visible.map(({ value }) => value),
+    max: Math.max(1, ...visible.map(({ value }) => value)),
   }
-}
-
-export function sortReservationsByCreatedAt(reservations: Reservation[]): Reservation[] {
-  return [...reservations].sort(
-    (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
-  )
-}
-
-export function getAvailableYears(reservations: Reservation[]): number[] {
-  const years = new Set<number>([new Date().getFullYear()])
-
-  for (const reservation of reservations) {
-    years.add(reservation.startTime.getFullYear())
-    years.add(reservation.createdAt.getFullYear())
-  }
-
-  return [...years].sort((left, right) => right - left)
 }
 
 export function formatReportPeriodLabel(config: ReportPeriodConfig): string {
@@ -291,4 +213,10 @@ export function formatReportPeriodLabel(config: ReportPeriodConfig): string {
   }
 
   return String(config.year)
+}
+
+/** ¿El periodo aún no ha terminado? (sus cifras todavía pueden cambiar). */
+export function isOngoingPeriod(config: ReportPeriodConfig, now = new Date()): boolean {
+  const range = getReportDateRange(config)
+  return now >= range.start && now <= range.end
 }

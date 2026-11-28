@@ -1,23 +1,36 @@
 import { Router, type Request, type Response } from 'express'
-import { Timestamp } from 'firebase-admin/firestore'
+import { AggregateField, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { ensureCompanyOwner } from '../auth/verifyRequest.ts'
+import { madridDateTime } from '../utils/madridDateTime.ts'
 
 /**
- * Informes de clientes y productos: necesitan el año entero (clientes nuevos o que
- * repiten, evolución). Antes el panel lo leía directo con un tope de 800 reservas y
- * las cifras de un local con mucho movimiento salían cortas. Ahora lo lee el
- * servidor por páginas (hasta 10.000) y lo guarda 5 minutos por local y año.
+ * Informes: las reservas de un periodo (mes, trimestre o año) leídas por el servidor
+ * por páginas (hasta 10.000) y guardadas 5 minutos por local y periodo.
+ *
+ * Antes el informe de un mes leía directo con un tope de 800 (y si se pasaba, se
+ * perdía el final del mes), y el de un trimestre se bajaba el año entero. Ahora se
+ * lee solo el periodo que se enseña; para comparar con el anterior basta con
+ * recuentos (`/summary`), que cuestan una lectura por cada 1.000 reservas.
  */
 const router = Router()
 
 const PAGE_SIZE = 1000
 const MAX_ROWS = 10_000
 const CACHE_MS = 5 * 60_000
-const MAX_CACHE_ENTRIES = 200
+const MAX_CACHE_ENTRIES = 300
 
 type Row = Record<string, unknown>
 const cache = new Map<string, { at: number; rows: Row[]; truncated: boolean }>()
+
+export interface ReservationPeriodSummary {
+  total: number
+  attended: number
+  cancelled: number
+  noShows: number
+  pax: number
+}
+const summaryCache = new Map<string, { at: number; summary: ReservationPeriodSummary }>()
 
 // Solo lo que usan los informes (nunca el enlace de cancelar).
 const FIELDS = [
@@ -36,17 +49,50 @@ function serialize(value: unknown): unknown {
   return value
 }
 
-async function loadYear(companyId: string, year: number): Promise<{ rows: Row[]; truncated: boolean }> {
-  // 1 de enero a las 00:00 en España (UTC+1 en invierno), como el panel.
-  const start = Timestamp.fromDate(new Date(Date.UTC(year, 0, 1) - 60 * 60_000))
-  const end = Timestamp.fromDate(new Date(Date.UTC(year + 1, 0, 1) - 60 * 60_000))
+interface Period {
+  key: string
+  start: Timestamp
+  end: Timestamp
+}
+
+function madridMonthStart(year: number, monthIndex: number): Date {
+  const date = new Date(Date.UTC(year, monthIndex, 1))
+  const ymd = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`
+  return madridDateTime(ymd, '00:00')
+}
+
+/** Lee año, y si vienen, mes o trimestre. Los límites son las 00:00 de España. */
+export function parsePeriod(query: Request['query'], now = new Date()): Period | null {
+  const year = Number(query.year)
+  if (!Number.isInteger(year) || year < 2020 || year > now.getFullYear() + 1) return null
+  const month = query.month === undefined ? null : Number(query.month)
+  const quarter = query.quarter === undefined ? null : Number(query.quarter)
+  if (month !== null && (!Number.isInteger(month) || month < 1 || month > 12)) return null
+  if (quarter !== null && (!Number.isInteger(quarter) || quarter < 1 || quarter > 4)) return null
+  if (month !== null && quarter !== null) return null
+
+  const firstMonth = month !== null ? month - 1 : quarter !== null ? (quarter - 1) * 3 : 0
+  const months = month !== null ? 1 : quarter !== null ? 3 : 12
+  const key = month !== null ? `${year}-m${month}` : quarter !== null ? `${year}-q${quarter}` : `${year}`
+  return {
+    key,
+    start: Timestamp.fromDate(madridMonthStart(year, firstMonth)),
+    end: Timestamp.fromDate(madridMonthStart(year, firstMonth + months)),
+  }
+}
+
+function periodQuery(companyId: string, period: Period) {
+  return adminDb.collection('reservations')
+    .where('companyId', '==', companyId)
+    .where('startTime', '>=', period.start)
+    .where('startTime', '<', period.end)
+}
+
+async function loadPeriod(companyId: string, period: Period): Promise<{ rows: Row[]; truncated: boolean }> {
   const rows: Row[] = []
   let last: FirebaseFirestore.QueryDocumentSnapshot | null = null
   for (;;) {
-    let query = adminDb.collection('reservations')
-      .where('companyId', '==', companyId)
-      .where('startTime', '>=', start)
-      .where('startTime', '<', end)
+    let query = periodQuery(companyId, period)
       .orderBy('startTime', 'asc')
       .select(...FIELDS)
       .limit(PAGE_SIZE)
@@ -62,29 +108,76 @@ async function loadYear(companyId: string, year: number): Promise<{ rows: Row[];
   }
 }
 
+/** Cifras del periodo sin leer las reservas: recuentos y suma de comensales. */
+async function summarizePeriod(companyId: string, period: Period): Promise<ReservationPeriodSummary> {
+  const base = periodQuery(companyId, period)
+  const [all, cancelled, attended, noShows] = await Promise.all([
+    base.aggregate({ count: AggregateField.count(), pax: AggregateField.sum('pax') }).get(),
+    base.where('status', '==', 'cancelled').aggregate({ count: AggregateField.count(), pax: AggregateField.sum('pax') }).get(),
+    base.where('status', '==', 'confirmed').count().get(),
+    base.where('noShow', '==', true).count().get(),
+  ])
+  const allData = all.data()
+  const cancelledData = cancelled.data()
+  return {
+    total: allData.count,
+    attended: attended.data().count,
+    cancelled: cancelledData.count,
+    noShows: noShows.data().count,
+    pax: Math.max(0, Number(allData.pax ?? 0) - Number(cancelledData.pax ?? 0)),
+  }
+}
+
+function remember<T>(map: Map<string, T>, key: string, value: T) {
+  if (map.size >= MAX_CACHE_ENTRIES) map.delete(map.keys().next().value as string)
+  map.set(key, value)
+}
+
 router.get('/:companyId/reports/reservations', async (req: Request<Record<string, string>>, res: Response) => {
   try {
     const { companyId } = req.params
     if (!(await ensureCompanyOwner(req, res, companyId))) return
-    const year = Number(req.query.year)
-    const thisYear = new Date().getFullYear()
-    if (!Number.isInteger(year) || year < 2020 || year > thisYear + 1) {
-      res.status(400).json({ error: 'Año no válido.' })
+    const period = parsePeriod(req.query)
+    if (!period) {
+      res.status(400).json({ error: 'Periodo no válido.' })
       return
     }
-    const key = `${companyId}:${year}`
+    const key = `${companyId}:${period.key}`
     const hit = cache.get(key)
     if (hit && Date.now() - hit.at < CACHE_MS && req.query.fresh !== '1') {
       res.json({ reservations: hit.rows, truncated: hit.truncated })
       return
     }
-    const { rows, truncated } = await loadYear(companyId, year)
-    if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value as string)
-    cache.set(key, { at: Date.now(), rows, truncated })
+    const { rows, truncated } = await loadPeriod(companyId, period)
+    remember(cache, key, { at: Date.now(), rows, truncated })
     res.json({ reservations: rows, truncated })
   } catch (error) {
     console.error('company reports error:', error)
     res.status(500).json({ error: 'No se pudo cargar el informe.' })
+  }
+})
+
+router.get('/:companyId/reports/reservations/summary', async (req: Request<Record<string, string>>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const period = parsePeriod(req.query)
+    if (!period) {
+      res.status(400).json({ error: 'Periodo no válido.' })
+      return
+    }
+    const key = `${companyId}:${period.key}`
+    const hit = summaryCache.get(key)
+    if (hit && Date.now() - hit.at < CACHE_MS && req.query.fresh !== '1') {
+      res.json({ summary: hit.summary })
+      return
+    }
+    const summary = await summarizePeriod(companyId, period)
+    remember(summaryCache, key, { at: Date.now(), summary })
+    res.json({ summary })
+  } catch (error) {
+    console.error('company reports summary error:', error)
+    res.status(500).json({ error: 'No se pudo cargar la comparación.' })
   }
 })
 
