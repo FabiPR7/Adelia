@@ -17,8 +17,8 @@
 }
 
 .errorState {
-  border: 1px solid #efc7c7;
-  background: var(--tone-light, #fbeaea);
+  border: 1px solid var(--color-error);
+  background: var(--tone-red-bg, #fbeaea);
   color: var(--color-error);
 }
 
@@ -66,8 +66,8 @@
 }
 
 .search:focus-within {
-  border-color: #b9b0a6;
-  box-shadow: 0 0 0 3px rgba(28, 25, 23, 0.06);
+  border-color: var(--color-accent-strong);
+  box-shadow: 0 0 0 3px var(--color-accent-wash, rgba(28, 25, 23, 0.06));
 }
 
 .searchInput {
@@ -245,12 +245,12 @@
 }
 
 .badgeNew {
-  background: var(--tone-soft, #e3f1ea);
+  background: var(--tone-green-bg, #e3f1ea);
   color: var(--tone-green, #1f6b45);
 }
 
 .badgeRegular {
-  background: var(--tone-soft, #e6ecf8);
+  background: var(--tone-blue-bg, #e6ecf8);
   color: var(--tone-blue, #2b4c8c);
 }
 
@@ -262,6 +262,28 @@
 .detailEmpty {
   padding: 1.25rem;
   font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.historyError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0 1.25rem 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-error);
+  border-radius: 10px;
+  background: var(--tone-red-bg, #fbeaea);
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.historyNote {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
   color: var(--color-text-muted);
 }
 
@@ -483,12 +505,12 @@
 }
 
 .statusOk {
-  background: var(--tone-soft, #e3f1ea);
+  background: var(--tone-green-bg, #e3f1ea);
   color: var(--tone-green, #1f6b45);
 }
 
 .statusInfo {
-  background: var(--tone-soft, #e6ecf8);
+  background: var(--tone-blue-bg, #e6ecf8);
   color: var(--tone-blue, #2b4c8c);
 }
 
@@ -503,7 +525,7 @@
 }
 
 .statusDanger {
-  background: var(--tone-light, #fbeaea);
+  background: var(--tone-red-bg, #fbeaea);
   color: var(--tone-red, #9a2a2a);
 }
 

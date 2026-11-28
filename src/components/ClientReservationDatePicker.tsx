@@ -151,7 +151,14 @@ function ClientReservationDatePicker({
         ref={triggerRef}
         type="button"
         className={`${styles.trigger} ${open ? styles.triggerOpen : ''}`}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          // Sin fecha elegida se abre en el mes de su última reserva (si no, al cambiar
+          // de cliente se abría en un mes del cliente anterior, sin nada que elegir).
+          if (!open && !value && availableDates[0]) {
+            setViewDate(new Date(`${availableDates[0]}T12:00:00`))
+          }
+          setOpen((current) => !current)
+        }}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label="Filtrar por fecha"

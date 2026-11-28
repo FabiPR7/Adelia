@@ -64,11 +64,17 @@ export async function upsertCompanyClientFromReservation(
     const reservationTimestamp = Timestamp.fromDate(reservationDate)
 
     if (clientSnap.exists) {
+      const current = clientSnap.data() ?? {}
+      const storedLast = (current.lastReservationDate as Timestamp | undefined)?.toMillis?.() ?? 0
       tx.update(clientRef, {
         email,
-        name,
-        phone,
-        lastReservationDate: reservationTimestamp,
+        // Una reserva sin nombre o sin teléfono no borra los que ya tenía la ficha.
+        name: name !== 'Cliente' || !current.name ? name : current.name,
+        phone: phone || (typeof current.phone === 'string' ? current.phone : ''),
+        // Nunca hacia atrás (una reserva antigua que se sincroniza tarde no la retrasa).
+        lastReservationDate: reservationTimestamp.toMillis() > storedLast
+          ? reservationTimestamp
+          : current.lastReservationDate,
         reservationCount: FieldValue.increment(1),
         updatedAt: FieldValue.serverTimestamp(),
       })

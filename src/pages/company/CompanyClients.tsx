@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ClientReservationDatePicker from '../../components/ClientReservationDatePicker'
 import {
   getCompanyClientsPage,
@@ -8,25 +8,25 @@ import {
 import { getFirestoreErrorMessage, getReservationsByCompany, getTablesByCompany, tablesToMeta } from '../../services/firestore'
 import { COMPANY_CLIENT_RESERVATION_LIMIT } from '../../services/firestoreQuery'
 import type { CompanyClient, Reservation } from '../../types'
-import { dateToIsoDate, dateToTimeInput, formatDateSpanish, formatTimeSpanish } from '../../utils/helpers'
+import { dateToIsoDate, dateToTimeInput, formatTimeSpanish } from '../../utils/helpers'
+import { reservationStatusView, type ReservationTone } from '../../utils/reservationStatusView'
 import styles from './CompanyClients.module.css'
 
 interface CompanyClientsProps {
   companyId: string
 }
 
-/** Estado tal como lo entiende el local (el servidor guarda las activas como `completed`). */
-function reservationStatus(reservation: Reservation, now: number): { label: string; className: string } {
-  if (reservation.status === 'cancelled') {
-    return reservation.noShow
-      ? { label: 'No vino', className: styles.statusDanger }
-      : { label: 'Cancelada', className: styles.statusMuted }
-  }
-  if (reservation.status === 'confirmed') return { label: 'Asistió', className: styles.statusOk }
-  return reservation.startTime.getTime() <= now
-    ? { label: 'Por marcar', className: styles.statusWarn }
-    : { label: 'Reservada', className: styles.statusInfo }
+// Mismo nombre del estado que en Inicio y Reservas (antes tenía su propia copia).
+const TONE_CLASS: Record<ReservationTone, string> = {
+  ok: styles.statusOk,
+  info: styles.statusInfo,
+  warn: styles.statusWarn,
+  muted: styles.statusMuted,
+  danger: styles.statusDanger,
 }
+
+/** Las reservas de mesas ya borradas se agrupan en una sola opción del filtro. */
+const DELETED_TABLE = '__deleted__'
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -39,6 +39,7 @@ function shortDate(date: Date): string {
 
 type ClientSegment = 'all' | 'regular' | 'new'
 
+/** «Habitual»: 3 reservas o más (igual en la lista y en la ficha). */
 const REGULAR_MIN_RESERVATIONS = 3
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 
@@ -88,6 +89,10 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
   const [error, setError] = useState<string | null>(null)
   const [clientsCursor, setClientsCursor] = useState<CompanyClientsPage['cursor']>(null)
   const [loadingMore, setLoadingMore] = useState(false)
+  // Historial del cliente elegido: cargando / error (antes un fallo decía «aún no tiene reservas»).
+  const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'error'>('ready')
+  const [historyReloadKey, setHistoryReloadKey] = useState(0)
+  const detailRef = useRef<HTMLElement | null>(null)
 
   const loadData = useCallback(async (refresh = false) => {
     if (refresh) {
@@ -186,11 +191,15 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
   )
 
   useEffect(() => {
+    // Se vacía al cambiar de cliente: antes se veía un momento el historial del anterior
+    // con el nombre del nuevo.
+    setReservations([])
     if (!selectedClient?.email) {
-      setReservations([])
+      setHistoryState('ready')
       return
     }
     let cancelled = false
+    setHistoryState('loading')
     void getReservationsByCompany(companyId, {
       clientEmail: selectedClient.email,
       limitCount: COMPANY_CLIENT_RESERVATION_LIMIT,
@@ -199,16 +208,28 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
     }).then((rows) => {
       if (!cancelled) {
         setReservations(rows)
+        setHistoryState('ready')
       }
     }).catch(() => {
       if (!cancelled) {
-        setReservations([])
+        setHistoryState('error')
       }
     })
     return () => {
       cancelled = true
     }
-  }, [companyId, selectedClient?.email])
+  }, [companyId, selectedClient?.email, historyReloadKey])
+
+  // En el móvil la ficha está debajo de la lista: al elegir un cliente se baja a ella.
+  const selectClient = (clientId: string) => {
+    setSelectedClientId(clientId)
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.requestAnimationFrame(() => {
+        detailRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      })
+    }
+  }
 
   const clientReservations = useMemo(() => {
     return [...reservations].sort((left, right) => right.startTime.getTime() - left.startTime.getTime())
@@ -251,17 +272,21 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
           return true
         })
         .map((reservation) => reservation.tableId)
-        // Las reservas sin mesa asignada no son una opción del filtro.
-        .filter(Boolean),
+        // Las reservas sin mesa asignada no son una opción del filtro; las de mesas
+        // borradas van juntas (antes salía «Mesa eliminada» una vez por cada una).
+        .filter(Boolean)
+        .map((tableId) => (tableMeta[tableId] ? tableId : DELETED_TABLE)),
     )
 
     return [...tableIds]
       .map((tableId) => ({
         id: tableId,
-        name: tableMeta[tableId]?.name ?? 'Mesa eliminada',
+        name: tableId === DELETED_TABLE ? 'Mesa eliminada' : tableMeta[tableId].name,
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'))
   }, [clientReservations, reservationDateFilter, reservationTimeFilter, tableMeta])
+
+  const tableLabel = (tableId: string) => (tableId ? tableMeta[tableId]?.name ?? 'Mesa eliminada' : '—')
 
   const filteredClientReservations = useMemo(() => {
     return clientReservations.filter((reservation) => {
@@ -273,13 +298,14 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
         return false
       }
 
-      if (reservationTableFilter && reservation.tableId !== reservationTableFilter) {
-        return false
+      if (reservationTableFilter) {
+        const key = tableMeta[reservation.tableId] ? reservation.tableId : DELETED_TABLE
+        if (!reservation.tableId || key !== reservationTableFilter) return false
       }
 
       return true
     })
-  }, [clientReservations, reservationDateFilter, reservationTimeFilter, reservationTableFilter])
+  }, [clientReservations, reservationDateFilter, reservationTimeFilter, reservationTableFilter, tableMeta])
 
   const hasReservationFilters = Boolean(
     reservationDateFilter || reservationTimeFilter || reservationTableFilter,
@@ -318,7 +344,7 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
     const weekday = mostFrequent(kept.map((row) => row.startTime.getDay()))
     const averagePax = kept.reduce((sum, row) => sum + (row.pax || 0), 0) / kept.length
     return {
-      table: table ? { name: tableMeta[table.value]?.name ?? 'Mesa', count: table.count } : null,
+      table: table ? { name: tableLabel(table.value), count: table.count } : null,
       hour,
       weekday: weekday ? { name: WEEKDAYS[weekday.value], count: weekday.count } : null,
       averagePax,
@@ -370,7 +396,7 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
         </div>
       </header>
 
-      {error && <div className={styles.errorState}>{error}</div>}
+      {error && <div className={styles.errorState} role="alert">{error}</div>}
 
       <div className={styles.layout}>
         <section className={styles.listPanel} aria-label="Lista de clientes">
@@ -419,7 +445,7 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
                     type="button"
                     className={`${styles.clientItem} ${selectedClientId === client.id ? styles.clientItemActive : ''}`}
                     aria-pressed={selectedClientId === client.id}
-                    onClick={() => setSelectedClientId(client.id)}
+                    onClick={() => selectClient(client.id)}
                   >
                     <span className={styles.avatar} aria-hidden="true">{initials(client.name)}</span>
                     <span className={styles.clientText}>
@@ -458,13 +484,14 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
               {clientsCursor ? '+' : ''}
             </span>
             <span>
-              <strong>{segmentCounts.new}</strong> nuevos este mes · <strong>{segmentCounts.regular}</strong>{' '}
-              habituales
+              {/* «Nuevo» es primera reserva en los últimos 30 días, no «este mes». */}
+              <strong>{segmentCounts.new}</strong> {segmentCounts.new === 1 ? 'nuevo' : 'nuevos'} (30 días) ·{' '}
+              <strong>{segmentCounts.regular}</strong> {segmentCounts.regular === 1 ? 'habitual' : 'habituales'}
             </span>
           </footer>
         </section>
 
-        <section className={styles.detailPanel} aria-label="Ficha del cliente">
+        <section className={styles.detailPanel} aria-label="Ficha del cliente" ref={detailRef}>
           {!selectedClient ? (
             <div className={styles.detailEmpty}>Selecciona un cliente de la lista.</div>
           ) : (
@@ -474,9 +501,10 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
                 <div className={styles.profileMain}>
                   <div className={styles.profileNameRow}>
                     <h3 className={styles.profileName}>{selectedClient.name}</h3>
+                    {/* La misma regla que el filtro «Habituales» de la lista. */}
                     {isNewCompanyClient(selectedClient) ? (
                       <span className={styles.badgeNew}>Nuevo</span>
-                    ) : stats.visits >= 3 ? (
+                    ) : selectedClient.reservationCount >= REGULAR_MIN_RESERVATIONS ? (
                       <span className={styles.badgeRegular}>Habitual</span>
                     ) : null}
                   </div>
@@ -487,7 +515,7 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
                     ) : (
                       <span>Sin teléfono</span>
                     )}
-                    <span>Cliente desde {formatDateSpanish(clientSince ?? selectedClient.firstReservationDate)}</span>
+                    <span>Cliente desde {shortDate(clientSince ?? selectedClient.firstReservationDate)}</span>
                   </div>
                 </div>
                 <div className={styles.profileActions}>
@@ -590,6 +618,12 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
                       : clientReservations.length}
                   </span>
                 </h4>
+                {/* Con muchas reservas solo se cargan las últimas: las cifras de arriba son de esas. */}
+                {clientReservations.length >= COMPANY_CLIENT_RESERVATION_LIMIT ? (
+                  <p className={styles.historyNote}>
+                    Se muestran sus {COMPANY_CLIENT_RESERVATION_LIMIT} reservas más recientes (de {selectedClient.reservationCount}).
+                  </p>
+                ) : null}
                 {clientReservations.length > 0 && (
                   <div className={styles.reservationFilters}>
                     <ClientReservationDatePicker
@@ -638,7 +672,16 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
                 )}
               </div>
 
-              {clientReservations.length === 0 ? (
+              {historyState === 'loading' ? (
+                <div className={styles.detailEmpty} aria-busy="true">Cargando su historial…</div>
+              ) : historyState === 'error' ? (
+                <div className={styles.historyError} role="alert">
+                  <span>No se pudo cargar su historial.</span>
+                  <button type="button" className={styles.filterClearButton} onClick={() => setHistoryReloadKey((key) => key + 1)}>
+                    Reintentar
+                  </button>
+                </div>
+              ) : clientReservations.length === 0 ? (
                 <div className={styles.detailEmpty}>Este cliente aún no tiene reservas con su correo.</div>
               ) : filteredClientReservations.length === 0 ? (
                 <div className={styles.detailEmpty}>Ninguna reserva coincide con los filtros.</div>
@@ -657,14 +700,14 @@ function CompanyClients({ companyId }: CompanyClientsProps) {
                     </thead>
                     <tbody>
                       {filteredClientReservations.map((reservation) => {
-                        const status = reservationStatus(reservation, now)
+                        const status = reservationStatusView(reservation, now)
                         return (
                           <tr key={reservation.id}>
                             <td className={styles.nowrap}>{shortDate(reservation.startTime)}</td>
                             <td className={styles.nowrap}>{formatTimeSpanish(reservation.startTime)}</td>
-                            <td className={styles.nowrap}>{tableMeta[reservation.tableId]?.name ?? '—'}</td>
+                            <td className={styles.nowrap}>{tableLabel(reservation.tableId)}</td>
                             <td>{reservation.pax}</td>
-                            <td><span className={`${styles.status} ${status.className}`}>{status.label}</span></td>
+                            <td><span className={`${styles.status} ${TONE_CLASS[status.tone]}`}>{status.label}</span></td>
                             <td className={styles.notes}>{reservation.notes || '—'}</td>
                           </tr>
                         )

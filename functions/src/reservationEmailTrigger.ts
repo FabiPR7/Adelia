@@ -71,6 +71,16 @@ export const onReservationUpdatedSendEmail = onDocumentUpdated(
     // Los avisos dentro de la app (y la penalización) los hace
     // onReservationUpdatedNotifications: hacerlo también aquí lo duplicaba.
 
+    // Si el restaurante le pone el correo al editarla, ahora sí entra en Clientes
+    // (antes solo se miraba al crearla). Es idempotente: si ya contó, no hace nada.
+    if (after && !after.clientSyncedAt && after.clientEmail && after.clientEmail !== before?.clientEmail) {
+      try {
+        await upsertCompanyClientFromReservation(adminDb, reservationId, after)
+      } catch (error) {
+        console.error(`Failed to sync client for updated reservation ${reservationId}:`, error)
+      }
+    }
+
     if (before && after && before.status !== 'cancelled' && after.status === 'cancelled') {
       try {
         await processReservationCancelledEmail(reservationId, after, resolveResendApiKey())

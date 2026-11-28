@@ -1021,7 +1021,8 @@ export type AccountSection = 'account' | 'plan' | 'appearance'
 export type CompanyTab = 'home' | 'reservations' | ClientsSection | ReportsSection | CompiteSection | 'help' | SettingsSection | AccountSection
 
 export const CLIENTS_SECTIONS: { id: ClientsSection; label: string; hint: string }[] = [
-  { id: 'clients-reservations', label: 'Reservas', hint: 'Historial por cliente' },
+  // «Fichas», no «Reservas»: se confundía con la pantalla de Reservas de arriba.
+  { id: 'clients-reservations', label: 'Fichas', hint: 'Historial y hábitos de cada cliente' },
   { id: 'clients-promotions', label: 'Promociones', hint: 'Premios y cupos limitados' },
   { id: 'clients-reviews', label: 'Reseñas', hint: 'Opiniones y puntuación' },
   { id: 'clients-email-received', label: 'Reserva hecha', hint: 'Correo al reservar' },
