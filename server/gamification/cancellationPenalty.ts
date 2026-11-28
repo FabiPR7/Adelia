@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase-admin/firestore'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { getBusinessRules } from '../config/businessRules.ts'
 import { adminDb } from '../firebase-admin.ts'
 import { readGamificationFromDocs, userGamificationRef, writeGamification } from '../data/userGamification.ts'
@@ -419,5 +419,88 @@ export async function applyReservationCancellationPenalty(
     }
 
     return result
+  })
+}
+
+/** Lo que se le devuelve al cliente al corregir un «No vino». */
+export interface PenaltyRefund {
+  xp: number
+  shield: boolean
+  strike: boolean
+}
+
+/**
+ * Deshace en el estado del cliente el castigo guardado en una reserva: los puntos
+ * perdidos, el aviso (y el bloqueo de promos si lo provocó esta falta) o el Escudo
+ * de Mesa gastado. Función pura: no toca la base de datos.
+ */
+export function revertPenaltyState(
+  state: Record<string, unknown>,
+  rawPenalty: unknown,
+  reservationId: string,
+): { state: Record<string, unknown>; refund: PenaltyRefund } | null {
+  if (!rawPenalty || typeof rawPenalty !== 'object' || Array.isArray(rawPenalty)) return null
+  const penalty = rawPenalty as Record<string, unknown>
+  if (penalty.free === true) return null
+
+  if (penalty.shielded === true) {
+    const inventory = { ...numberRecord(state.inventory) }
+    inventory[CANCEL_SHIELD_ITEM_ID] = (inventory[CANCEL_SHIELD_ITEM_ID] ?? 0) + 1
+    return { state: { ...state, inventory }, refund: { xp: 0, shield: true, strike: false } }
+  }
+
+  const cancelledIds = stringArray(state.cancelledReservationIds)
+  // Si la falta no llegó a contar (no está en la lista), no hay aviso que quitar.
+  const counted = cancelledIds.includes(reservationId)
+  const xpLost = Math.max(0, Math.trunc(numberValue(penalty.xpLost)))
+  const strikes = Math.max(0, Math.trunc(numberValue(state.cancellationStrikeCount)))
+  const nextStrikes = counted ? Math.max(0, strikes - 1) : strikes
+  const next: Record<string, unknown> = {
+    ...state,
+    xp: Math.max(0, Math.trunc(numberValue(state.xp))) + xpLost,
+    xpPenaltyTotal: Math.max(0, numberValue(state.xpPenaltyTotal) - xpLost),
+    cancellationStrikeCount: nextStrikes,
+    cancelledReservationIds: cancelledIds.filter((id) => id !== reservationId),
+  }
+  // Solo se quita el bloqueo de promos si lo puso esta falta.
+  if (penalty.justLocked === true) {
+    next.promoLocked = nextStrikes >= promoLockStrikes()
+  }
+  return { state: next, refund: { xp: xpLost, shield: false, strike: counted } }
+}
+
+/**
+ * El restaurante corrige un «No vino» marcado por error: se le devuelve al cliente
+ * lo que perdió y la reserva queda sin castigo (si se vuelve a marcar, se castiga
+ * de nuevo). Una sola vez: después ya no hay castigo guardado.
+ */
+export async function revertReservationCancellationPenalty(
+  reservationId: string,
+): Promise<PenaltyRefund | null> {
+  if (!reservationId.trim()) return null
+  const reservationRef = adminDb.collection('reservations').doc(reservationId)
+
+  return adminDb.runTransaction(async (transaction) => {
+    const reservationSnap = await transaction.get(reservationRef)
+    const reservation = reservationSnap.data()
+    if (!reservation || reservation.status !== 'confirmed' || !reservation.xpPenalty) return null
+    const userId = typeof reservation.customerUid === 'string' ? reservation.customerUid : ''
+    if (!userId) return null
+
+    const userRef = adminDb.collection('users').doc(userId)
+    const statsRef = userGamificationRef(userId)
+    const [userSnap, statsSnap] = await Promise.all([transaction.get(userRef), transaction.get(statsRef)])
+    const state = readGamificationFromDocs(statsSnap.data(), userSnap.data())
+    const reverted = revertPenaltyState(state, reservation.xpPenalty, reservationId)
+
+    if (reverted) {
+      writeGamification(transaction, userId, reverted.state)
+    }
+    transaction.update(reservationRef, {
+      xpPenalty: FieldValue.delete(),
+      xpPenaltyAppliedAt: FieldValue.delete(),
+      xpPenaltyRevertedAt: Timestamp.now(),
+    })
+    return reverted?.refund ?? null
   })
 }

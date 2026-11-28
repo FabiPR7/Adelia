@@ -8,7 +8,7 @@ import type {
 } from '../types'
 import { dateToTimeInput, isReservationStartInPast } from '../utils/helpers'
 import {
-  buildDepositCancelConfirmCopy,
+  buildRestaurantCancelDepositCopy,
   reservationHasAuthorizedDeposit,
 } from '../utils/reservationDeposit'
 import {
@@ -33,7 +33,6 @@ interface ReservationFormModalProps {
   dayReservations: Reservation[]
   reservation?: Reservation | null
   isSaving: boolean
-  depositCancellationHours?: number | null
   onClose: () => void
   onSubmit: (form: ReservationFormData) => Promise<boolean | void>
 }
@@ -50,12 +49,10 @@ const EMPTY_FORM: ReservationFormData = {
   status: 'completed',
 }
 
-/** La asistencia se puede marcar desde 15 min antes de la hora (como en el servidor). */
-const ATTENDANCE_EARLY_MS = 15 * 60_000
-
+// Al editar solo se puede dejar «Reservada» o cancelarla: «Asistió» y «No vino»
+// se marcan en el control de asistencia, cuando llega la hora.
 const STATUS_OPTIONS: { value: ReservationStatus; label: string }[] = [
   { value: 'completed', label: RESERVATION_STATUS_LABELS.completed },
-  { value: 'confirmed', label: RESERVATION_STATUS_LABELS.confirmed },
   { value: 'cancelled', label: RESERVATION_STATUS_LABELS.cancelled },
 ]
 
@@ -68,7 +65,6 @@ function ReservationFormModal({
   dayReservations,
   reservation,
   isSaving,
-  depositCancellationHours = null,
   onClose,
   onSubmit,
 }: ReservationFormModalProps) {
@@ -78,6 +74,10 @@ function ReservationFormModal({
 
   const isEditing = Boolean(reservation)
   const excludeId = reservation?.id
+  // Con cuenta de Adelia, el correo es el de su cuenta (el servidor tampoco deja cambiarlo).
+  const emailLocked = Boolean(reservation?.customerUid)
+  // La fianza se pagó por ese número de personas.
+  const paxLocked = Boolean(reservation && (reservation.depositAmountCents ?? 0) > 0)
 
   const daySchedule = getDaySchedule(selectedDate, schedule)
   const allSlots = useMemo(
@@ -318,7 +318,7 @@ function ReservationFormModal({
     && form.status === 'cancelled'
     && reservation.status !== 'cancelled'
     && reservationHasAuthorizedDeposit(reservation)
-    ? buildDepositCancelConfirmCopy(reservation, depositCancellationHours).message
+    ? buildRestaurantCancelDepositCopy(reservation).message
     : null
 
   const renderTableTiles = (
@@ -388,7 +388,7 @@ function ReservationFormModal({
   )
 
   return (
-    <div className={styles.overlay} onClick={onClose} role="presentation">
+    <div className={styles.overlay} onClick={() => { if (!isSaving) onClose() }} role="presentation">
       <div
         className={styles.modal}
         onClick={(event) => event.stopPropagation()}
@@ -409,7 +409,7 @@ function ReservationFormModal({
         </header>
 
         <form className={styles.form} onSubmit={handleSubmit}>
-          {error && <div className={styles.error}>{error}</div>}
+          {error && <div className={styles.error} role="alert">{error}</div>}
 
           <section className={styles.clientSection}>
             <div className={styles.clientGrid}>
@@ -438,7 +438,14 @@ function ReservationFormModal({
                   value={form.clientEmail}
                   onChange={(e) => setForm({ ...form, clientEmail: e.target.value })}
                   placeholder="cliente@email.com"
+                  readOnly={emailLocked}
+                  aria-describedby={emailLocked ? 'reservation-email-hint' : undefined}
                 />
+                {emailLocked ? (
+                  <span id="reservation-email-hint" className={styles.fieldNote}>
+                    Reservó con su cuenta de Adelia: el correo no se cambia.
+                  </span>
+                ) : null}
               </label>
               <label>
                 Personas *
@@ -449,8 +456,15 @@ function ReservationFormModal({
                   value={form.pax}
                   onChange={(e) => setForm({ ...form, pax: Number(e.target.value) || 1 })}
                   required
+                  readOnly={paxLocked}
                   aria-invalid={Boolean(selectedTable && form.pax > selectedTable.capacity)}
+                  aria-describedby={paxLocked ? 'reservation-pax-hint' : undefined}
                 />
+                {paxLocked ? (
+                  <span id="reservation-pax-hint" className={styles.fieldNote}>
+                    Tiene fianza para {reservation?.pax} {reservation?.pax === 1 ? 'persona' : 'personas'}: no se cambia.
+                  </span>
+                ) : null}
                 {selectedTable && form.pax > selectedTable.capacity ? (
                   <span className={styles.fieldHint} role="alert">
                     En «{selectedTable.name}» caben {selectedTable.capacity}. Elige una mesa más grande.
@@ -466,12 +480,7 @@ function ReservationFormModal({
                       setForm({ ...form, status: e.target.value as ReservationStatus })
                     }
                   >
-                    {STATUS_OPTIONS.filter((option) => (
-                      // «Asistió» solo cuando llega la hora (el servidor tampoco lo deja antes).
-                      option.value !== 'confirmed'
-                      || form.status === 'confirmed'
-                      || (reservation?.startTime.getTime() ?? Infinity) <= Date.now() + ATTENDANCE_EARLY_MS
-                    )).map((option) => (
+                    {STATUS_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>

@@ -29,7 +29,7 @@ vi.mock('../../notifications/service.ts', () => ({
   findCustomerUidByEmail: async () => 'cliente-1',
 }))
 
-import { applyReservationCancellationPenalty } from '../cancellationPenalty.ts'
+import { applyReservationCancellationPenalty, revertPenaltyState } from '../cancellationPenalty.ts'
 
 describe('penalización por cancelar', () => {
   beforeEach(() => {
@@ -107,5 +107,49 @@ describe('cancelación gratis con 24 h o más', () => {
     expect(result?.free).toBeUndefined()
     expect(store.written?.cancellationStrikeCount).toBe(1)
     expect((store.written?.inventory as Record<string, number>).invitacion_extra).toBeUndefined()
+  })
+})
+
+describe('corregir un «No vino» marcado por error', () => {
+  beforeEach(() => {
+    store.state = { xp: 1000, inventory: { escudo_mesa: 1 }, cancellationStrikeCount: 0, cancelledReservationIds: [] }
+    store.written = null
+  })
+
+  it('devuelve los puntos y quita el aviso que puso la falta', async () => {
+    store.reservation = { status: 'cancelled', cancelledBy: 'restaurant', noShow: true, customerUid: 'cliente-1' }
+    const penalty = await applyReservationCancellationPenalty('r1', store.reservation)
+    const afterPenalty = store.written!
+    expect(penalty?.xpLost).toBeGreaterThan(0)
+    expect(afterPenalty.cancellationStrikeCount).toBe(1)
+
+    const reverted = revertPenaltyState(afterPenalty, penalty, 'r1')
+    expect(reverted?.refund).toEqual({ xp: penalty!.xpLost, shield: false, strike: true })
+    expect(reverted?.state.xp).toBe(1000)
+    expect(reverted?.state.cancellationStrikeCount).toBe(0)
+    expect(reverted?.state.cancelledReservationIds).toEqual([])
+  })
+
+  it('si la cubrió el Escudo de Mesa, se lo devuelve', async () => {
+    store.reservation = { status: 'cancelled', cancelledBy: 'restaurant', noShow: true, customerUid: 'cliente-1', cancelShieldRequested: true }
+    const penalty = await applyReservationCancellationPenalty('r1', store.reservation)
+    expect(penalty?.shielded).toBe(true)
+
+    const reverted = revertPenaltyState(store.written!, penalty, 'r1')
+    expect(reverted?.refund.shield).toBe(true)
+    expect((reverted?.state.inventory as Record<string, number>).escudo_mesa).toBe(1)
+  })
+
+  it('quita el bloqueo de promos solo si lo puso esta falta', () => {
+    const state = { xp: 10, cancellationStrikeCount: 3, cancelledReservationIds: ['a', 'b', 'r1'], promoLocked: true }
+    const byThis = revertPenaltyState(state, { xpLost: 5, strikeCount: 3, justLocked: true }, 'r1')
+    expect(byThis?.state.promoLocked).toBe(false)
+    const before = revertPenaltyState(state, { xpLost: 5, strikeCount: 3, justLocked: false }, 'r1')
+    expect(before?.state.promoLocked).toBe(true)
+  })
+
+  it('sin castigo guardado (o gratis) no hay nada que devolver', () => {
+    expect(revertPenaltyState({ xp: 10 }, null, 'r1')).toBeNull()
+    expect(revertPenaltyState({ xp: 10 }, { free: true }, 'r1')).toBeNull()
   })
 })

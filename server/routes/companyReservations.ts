@@ -31,11 +31,14 @@ router.post('/:companyId/reservations', async (req: Request<Record<string, strin
       clientEmail = '',
       clientPhone = '',
       pax,
-      status = 'completed',
       notes = '',
     } = req.body as Record<string, unknown>
 
-    if (typeof clientName !== 'string' || !clientName.trim()) {
+    const stripTags = (input: string) => input.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim()
+    // Sin etiquetas: un nombre como «<b>» se quedaba vacío y se guardaba así.
+    const cleanName = typeof clientName === 'string' ? stripTags(clientName).slice(0, 120) : ''
+
+    if (!cleanName) {
       res.status(400).json({ error: 'Indica el nombre del cliente.' })
       return
     }
@@ -45,7 +48,7 @@ router.post('/:companyId/reservations', async (req: Request<Record<string, strin
       return
     }
 
-    if (typeof time !== 'string' || !time) {
+    if (typeof time !== 'string' || !/^([01]d|2[0-3]):[0-5]d$/.test(time)) {
       res.status(400).json({ error: 'Selecciona una hora.' })
       return
     }
@@ -75,7 +78,7 @@ router.post('/:companyId/reservations', async (req: Request<Record<string, strin
 
     const companyData = companySnap.data()!
     const schedule = companyData.schedule ?? defaultSchedule()
-    const timeSlotMinutes = (companyData.timeSlotMinutes as number) ?? 120
+    const timeSlotMinutes = Number(companyData.timeSlotMinutes) > 0 ? Number(companyData.timeSlotMinutes) : 120
 
     if (!companyAcceptsReservations(companyData.reservationMode)) {
       res.status(409).json({ error: 'Este restaurante no admite reservas. Cambia el modo en Reservas y horario.' })
@@ -120,21 +123,20 @@ router.post('/:companyId/reservations', async (req: Request<Record<string, strin
     const startTime = combineDateAndTime(date, time)
     const endTime = new Date(startTime.getTime() + timeSlotMinutes * 60000)
 
-    const reservationStatus = status === 'cancelled' ? 'cancelled' : 'completed'
+    // Una reserva nueva siempre nace «Reservada» (antes se podía crear ya cancelada).
+    const reservationStatus = 'completed'
     const email = typeof clientEmail === 'string' ? clientEmail.trim().toLowerCase().slice(0, 120) : ''
-    const phone = typeof clientPhone === 'string' ? clientPhone.trim().slice(0, 30) : ''
+    const phone = typeof clientPhone === 'string' ? stripTags(clientPhone).slice(0, 30) : ''
 
     if (email && !isValidClientEmail(email)) {
       res.status(400).json({ error: 'El correo del cliente no es válido.' })
       return
     }
 
-    const stripTags = (input: string) => input.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim()
-
     const reservationData = {
       companyId,
       tableId,
-      clientName: stripTags(clientName).slice(0, 120),
+      clientName: cleanName,
       clientEmail: email,
       clientPhone: phone,
       pax: guestCount,

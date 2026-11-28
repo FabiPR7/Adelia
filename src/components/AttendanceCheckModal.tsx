@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import ConfirmDialog from './ConfirmDialog'
 import { dateToTimeInput } from '../utils/helpers'
-import type { PromotionVisitStatus, Reservation } from '../types'
+import type { Reservation } from '../types'
 import { formatMinimumSpendLabel } from '../utils/promotionOffer'
 import {
   reservationHasMinimumSpendRequirement,
   reservationNeedsMinimumSpendReview,
 } from '../utils/reservationPromotionEligibility'
 import { formatCentsAsEuros } from '../utils/minimumSpendVerification'
-import {
-  buildDepositCancelConfirmCopy,
-  reservationHasAuthorizedDeposit,
-} from '../utils/reservationDeposit'
+import { buildNoShowDepositCopy, reservationHasAuthorizedDeposit } from '../utils/reservationDeposit'
 import { reservationStatusView } from '../utils/reservationStatusView'
 import styles from './AttendanceCheckModal.module.css'
 
@@ -21,14 +18,12 @@ interface AttendanceCheckModalProps {
   reservations: Reservation[]
   tableMeta: Record<string, { name: string; capacity: number }>
   isSavingId: string | null
-  depositCancellationHours: number | null | undefined
   onDismiss: () => void
-  onMarkAttendance: (
-    reservationId: string,
-    status: 'confirmed' | 'cancelled',
-    promotionVisitStatus?: PromotionVisitStatus,
-  ) => Promise<void>
+  onMarkAttendance: (reservationId: string, status: 'confirmed' | 'cancelled') => Promise<void>
 }
+
+/** Qué hay que confirmar antes de marcar «No vino»: la fianza o un cambio de «Asistió». */
+type PendingNoShow = { reservation: Reservation; title: string; message: string }
 
 function AttendanceCheckModal({
   isOpen,
@@ -36,11 +31,11 @@ function AttendanceCheckModal({
   reservations,
   tableMeta,
   isSavingId,
-  depositCancellationHours,
   onDismiss,
   onMarkAttendance,
 }: AttendanceCheckModalProps) {
-  const [pendingCancelReservation, setPendingCancelReservation] = useState<Reservation | null>(null)
+  const [pendingNoShow, setPendingNoShow] = useState<PendingNoShow | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
 
   const hourReservations = useMemo(
     () =>
@@ -49,63 +44,73 @@ function AttendanceCheckModal({
         .sort((a, b) => a.clientName.localeCompare(b.clientName, 'es')),
     [hour, reservations],
   )
+  const pendingCount = hourReservations.filter((item) => item.status === 'completed').length
 
-  // Escape cierra la ventana (si no está abierta la confirmación de la fianza, que tiene la suya).
+  // Al abrir, el foco va a la ventana (con teclado se empieza por ella, no por el fondo).
   useEffect(() => {
-    if (!isOpen || pendingCancelReservation) return
+    if (isOpen) dialogRef.current?.focus()
+  }, [isOpen])
+
+  // Escape cierra la ventana (si no está abierta la confirmación, que tiene la suya).
+  useEffect(() => {
+    if (!isOpen || pendingNoShow) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onDismiss()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, onDismiss, pendingCancelReservation])
+  }, [isOpen, onDismiss, pendingNoShow])
 
-  if (!isOpen && !pendingCancelReservation) {
+  if (!isOpen && !pendingNoShow) {
     return null
   }
 
   const handleDismiss = () => {
-    setPendingCancelReservation(null)
+    setPendingNoShow(null)
     onDismiss()
   }
 
-  const handleAttendanceYes = (reservation: Reservation) => {
-    const promotionVisitStatus: PromotionVisitStatus =
-      reservationHasMinimumSpendRequirement(reservation)
-        ? 'pending'
-        : reservation.promotionId
-          ? 'eligible'
-          : 'n/a'
-    void onMarkAttendance(reservation.id, 'confirmed', promotionVisitStatus)
+  // Si cuenta para la promo lo decide el servidor (con gasto mínimo, solo con el PIN).
+  const markAttended = (reservation: Reservation) => {
+    void onMarkAttendance(reservation.id, 'confirmed')
   }
 
-  const handleAttendanceNo = (reservation: Reservation) => {
+  const markNoShow = (reservation: Reservation) => {
     if (reservationHasAuthorizedDeposit(reservation)) {
-      setPendingCancelReservation(reservation)
+      setPendingNoShow({ reservation, ...buildNoShowDepositCopy(reservation) })
       return
     }
-
-    void onMarkAttendance(reservation.id, 'cancelled', 'n/a')
+    if (reservation.status === 'confirmed') {
+      // Corregir un «Asistió»: al cliente se le quitará lo ganado y contará como falta.
+      setPendingNoShow({
+        reservation,
+        title: 'Cambiar a «No vino»',
+        message: `${reservation.clientName || 'Este cliente'} quedará como que no vino: contará como falta y perderá lo que ganó por esta visita. ¿Seguro?`,
+      })
+      return
+    }
+    void onMarkAttendance(reservation.id, 'cancelled')
   }
-
-  const depositCancelCopy = pendingCancelReservation
-    ? buildDepositCancelConfirmCopy(pendingCancelReservation, depositCancellationHours)
-    : null
 
   return (
     <>
     {isOpen ? (
     <div className={styles.overlay} role="presentation">
       <div
+        ref={dialogRef}
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="attendance-title"
+        tabIndex={-1}
       >
         <header className={styles.header}>
           <div>
             <h2 id="attendance-title">Control de asistencia</h2>
-            <p className={styles.subtitle}>Reservas de las {hour}</p>
+            <p className={styles.subtitle}>
+              Reservas de las {hour}
+              {pendingCount > 0 ? ` · ${pendingCount} por marcar` : ' · todas marcadas'}
+            </p>
           </div>
           <button type="button" className={styles.closeButton} onClick={handleDismiss} aria-label="Cerrar">
             ×
@@ -119,7 +124,7 @@ function AttendanceCheckModal({
             <div className={styles.tableHead} aria-hidden="true">
               <span>Cliente</span>
               <span>Mesa</span>
-              <span>Pax</span>
+              <span>Pers.</span>
               <span>¿Asistió?</span>
             </div>
             <ul className={styles.list}>
@@ -127,17 +132,19 @@ function AttendanceCheckModal({
                 const table = tableMeta[reservation.tableId]
                 const isPending = reservation.status === 'completed'
                 const isSaving = isSavingId === reservation.id
+                const isNoShow = reservation.status === 'cancelled' && reservation.noShow === true
                 const minSpendLabel =
                   reservationHasMinimumSpendRequirement(reservation)
                   && reservation.minimumSpendCents != null
                     ? formatMinimumSpendLabel(reservation.minimumSpendCents)
                     : null
                 const verification = reservation.minSpendVerification
+                const clientName = reservation.clientName || 'Cliente'
 
                 return (
                   <li key={reservation.id} className={styles.row}>
                     <span className={styles.client}>
-                      {reservation.clientName}
+                      {clientName}
                       {minSpendLabel && (isPending || reservationNeedsMinimumSpendReview(reservation)) ? (
                         <span className={styles.minSpendHint}>{minSpendLabel}</span>
                       ) : null}
@@ -159,7 +166,8 @@ function AttendanceCheckModal({
                             type="button"
                             className={styles.yesButton}
                             disabled={Boolean(isSavingId)}
-                            onClick={() => handleAttendanceYes(reservation)}
+                            onClick={() => markAttended(reservation)}
+                            aria-label={`${clientName}: asistió`}
                           >
                             {isSaving ? '…' : 'Sí'}
                           </button>
@@ -167,24 +175,39 @@ function AttendanceCheckModal({
                             type="button"
                             className={styles.noButton}
                             disabled={Boolean(isSavingId)}
-                            onClick={() => handleAttendanceNo(reservation)}
+                            onClick={() => markNoShow(reservation)}
+                            aria-label={`${clientName}: no vino`}
                           >
                             {isSaving ? '…' : 'No'}
                           </button>
                         </>
-                      ) : reservation.status === 'confirmed' ? (
-                        <span className={styles.resultYes}>
-                          Asistió
-                          {verification
-                            ? verification.meetsMinimumSpend
-                              ? ' · Mínimo OK'
-                              : ' · Sin mínimo'
-                            : reservationNeedsMinimumSpendReview(reservation)
-                              ? ' · Verificar en app'
+                      ) : reservation.status === 'confirmed' || isNoShow ? (
+                        <>
+                          <span className={reservation.status === 'confirmed' ? styles.resultYes : styles.resultNo}>
+                            {reservation.status === 'confirmed' ? 'Asistió' : 'No vino'}
+                            {reservation.status === 'confirmed'
+                              ? verification
+                                ? verification.meetsMinimumSpend
+                                  ? ' · Mínimo OK'
+                                  : ' · Sin mínimo'
+                                : reservationNeedsMinimumSpendReview(reservation)
+                                  ? ' · Verificar en app'
+                                  : ''
                               : ''}
-                        </span>
+                          </span>
+                          {/* Para corregir un error al pasar lista. */}
+                          <button
+                            type="button"
+                            className={styles.changeButton}
+                            disabled={Boolean(isSavingId)}
+                            onClick={() => (reservation.status === 'confirmed' ? markNoShow(reservation) : markAttended(reservation))}
+                            aria-label={`${clientName}: cambiar a ${reservation.status === 'confirmed' ? '«No vino»' : '«Asistió»'}`}
+                          >
+                            {isSaving ? '…' : 'Cambiar'}
+                          </button>
+                        </>
                       ) : (
-                        // «No vino» o «Cancelada» (si la canceló el cliente o el local), como en el resto del panel.
+                        // Cancelada (por el cliente o por el local): no se pasa lista.
                         <span className={styles.resultNo}>{reservationStatusView(reservation).label}</span>
                       )}
                     </div>
@@ -197,7 +220,7 @@ function AttendanceCheckModal({
 
         <footer className={styles.footer}>
           <button type="button" className={styles.laterButton} onClick={handleDismiss}>
-            Más tarde
+            {pendingCount > 0 ? 'Más tarde' : 'Listo'}
           </button>
         </footer>
       </div>
@@ -205,24 +228,24 @@ function AttendanceCheckModal({
     ) : null}
 
     <ConfirmDialog
-      isOpen={Boolean(pendingCancelReservation && depositCancelCopy)}
-      title={depositCancelCopy?.title ?? 'Reserva con fianza'}
-      message={depositCancelCopy?.message ?? ''}
-      confirmLabel="Sí, cancelar"
+      isOpen={Boolean(pendingNoShow)}
+      title={pendingNoShow?.title ?? ''}
+      message={pendingNoShow?.message ?? ''}
+      confirmLabel="Sí, no vino"
       cancelLabel="Volver"
       variant="danger"
       elevated
-      isLoading={Boolean(isSavingId && pendingCancelReservation?.id === isSavingId)}
+      isLoading={Boolean(isSavingId && pendingNoShow?.reservation.id === isSavingId)}
       onConfirm={() => {
-        if (!pendingCancelReservation) {
+        if (!pendingNoShow) {
           return
         }
 
-        const reservationId = pendingCancelReservation.id
-        setPendingCancelReservation(null)
-        void onMarkAttendance(reservationId, 'cancelled', 'n/a')
+        const reservationId = pendingNoShow.reservation.id
+        setPendingNoShow(null)
+        void onMarkAttendance(reservationId, 'cancelled')
       }}
-      onCancel={() => setPendingCancelReservation(null)}
+      onCancel={() => setPendingNoShow(null)}
     />
     </>
   )

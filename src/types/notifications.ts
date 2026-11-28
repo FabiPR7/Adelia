@@ -5,6 +5,7 @@ export type NotificationType =
   | 'reservation_cancelled_by_client'
   | 'reservation_cancelled_by_restaurant'
   | 'reservation_reminder_1h'
+  | 'reservation_rescheduled'
   | 'reservation_review_prompt'
   | 'promotion_ready_to_verify'
   | 'promotion_ready_to_claim'

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import { useCompanyNotifications } from '../../hooks/useCompanyNotifications'
 import { useNewReservationNotice } from '../../hooks/useNewReservationNotice'
 import { getReservationsByCompany, getTablesByCompany } from '../../services/firestore'
+import { COMPANY_REVIEW_PAGE_SIZE } from '../../services/firestoreQuery'
 import { getCompanyPromotions } from '../../services/promotions'
 import { getCompanyReviews } from '../../services/companyReviews'
 import type { CompanyTab, Reservation, RestaurantTable } from '../../types'
@@ -34,6 +36,9 @@ function addDays(date: Date, days: number): Date {
 
 /** Al volver a la pestaña tras un rato, se recarga por si algo cambió. */
 const STALE_AFTER_MS = 10 * 60_000
+
+/** Avisos que salen en «Actividad reciente» (los de juego, liga… no). */
+const ACTIVITY_TYPES = new Set(['reservation_new', 'reservation_cancelled_by_client', 'review_received'])
 
 function sameDay(a: Date, b: Date): boolean {
   return a.toDateString() === b.toDateString()
@@ -79,11 +84,13 @@ function delta(
 /** Portada del panel: el servicio de hoy, cómo va la semana y lo que necesita atención. */
 function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHomeProps) {
   const { company } = useAuth()
+  const { notifications } = useCompanyNotifications()
   const [reservations, setReservations] = useState<Reservation[]>([])
-  const [tables, setTables] = useState<RestaurantTable[]>([])
-  const [promotions, setPromotions] = useState<CompanyPromotion[]>([])
-  const [reviews, setReviews] = useState<CompanyReview[]>([])
-  const [loading, setLoading] = useState(true)
+  // null = no se pudo cargar (no es lo mismo que «no tienes ninguna»).
+  const [tables, setTables] = useState<RestaurantTable[] | null>([])
+  const [promotions, setPromotions] = useState<CompanyPromotion[] | null>([])
+  const [reviews, setReviews] = useState<CompanyReview[] | null>([])
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   // La hora avanza sola (si se deja abierto todo el servicio, «Por marcar» y el día cambian).
   const [now, setNow] = useState(() => new Date())
@@ -115,15 +122,15 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
   useEffect(() => {
     let cancelled = false
     const today = startOfDay(new Date())
-    const from = addDays(today, -13)
-    const to = addDays(today, 8)
-    // Solo la primera vez se enseña el esqueleto; al recargar se cambia sin parpadeo.
-    if (reloadKey === 0) setLoading(true)
+    // Lo justo: el mismo día de la semana pasada (−7) y hasta el domingo (+6).
+    // Antes se leían 21 días.
+    const from = addDays(today, -7)
+    const to = addDays(today, 7)
     void Promise.all([
       getReservationsByCompany(companyId, { from, to, skipCache: reloadKey > 0 }),
-      getTablesByCompany(companyId).catch(() => [] as RestaurantTable[]),
-      getCompanyPromotions(companyId).catch(() => [] as CompanyPromotion[]),
-      getCompanyReviews(companyId).catch(() => [] as CompanyReview[]),
+      getTablesByCompany(companyId).catch(() => null),
+      getCompanyPromotions(companyId).catch(() => null),
+      getCompanyReviews(companyId).catch(() => null),
     ])
       .then(([reservationRows, tableRows, promotionRows, reviewRows]) => {
         if (cancelled) return
@@ -132,17 +139,18 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
         setPromotions(promotionRows)
         setReviews(reviewRows)
         setError(null)
+        setLoadedFor(companyId)
       })
       .catch(() => {
-        if (!cancelled) setError('No se pudieron cargar los datos.')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setError('No se pudieron cargar las reservas.')
       })
     return () => {
       cancelled = true
     }
   }, [companyId, reloadKey, dayKey])
+
+  // Esqueleto solo la primera vez (o al cambiar de local); al recargar se cambia sin parpadeo.
+  const loading = loadedFor !== companyId && !error
 
   const data = useMemo(() => {
     const today = startOfDay(now)
@@ -157,8 +165,9 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
 
     const guestsToday = todayActive.reduce((sum, row) => sum + (row.pax || 0), 0)
     const guestsLastWeek = lastWeekRows.reduce((sum, row) => sum + (row.pax || 0), 0)
-    // Las reservas sin mesa asignada no ocupan ninguna mesa.
-    const tablesUsedToday = new Set(todayActive.map((row) => row.tableId).filter(Boolean)).size
+    // Solo mesas que siguen existiendo (una borrada salía como «5 / 4»).
+    const tableIds = new Set((tables ?? []).map((table) => table.id))
+    const tablesUsedToday = new Set(todayActive.map((row) => row.tableId).filter((id) => tableIds.has(id))).size
 
     const weekAgo = addDays(today, -6)
     // Faltas sobre las reservas que ya han pasado (no sobre las de esta noche ni las canceladas).
@@ -188,7 +197,7 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
     const weekMax = Math.max(1, ...week.map((day) => day.count))
     const weekTotal = week.reduce((sum, day) => sum + day.count, 0)
 
-    const activePromotions = promotions
+    const activePromotions = (promotions ?? [])
       .filter((promo) => promo.active)
       .map((promo) => ({
         id: promo.id,
@@ -197,14 +206,17 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
         max: promo.maxRedemptions,
       }))
 
-    const unanswered = reviews.filter((review) => !review.ownerReply)
+    const reviewRows = reviews ?? []
+    const unanswered = reviewRows.filter((review) => !review.ownerReply)
+    // Solo se cargan las últimas: si se llega al tope, se dice que son «de las últimas».
+    const unansweredOfRecent = reviewRows.length >= COMPANY_REVIEW_PAGE_SIZE
     // Media y total del local (contadores guardados): las reseñas cargadas son solo las últimas.
     const storedCount = company?.reviewCount ?? 0
-    const reviewCount = storedCount > 0 ? storedCount : reviews.length
+    const reviewCount = storedCount > 0 ? storedCount : reviewRows.length
     const average = storedCount > 0 && company?.reviewRatingSum
       ? company.reviewRatingSum / storedCount
-      : reviews.length
-        ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+      : reviewRows.length
+        ? reviewRows.reduce((sum, review) => sum + review.rating, 0) / reviewRows.length
         : null
 
     const attention: Array<{ id: string; title: string; body: string; tone: 'danger' | 'warn' | 'info'; tab: CompanyTab }> = []
@@ -217,7 +229,7 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
         tab: 'reservations',
       })
     }
-    if (tables.length === 0) {
+    if (tables && tables.length === 0) {
       attention.push({
         id: 'tables',
         title: 'Aún no tienes mesas',
@@ -229,7 +241,7 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
     if (unanswered.length > 0) {
       attention.push({
         id: 'reviews',
-        title: `${unanswered.length} ${unanswered.length === 1 ? 'reseña sin responder' : 'reseñas sin responder'}`,
+        title: `${unanswered.length} ${unanswered.length === 1 ? 'reseña sin responder' : 'reseñas sin responder'}${unansweredOfRecent ? ` de las ${COMPANY_REVIEW_PAGE_SIZE} últimas` : ''}`,
         body: 'Responder mejora tu valoración y la confianza de nuevos clientes.',
         tone: 'warn',
         tab: 'clients-reviews',
@@ -247,19 +259,13 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
       }
     }
 
-    const activity = [
-      ...reservations.map((row) => ({
-        id: `r-${row.id}`,
-        at: row.createdAt,
-        text: `${row.clientName || 'Un cliente'} reservó para ${row.pax} · ${row.startTime.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })} a las ${timeLabel(row.startTime)}`,
-      })),
-      ...reviews.map((review) => ({
-        id: `v-${review.id}`,
-        at: review.createdAt,
-        text: `Nueva reseña de ${review.customerName || 'un cliente'} · ${review.rating} ★`,
-      })),
-    ]
-      .filter((item) => item.at instanceof Date && !Number.isNaN(item.at.getTime()))
+    // De los avisos del local (ya cargados para la campana: ninguna lectura más).
+    // Antes salía de las reservas de estas dos semanas, así que no aparecían las
+    // hechas hoy para dentro de un mes, ni las cancelaciones.
+    const activity = notifications
+      .filter((item) => ACTIVITY_TYPES.has(item.type))
+      .map((item) => ({ id: item.id, at: new Date(item.createdAt), text: item.body || item.title }))
+      .filter((item) => !Number.isNaN(item.at.getTime()))
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .slice(0, 6)
 
@@ -281,14 +287,14 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
       activePromotions,
       unanswered,
       average,
-      latestReviews: [...reviews].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 2),
+      latestReviews: [...reviewRows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 2),
       attention,
       activity,
     }
-  }, [company?.reviewCount, company?.reviewRatingSum, now, promotions, reservations, reviews, tables])
+  }, [company?.reviewCount, company?.reviewRatingSum, notifications, now, promotions, reservations, reviews, tables])
 
   const tableName = useMemo(() => {
-    const map = new Map(tables.map((table) => [table.id, table.name]))
+    const map = new Map((tables ?? []).map((table) => [table.id, table.name]))
     return (id: string) => map.get(id) ?? '—'
   }, [tables])
 
@@ -302,8 +308,30 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
     else onOpenTab('reservations')
   }
 
-  const firstName = (company?.name ?? '').trim()
+  const companyName = (company?.name ?? '').trim()
   const dateLabel = now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+
+  // Primera carga fallida: solo el error y «Reintentar» (no una portada llena de ceros).
+  if (error && loadedFor !== companyId) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.error} role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            onClick={() => {
+              // Se vuelve al esqueleto mientras se intenta de nuevo (si no, no se notaba nada).
+              setError(null)
+              setReloadKey((key) => key + 1)
+            }}
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (loading) {
     return (
@@ -321,7 +349,7 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
     <div className={styles.page}>
       <header className={styles.header}>
         <div>
-          <h1 className={styles.title}>{greeting(now)}{firstName ? `, ${firstName}` : ''}</h1>
+          <h1 className={styles.title}>{greeting(now)}{companyName ? `, ${companyName}` : ''}</h1>
           <p className={styles.subtitle}>
             <span className={styles.capitalize}>{dateLabel}</span> · {data.todayActive.length}{' '}
             {data.todayActive.length === 1 ? 'reserva' : 'reservas'} hoy
@@ -380,10 +408,14 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
           <span className={styles.kpiLabel}>Mesas reservadas hoy</span>
           <span className={styles.kpiValue}>
             {data.tablesUsedToday}
-            <span className={styles.kpiOf}> / {tables.length}</span>
+            <span className={styles.kpiOf}> / {tables ? tables.length : '—'}</span>
           </span>
           <span className={styles.kpiDelta}>
-            {tables.length > 0 ? `${Math.round((data.tablesUsedToday / tables.length) * 100)} % de tus mesas` : 'Añade mesas para recibir reservas'}
+            {!tables
+              ? 'No se pudieron cargar tus mesas'
+              : tables.length > 0
+                ? `${Math.round((data.tablesUsedToday / tables.length) * 100)} % de tus mesas`
+                : 'Añade mesas para recibir reservas'}
           </span>
         </section>
         <section className={styles.kpi}>
@@ -433,9 +465,12 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
                 <tbody>
                   {data.todayRows.map((row) => {
                     const status = reservationStatusView(row, now.getTime())
+                    // Fianza solo si está en la tarjeta (o ya cobrada): una fallida o devuelta no cuenta.
+                    const hasDeposit = Boolean(row.depositAmountCents)
+                      && (row.depositStatus === 'authorized' || row.depositStatus === 'captured')
                     const tags = [
                       row.promotionId ? 'Promo' : '',
-                      row.depositAmountCents ? `Fianza ${formatNumber((row.depositAmountCents / 100))} €` : '',
+                      hasDeposit ? `Fianza ${formatNumber((row.depositAmountCents ?? 0) / 100)} €` : '',
                       row.customerUid ? '' : 'Sin cuenta',
                     ].filter(Boolean)
                     return (
@@ -518,7 +553,9 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
             <h2 className={styles.cardTitle}>Promociones activas</h2>
             <button type="button" className={styles.linkButton} onClick={() => onOpenTab('clients-promotions')}>Gestionar</button>
           </div>
-          {data.activePromotions.length === 0 ? (
+          {promotions === null ? (
+            <p className={styles.allGood}>No se pudieron cargar tus promociones.</p>
+          ) : data.activePromotions.length === 0 ? (
             <p className={styles.allGood}>No tienes promociones activas.</p>
           ) : (
             <ul className={styles.promoList}>
@@ -566,7 +603,9 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
                 : 'Sin reseñas'}
             </span>
           </div>
-          {data.latestReviews.length === 0 ? (
+          {reviews === null ? (
+            <p className={styles.allGood}>No se pudieron cargar tus reseñas.</p>
+          ) : data.latestReviews.length === 0 ? (
             <p className={styles.allGood}>Cuando tus clientes opinen, aparecerán aquí.</p>
           ) : (
             <ul className={styles.reviewList}>

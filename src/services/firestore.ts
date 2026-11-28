@@ -40,7 +40,7 @@ import {
   assertReservationSlotValid,
   computeReservationCountsByMonth as computeReservationCountsByMonthUtil,
 } from '../utils/reservationSlots'
-import { combineDateAndTime, dateToIsoDate, defaultSchedule, generateUuid, isSameDay } from '../utils/helpers'
+import { combineDateAndTime, dateToIsoDate, defaultSchedule, isSameDay } from '../utils/helpers'
 import {
   filterDemoReservations,
   getDemoCompany,
@@ -1070,16 +1070,9 @@ export async function getReservationsByCompany(
   const maxRows = Math.min(options?.limitCount ?? cap, cap)
   constraints.push(limit(maxRows))
 
-  let snapshot
-  try {
-    snapshot = await getDocs(query(collection(db, 'reservations'), ...constraints))
-  } catch {
-    snapshot = await getDocs(query(
-      collection(db, 'reservations'),
-      where('companyId', '==', companyId),
-      limit(maxRows),
-    ))
-  }
+  // Sin plan B: antes, si fallaba, se leían reservas cualquiera del local y la
+  // pantalla enseñaba días vacíos como si no hubiera reservas. Mejor un error con «Reintentar».
+  const snapshot = await getDocs(query(collection(db, 'reservations'), ...constraints))
 
   let rows = snapshot.docs.map((item) => mapReservation(item.id, item.data()))
   if (options?.from || options?.to || emailKey) {
@@ -1284,7 +1277,8 @@ export async function createReservation(
           endTime,
           status: bookingStatus,
           notes: '',
-          cancelToken: generateUuid(),
+          // El enlace de cancelar del cliente lo crea el servidor; aquí no hace falta.
+          cancelToken: '',
           createdAt: new Date(),
         }
       }
@@ -1309,7 +1303,7 @@ export async function updateReservation(
   durationMinutes: number,
   schedule: Company['schedule'],
   cachedDayReservations?: Reservation[],
-): Promise<Reservation> {
+): Promise<Reservation & { warning?: string }> {
   rejectIfDemoCompanyWrite(companyId)
   const dayReservations =
     cachedDayReservations ?? (await getReservationsForDate(companyId, date))
@@ -1331,7 +1325,7 @@ export async function updateReservation(
   const clientEmail = form.clientEmail.trim().toLowerCase()
 
   // Por la API: el servidor vuelve a comprobar la mesa y el hueco antes de guardar.
-  await callCompanyApi(
+  const saved = await callCompanyApi<{ clientEmail?: string; endTime?: string; warning?: string }>(
     reservationApiPath(companyId, reservationId),
     'PUT',
     {
@@ -1351,19 +1345,23 @@ export async function updateReservation(
   invalidateCompanyReservationCache(companyId)
 
   return {
+    ...(existing ?? {}),
     id: reservationId,
     companyId,
     tableId: form.tableId,
     clientName: form.clientName.trim(),
-    clientEmail,
+    // Con cuenta de Adelia el servidor guarda el correo de su cuenta.
+    clientEmail: saved.clientEmail ?? clientEmail,
     clientPhone: form.clientPhone.trim(),
     pax: form.pax,
     startTime,
-    endTime,
+    endTime: saved.endTime ? new Date(saved.endTime) : endTime,
     status: form.status,
+    ...(form.status === 'cancelled' ? { cancelledBy: 'restaurant' as const, noShow: false } : {}),
     notes: existing?.notes ?? '',
     cancelToken: existing?.cancelToken ?? '',
     createdAt: existing?.createdAt ?? new Date(),
+    ...(saved.warning ? { warning: saved.warning } : {}),
   }
 }
 
@@ -1385,19 +1383,21 @@ export async function updateReservationStatus(
   reservationId: string,
   status: 'confirmed' | 'cancelled',
   options?: { companyId?: string },
-): Promise<void> {
+): Promise<{ warning?: string }> {
   rejectIfDemoCompanyWrite()
-  // Por la API: «no asistió» cuenta como ausencia del cliente (lo pone el servidor).
+  // Por la API: «no asistió» cuenta como ausencia del cliente (lo pone el servidor),
+  // y la fianza se cobra o se devuelve allí mismo.
   // Los correos y avisos al cliente los mandan los disparadores al cambiar el estado:
   // pedirlos también desde aquí los duplicaba.
   const companyId = options?.companyId ?? await reservationCompanyId(reservationId)
-  await callCompanyApi(
+  const result = await callCompanyApi<{ warning?: string }>(
     reservationApiPath(companyId, reservationId, '/status'),
     'PATCH',
     { status },
     'No se pudo cambiar el estado de la reserva.',
   )
   invalidateCompanyReservationCache()
+  return { warning: result.warning }
 }
 
 /**
@@ -1405,11 +1405,21 @@ export async function updateReservationStatus(
  * el cliente) y los avisos al cliente y a sus invitados salen del disparador,
  * como en cualquier cancelación.
  */
-export async function cancelReservationByRestaurant(reservationId: string, knownCompanyId?: string): Promise<void> {
+export async function cancelReservationByRestaurant(
+  reservationId: string,
+  knownCompanyId?: string,
+): Promise<{ warning?: string }> {
   rejectIfDemoCompanyWrite()
   const companyId = knownCompanyId ?? await reservationCompanyId(reservationId)
-  await callCompanyApi(reservationApiPath(companyId, reservationId, '/cancel'), 'POST', {}, 'No se pudo cancelar la reserva.')
+  // El servidor también devuelve la fianza, si la hay.
+  const result = await callCompanyApi<{ warning?: string }>(
+    reservationApiPath(companyId, reservationId, '/cancel'),
+    'POST',
+    {},
+    'No se pudo cancelar la reserva.',
+  )
   invalidateCompanyReservationCache()
+  return { warning: result.warning }
 }
 
 export async function getReservationCountsByMonth(

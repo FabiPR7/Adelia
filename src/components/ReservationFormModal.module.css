@@ -292,3 +292,18 @@
   font-weight: 600;
   color: var(--color-error, #b42318);
 }
+
+/* Por qué un campo no se puede cambiar (sin tono de error). */
+.fieldNote {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.clientGrid input[readonly] {
+  background: var(--color-cream);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}

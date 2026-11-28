@@ -51,6 +51,10 @@ export interface BusinessRules {
   /** «Comer ahora»: locales sin horario propio se enseñan (avisando) solo entre estas horas. */
   nowUnknownFromHour: number
   nowUnknownToHour: number
+  /** Pasar lista: se puede marcar «Asistió» o «No vino» desde estos minutos antes de la hora. */
+  attendanceEarlyMinutes: number
+  /** Pasar lista: hasta estos días después de la reserva (luego ya no se castiga ni premia). */
+  attendanceMaxDays: number
 }
 
 export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
@@ -85,6 +89,8 @@ export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
   nowMissedMinutes: 15,
   nowUnknownFromHour: 8,
   nowUnknownToHour: 24,
+  attendanceEarlyMinutes: 15,
+  attendanceMaxDays: 7,
 }
 
 const CACHE_MS = 5 * 60 * 1000
@@ -152,6 +158,8 @@ export function parseBusinessRules(data: Record<string, unknown> | undefined): B
     nowUnknownFromHour: Math.min(23, nonNegativeInt(d.nowUnknownFromHour) ?? base.nowUnknownFromHour),
     nowUnknownToHour: Math.min(24, positiveInt(d.nowUnknownToHour) ?? base.nowUnknownToHour),
     nowMissedMinutes: Math.min(60, positiveInt(d.nowMissedMinutes) ?? base.nowMissedMinutes),
+    attendanceEarlyMinutes: Math.min(120, nonNegativeInt(d.attendanceEarlyMinutes) ?? base.attendanceEarlyMinutes),
+    attendanceMaxDays: Math.min(60, positiveInt(d.attendanceMaxDays) ?? base.attendanceMaxDays),
   }
 }
 

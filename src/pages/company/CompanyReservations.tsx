@@ -21,10 +21,9 @@ import {
   updateReservationStatus,
 } from '../../services/firestore'
 import { monthBounds } from '../../services/firestoreQuery'
-import { syncReservationDeposit } from '../../services/reservationDepositApi'
 import { pingCompanyGamification } from '../../services/companyGamification'
 import { companyAcceptsReservations } from '../../data/companyReservationMode'
-import type { PromotionVisitStatus, Reservation, ReservationFormData } from '../../types'
+import type { Reservation, ReservationFormData } from '../../types'
 import type { RestaurantTable } from '../../types'
 import {
   dateToTimeInput,
@@ -34,7 +33,7 @@ import {
   isReservationStartInPast,
 } from '../../utils/helpers'
 import {
-  buildDepositCancelConfirmCopy,
+  buildRestaurantCancelDepositCopy,
   reservationHasAuthorizedDeposit,
 } from '../../utils/reservationDeposit'
 import styles from './CompanyReservations.module.css'
@@ -90,7 +89,6 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
 
   const durationMinutes = company?.timeSlotMinutes ?? 120
   const acceptsReservations = companyAcceptsReservations(company?.reservationMode)
-  const depositCancellationHours = company?.depositCancellationHours ?? null
 
   const reservations = useMemo(
     () => filterReservationsForDate(allReservations, selectedDate),
@@ -174,41 +172,36 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
   // Reserva nueva o cancelada por un cliente (aviso en directo): se actualiza sola.
   useNewReservationNotice(() => void loadData(true))
 
+  // Calendario del móvil: al abrirlo se empieza en el mes del día elegido (que ya
+  // está cargado); solo se lee otro mes si se pasa a él. Antes se leía el mes dos veces.
+  const openCalendar = () => {
+    setCalendarViewDate(selectedDate)
+    setCalendarReservations(allReservations)
+    setCalendarOpen(true)
+  }
+
+  const calendarMonthKey = `${calendarViewDate.getFullYear()}-${calendarViewDate.getMonth()}`
   useEffect(() => {
-    if (!calendarOpen) {
+    if (!calendarOpen || calendarMonthKey === selectedMonthKey) {
       return
     }
+    let stale = false
     const range = monthBounds(calendarViewDate)
     void getReservationsByCompany(companyId, { from: range.start, to: range.end })
-      .then(setCalendarReservations)
+      .then((rows) => {
+        // Si se ha pasado de mes otra vez mientras cargaba, no se pisa.
+        if (!stale) setCalendarReservations(rows)
+      })
       .catch(() => undefined)
-  }, [calendarOpen, calendarViewDate, companyId])
-
-  useEffect(() => {
-    if (calendarOpen) {
-      setCalendarViewDate(selectedDate)
+    return () => {
+      stale = true
     }
-  }, [calendarOpen, selectedDate])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calendarOpen, calendarMonthKey, companyId, selectedMonthKey])
 
   useEffect(() => {
     setAttendanceHour(null)
   }, [selectedDate])
-
-  useEffect(() => {
-    if (!attendanceHour) {
-      return
-    }
-
-    const hasPending = reservations.some(
-      (reservation) =>
-        reservation.status === 'completed' &&
-        dateToTimeInput(reservation.startTime) === attendanceHour,
-    )
-
-    if (!hasPending) {
-      setAttendanceHour(null)
-    }
-  }, [attendanceHour, reservations])
 
   const handleDismissAttendance = () => {
     setAttendanceHour(null)
@@ -265,27 +258,17 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
     if (!reservationToDelete) {
       return
     }
-    // Con fianza hay que pasar por Editar → Cancelar, que gestiona la devolución:
-    // se abre directamente (antes se cerraba sin hacer nada ni decir por qué).
-    if (reservationHasAuthorizedDeposit(reservationToDelete)) {
-      const withDeposit = reservationToDelete
-      setReservationToDelete(null)
-      setError('Esta reserva tiene fianza: elige «Cancelada» en el estado y guarda para gestionar la devolución.')
-      setEditingReservation(withDeposit)
-      setModalOpen(true)
-      return
-    }
-
     setIsDeleting(true)
     setError(null)
 
     try {
-      // Se cancela (con aviso al cliente), no se borra.
-      await cancelReservationByRestaurant(reservationToDelete.id, companyId)
+      // Se cancela (con aviso al cliente), no se borra. Si hay fianza, el servidor la devuelve.
+      const { warning } = await cancelReservationByRestaurant(reservationToDelete.id, companyId)
+      if (warning) setError(warning)
       setReservationToDelete(null)
       setAllReservations((current) =>
         current.map((reservation) => (reservation.id === reservationToDelete.id
-          ? { ...reservation, status: 'cancelled' as const }
+          ? { ...reservation, status: 'cancelled' as const, cancelledBy: 'restaurant' as const, noShow: false }
           : reservation)),
       )
     } catch (err) {
@@ -311,7 +294,6 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
     setError(null)
 
     const schedule = company?.schedule ?? defaultSchedule()
-    const previousStatus = editingReservation?.status
 
     try {
       if (editingReservation) {
@@ -325,24 +307,15 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
           reservations,
         )
 
-        if (form.status === 'cancelled' && previousStatus !== 'cancelled' && editingReservation && reservationHasAuthorizedDeposit(editingReservation)) {
-          try {
-            await syncReservationDeposit(companyId, updated.id, 'cancelled')
-          } catch (depositError) {
-            console.error('Deposit sync error:', depositError)
-            setError(
-              depositError instanceof Error
-                ? depositError.message
-                : 'La reserva se actualizó, pero no se pudo gestionar la fianza.',
-            )
-          }
-        }
+        // La fianza (si la cancela) la devuelve el servidor; solo se avisa si falló.
+        const { warning, ...saved } = updated
+        if (warning) setError(warning)
 
         setAllReservations((current) =>
           sortReservations(
             current.map((reservation) =>
-              reservation.id === updated.id
-                ? { ...reservation, ...updated }
+              reservation.id === saved.id
+                ? { ...reservation, ...saved }
                 : reservation,
             ),
           ),
@@ -358,10 +331,6 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
         )
 
         setAllReservations((current) => sortReservations([...current, created]))
-      }
-
-      if (form.status === 'confirmed') {
-        pingCompanyGamification()
       }
 
       setModalOpen(false)
@@ -391,29 +360,14 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
   const handleMarkAttendance = async (
     reservationId: string,
     status: 'confirmed' | 'cancelled',
-    promotionVisitStatus?: PromotionVisitStatus,
   ) => {
     setAttendanceSavingId(reservationId)
     setError(null)
 
     try {
-      await updateReservationStatus(
-        reservationId,
-        status,
-        { companyId },
-      )
-
-      const marked = allReservations.find((reservation) => reservation.id === reservationId)
-      if (marked && reservationHasAuthorizedDeposit(marked)) try {
-        await syncReservationDeposit(companyId, reservationId, status)
-      } catch (depositError) {
-        console.error('Deposit sync error:', depositError)
-        setError(
-          depositError instanceof Error
-            ? depositError.message
-            : 'La reserva se actualizó, pero no se pudo gestionar la fianza.',
-        )
-      }
+      // La fianza la cobra o la devuelve el servidor en la misma llamada.
+      const { warning } = await updateReservationStatus(reservationId, status, { companyId })
+      if (warning) setError(warning)
 
       setAllReservations((current) =>
         sortReservations(
@@ -422,11 +376,10 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
               ? {
                   ...reservation,
                   status,
-                  // «No vino» (desde el control de asistencia): se ve como «No vino» sin recargar.
-                  ...(status === 'cancelled' ? { noShow: true } : {}),
-                  ...(promotionVisitStatus
-                    ? { promotionVisitStatus }
-                    : {}),
+                  // Se ve «No vino» o «Asistió» sin recargar (también al corregir un error).
+                  ...(status === 'cancelled'
+                    ? { noShow: true, cancelledBy: 'restaurant' as const }
+                    : { noShow: false, cancelledBy: null }),
                 }
               : reservation,
           ),
@@ -468,7 +421,7 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
             <button
               type="button"
               className={styles.iconButton}
-              onClick={() => setCalendarOpen(true)}
+              onClick={openCalendar}
               aria-label="Abrir calendario"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -517,7 +470,7 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
         </div>
       </section>
 
-      {error && <div className={styles.error}>{error}</div>}
+      {error && <div className={styles.error} role="alert">{error}</div>}
       {!acceptsReservations ? (
         <div className={styles.modeNotice}>
           Este local está en modo sin reservas. No se pueden crear reservas nuevas desde Adelia.
@@ -525,8 +478,8 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
         </div>
       ) : isPastDay ? (
         <div className={styles.modeNotice}>
-          Estás viendo un día anterior. No se pueden crear ni editar reservas pasadas.
-          Si te falta marcar a un cliente, usa el control de asistencia para confirmar o cancelar.
+          Estás viendo un día anterior: las reservas pasadas no se editan.
+          Para marcar si un cliente vino (o corregirlo), usa el control de asistencia por hora.
         </div>
       ) : null}
 
@@ -566,7 +519,9 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
               tables={tables}
               onOpen={demo ? undefined : (reservation) => {
                 const hour = dateToTimeInput(reservation.startTime)
-                if (reservation.status === 'completed' && isReservationStartInPast(selectedDate, hour)) {
+                // Pasada: se abre su hora en el control de asistencia (para marcar o
+                // corregir). Antes, si ya estaba marcada, el clic no hacía nada.
+                if (isReservationStartInPast(selectedDate, hour)) {
                   handleOpenAttendance(hour)
                 } else {
                   handleOpenEdit(reservation)
@@ -622,7 +577,6 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
         dayReservations={reservations}
         reservation={editingReservation}
         isSaving={isSaving}
-        depositCancellationHours={depositCancellationHours}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
       />
@@ -633,7 +587,6 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
         reservations={reservations}
         tableMeta={tableMeta}
         isSavingId={attendanceSavingId}
-        depositCancellationHours={depositCancellationHours}
         onDismiss={handleDismissAttendance}
         onMarkAttendance={handleMarkAttendance}
       />
@@ -643,7 +596,7 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
         title="Reserva con fianza"
         message={
           editingReservation
-            ? buildDepositCancelConfirmCopy(editingReservation, depositCancellationHours).message
+            ? buildRestaurantCancelDepositCopy(editingReservation).message
             : ''
         }
         confirmLabel="Sí, cancelar"
@@ -667,7 +620,7 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
         isOpen={Boolean(reservationToDelete)}
         title="Cancelar reserva"
         message={reservationToDelete && reservationHasAuthorizedDeposit(reservationToDelete)
-          ? 'Esta reserva tiene fianza: cancélala desde Editar para gestionar la devolución.'
+          ? `${buildRestaurantCancelDepositCopy(reservationToDelete).message} Se avisará al cliente (y a sus invitados).`
           : 'Se avisará al cliente (y a sus invitados) de que has cancelado la reserva. No pierde XP por ello.'}
         confirmLabel="Sí, cancelar"
         cancelLabel="Volver"

@@ -40,6 +40,7 @@
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.12s ease;
 }
 
 .iconButton:hover {
@@ -91,6 +92,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
 }
 
 .todayButton:hover {
@@ -109,6 +111,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
 }
 
 .refreshButton:hover:not(:disabled) {
@@ -175,10 +178,20 @@
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
+  /* La transición va en el estado normal: así también se suaviza al salir el ratón. */
+  transition: opacity 0.15s ease, transform 0.12s ease;
 }
 
 .primaryButton:hover {
   opacity: 0.92;
+}
+
+/* Al pulsar, el botón «se hunde» un poco: se nota que ha respondido. */
+.iconButton:active,
+.todayButton:active,
+.refreshButton:active:not(:disabled),
+.primaryButton:active {
+  transform: translateY(1px);
 }
 
 .layout {
@@ -237,6 +250,18 @@
 
   .refreshButton {
     padding: 0.5rem 0.65rem;
+    min-height: 44px;
+  }
+
+  /* En el móvil, flechas y calendario a 44 px: fáciles de acertar con el dedo. */
+  .iconButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .todayButton,
+  .primaryButton {
+    min-height: 44px;
   }
 
   .calendarOverlay {
@@ -292,7 +317,7 @@
 
 .viewToggleActive {
   background: var(--tone-pill, var(--color-text));
-  color: #ffffff;
+  color: var(--color-white);
   font-weight: 600;
 }
 
@@ -300,4 +325,17 @@
 .viewToggleActive:focus-visible {
   outline: 2px solid var(--color-accent-strong);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconButton,
+  .todayButton,
+  .refreshButton,
+  .primaryButton {
+    transition: none;
+  }
+
+  .refreshIconSpinning {
+    animation-duration: 2s;
+  }
 }

@@ -1,7 +1,6 @@
 import { Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { occupyingReservation } from '../reservationSlots.ts'
-import { madridDayRange } from '../utils/madridDateTime.ts'
 
 export class SlotUnavailableError extends Error {
   constructor(message = 'Esa mesa ya está reservada a esa hora.') {
@@ -10,8 +9,22 @@ export class SlotUnavailableError extends Error {
   }
 }
 
-function dayBounds(date: Date) {
-  return madridDayRange(date)
+/** Ninguna reserva dura más que esto: así basta mirar las que empiezan en esa franja. */
+const MAX_RESERVATION_MS = 12 * 60 * 60 * 1000
+
+/**
+ * Reservas de esa mesa que pueden pisar el hueco: las que empiezan antes de que
+ * acabe y no más de 12 h antes de que empiece. Antes se miraba el día entero y
+ * no se veían las de la noche anterior que pasaban de medianoche.
+ */
+function overlapCandidates(companyId: string, tableId: string, startTime: Date, endTime: Date) {
+  return adminDb
+    .collection('reservations')
+    .where('companyId', '==', companyId)
+    .where('tableId', '==', tableId)
+    .where('startTime', '>', Timestamp.fromMillis(startTime.getTime() - MAX_RESERVATION_MS))
+    .where('startTime', '<', Timestamp.fromDate(endTime))
+    .limit(200)
 }
 
 function asDate(value: unknown): Date | null {
@@ -75,14 +88,7 @@ export async function createReservationWithOccupiedSlot<T = void>(options: {
   prepare?: (transaction: Transaction) => Promise<T>
   apply?: (transaction: Transaction, prepared: T) => void
 }): Promise<T | undefined> {
-  const { start: dayStart, end: dayEnd } = dayBounds(options.startTime)
-  const overlapQuery = adminDb
-    .collection('reservations')
-    .where('companyId', '==', options.companyId)
-    .where('tableId', '==', options.tableId)
-    .where('startTime', '>=', Timestamp.fromDate(dayStart))
-    .where('startTime', '<', Timestamp.fromDate(dayEnd))
-    .limit(200)
+  const overlapQuery = overlapCandidates(options.companyId, options.tableId, options.startTime, options.endTime)
 
   return adminDb.runTransaction(async (transaction) => {
     const overlapSnap = await transaction.get(overlapQuery)
@@ -120,14 +126,7 @@ export async function updateReservationWithOccupiedSlot(options: {
   startTime: Date
   endTime: Date
 }): Promise<void> {
-  const { start: dayStart, end: dayEnd } = dayBounds(options.startTime)
-  const overlapQuery = adminDb
-    .collection('reservations')
-    .where('companyId', '==', options.companyId)
-    .where('tableId', '==', options.tableId)
-    .where('startTime', '>=', Timestamp.fromDate(dayStart))
-    .where('startTime', '<', Timestamp.fromDate(dayEnd))
-    .limit(200)
+  const overlapQuery = overlapCandidates(options.companyId, options.tableId, options.startTime, options.endTime)
 
   await adminDb.runTransaction(async (transaction) => {
     const overlapSnap = await transaction.get(overlapQuery)

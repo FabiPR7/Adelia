@@ -221,15 +221,17 @@ function ReservationList({
           <ul className={styles.list}>
             {filteredReservations.map((reservation) => {
               const table = tableMeta[reservation.tableId]
-              const isCancelled = reservation.status === 'cancelled'
+              const isNoShow = reservation.status === 'cancelled' && reservation.noShow === true
+              const isCancelled = reservation.status === 'cancelled' && !isNoShow
               const isLocked = isReservationLocked(reservation)
+              const hour = dateToTimeInput(reservation.startTime)
 
               return (
                 <li
                   key={reservation.id}
-                  className={`${styles.rowGroup} ${isCancelled ? styles.rowGroupCancelled : ''}`}
+                  className={`${styles.rowGroup} ${reservation.status === 'cancelled' ? styles.rowGroupCancelled : ''}`}
                 >
-                  <div className={`${styles.row} ${isCancelled ? styles.rowCancelled : ''}`}>
+                  <div className={`${styles.row} ${reservation.status === 'cancelled' ? styles.rowCancelled : ''}`}>
                     <span className={styles.cellTime}>
                       {formatTimeSpanish(reservation.startTime)}
                       <small>{formatTimeSpanish(reservation.endTime)}</small>
@@ -258,10 +260,22 @@ function ReservationList({
                       {readOnly ? null : isCancelled ? (
                         // Una reserva cancelada no se puede volver a cancelar ni editar.
                         <span className={styles.lockedHint}>
-                          {reservation.cancelledBy === 'client' ? 'La canceló el cliente' : 'Cancelada'}
+                          {reservation.cancelledBy === 'client' ? 'La canceló el cliente' : 'La cancelaste tú'}
                         </span>
-                      ) : isLocked ? (
-                        <span className={styles.lockedHint}>Solo asistencia</span>
+                      ) : isLocked || isNoShow ? (
+                        // Ya pasó: se marca (o se corrige) en el control de asistencia de su hora.
+                        onOpenAttendance ? (
+                          <button
+                            type="button"
+                            className={styles.attendanceRowButton}
+                            onClick={() => onOpenAttendance(hour)}
+                            aria-label={`Asistencia de ${reservation.clientName} (${hour})`}
+                          >
+                            {reservation.status === 'completed' ? 'Marcar' : 'Asistencia'}
+                          </button>
+                        ) : (
+                          <span className={styles.lockedHint}>Solo asistencia</span>
+                        )
                       ) : (
                         <>
                           <button

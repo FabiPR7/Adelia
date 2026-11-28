@@ -14,8 +14,11 @@ import {
   attendanceChangeBlock,
   editReservationBlock,
   promotionVisitStatusFor,
+  restaurantCancelBlock,
   type StoredReservationState,
 } from '../reservations/panelReservationRules.ts'
+import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
+import { syncReservationDepositForStatus } from '../stripe/deposits.ts'
 
 // Cambios del panel del restaurante sobre sus reservas. Antes el panel escribía
 // directamente en la base de datos; ahora pasa por aquí y el servidor comprueba
@@ -24,6 +27,8 @@ import {
 const router = Router()
 
 const stripTags = (input: string) => input.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim()
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 type Params = Record<string, string>
 
@@ -52,6 +57,31 @@ async function loadOwnedReservation(req: Request<Params>, res: Response) {
   return { ref, data: snap.data()!, companyId }
 }
 
+function hasAuthorizedDeposit(data: FirebaseFirestore.DocumentData): boolean {
+  return data.depositStatus === 'authorized' && typeof data.depositPaymentIntentId === 'string'
+}
+
+/**
+ * La fianza se cobra o se devuelve aquí mismo, según lo que ha quedado guardado
+ * (antes lo pedía el navegador después, y si se cerraba la pestaña se quedaba sin hacer).
+ * Devuelve un aviso si falló: la reserva ya está cambiada igualmente.
+ */
+async function settleDeposit(
+  data: FirebaseFirestore.DocumentData,
+  reservationId: string,
+  companyId: string,
+  status: 'confirmed' | 'cancelled',
+): Promise<string | undefined> {
+  if (!hasAuthorizedDeposit(data)) return undefined
+  try {
+    await syncReservationDepositForStatus({ reservationId, companyId, status })
+    return undefined
+  } catch (error) {
+    console.error('Reservation deposit settle error:', reservationId, error)
+    return 'La reserva se ha guardado, pero no se pudo gestionar la fianza. Revísala en Stripe.'
+  }
+}
+
 /** Pasar lista: asistió (confirmed) o no vino (cancelled = ausencia del cliente). */
 router.patch('/:companyId/reservations/:reservationId/status', async (req: Request<Params>, res: Response) => {
   try {
@@ -62,7 +92,12 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
       res.status(400).json({ error: 'Estado no válido.' })
       return
     }
-    const blocked = attendanceChangeBlock(storedState(owned.data), Date.now())
+    await ensureBusinessRules()
+    const rules = getBusinessRules()
+    const blocked = attendanceChangeBlock(storedState(owned.data), Date.now(), {
+      earlyMinutes: rules.attendanceEarlyMinutes,
+      maxDays: rules.attendanceMaxDays,
+    })
     if (blocked) {
       res.status(blocked.httpStatus).json({ error: blocked.error })
       return
@@ -77,9 +112,11 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
       update.noShow = true
       update.cancelShieldRequested = true
     } else if (owned.data.noShow === true) {
-      // Corrige un «No vino» marcado por error: deja de contar como falta.
+      // Corrige un «No vino» marcado por error: deja de contar como falta (lo que
+      // perdió el cliente se le devuelve en el disparador de avisos).
       update.noShow = false
       update.cancelledBy = FieldValue.delete()
+      update.cancelShieldRequested = FieldValue.delete()
     }
     // Si la visita cuenta para la promo lo decide el servidor: con gasto mínimo,
     // solo lo verificado con el PIN (antes el panel podía mandar «eligible»).
@@ -87,7 +124,12 @@ router.patch('/:companyId/reservations/:reservationId/status', async (req: Reque
     update.updatedAt = Timestamp.now()
     update.updatedBy = 'restaurant'
     await owned.ref.update(update)
-    res.json({ ok: true })
+    const depositWarning = await settleDeposit(owned.data, owned.ref.id, owned.companyId, status)
+    // Ya cobrada al marcar «No vino»: eso no se deshace solo al corregir.
+    const capturedWarning = status === 'confirmed' && owned.data.depositStatus === 'captured'
+      ? 'La fianza ya se cobró al marcar «No vino». Si fue un error, devuélvesela al cliente desde Stripe.'
+      : undefined
+    res.json({ ok: true, ...(depositWarning || capturedWarning ? { warning: depositWarning ?? capturedWarning } : {}) })
   } catch (error) {
     console.error('Company reservation status error:', error)
     res.status(500).json({ error: 'No se pudo cambiar el estado de la reserva.' })
@@ -102,25 +144,29 @@ router.post('/:companyId/reservations/:reservationId/cancel', async (req: Reques
   try {
     const owned = await loadOwnedReservation(req, res)
     if (!owned) return
-    if (owned.data.status === 'cancelled') {
-      res.status(409).json({ error: 'Esta reserva ya estaba cancelada.' })
+    const blocked = restaurantCancelBlock(storedState(owned.data), Date.now())
+    if (blocked) {
+      res.status(blocked.httpStatus).json({ error: blocked.error })
       return
     }
     await owned.ref.update({
       status: 'cancelled',
       cancelledBy: 'restaurant',
       noShow: false,
+      promotionVisitStatus: 'n/a',
       updatedAt: Timestamp.now(),
       updatedBy: 'restaurant',
     })
-    res.json({ ok: true })
+    // La cancela el local: la fianza vuelve entera al cliente.
+    const warning = await settleDeposit(owned.data, owned.ref.id, owned.companyId, 'cancelled')
+    res.json({ ok: true, ...(warning ? { warning } : {}) })
   } catch (error) {
     console.error('Company reservation cancel error:', error)
     res.status(500).json({ error: 'No se pudo cancelar la reserva.' })
   }
 })
 
-/** Editar una reserva (mesa, hora, cliente, personas, estado). */
+/** Editar una reserva (mesa, hora, cliente, personas; o cancelarla). */
 router.put('/:companyId/reservations/:reservationId', async (req: Request<Params>, res: Response) => {
   try {
     const owned = await loadOwnedReservation(req, res)
@@ -135,19 +181,24 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
     }
     const body = req.body as Record<string, unknown>
     const tableId = typeof body.tableId === 'string' ? body.tableId : ''
-    const time = typeof body.time === 'string' ? body.time : ''
+    const time = typeof body.time === 'string' ? body.time.trim() : ''
     const clientName = typeof body.clientName === 'string' ? stripTags(body.clientName).slice(0, 120) : ''
-    const clientEmail = typeof body.clientEmail === 'string' ? body.clientEmail.trim().toLowerCase().slice(0, 120) : ''
-    const clientPhone = typeof body.clientPhone === 'string' ? body.clientPhone.trim().slice(0, 30) : ''
+    const clientPhone = typeof body.clientPhone === 'string' ? stripTags(body.clientPhone).slice(0, 30) : ''
     const pax = Math.trunc(Number(body.pax))
-    const status = body.status === 'cancelled' || body.status === 'confirmed' ? body.status : 'completed'
+    const status = typeof body.status === 'string' ? body.status : 'completed'
     const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(body.date ?? '').trim())
+    // Reserva hecha con cuenta de Adelia: el correo es el de su cuenta (cambiarlo
+    // mandaría sus avisos y correos a otra persona).
+    const hasAccount = typeof owned.data.customerUid === 'string' && owned.data.customerUid.length > 0
+    const clientEmail = hasAccount
+      ? String(owned.data.clientEmail ?? '')
+      : typeof body.clientEmail === 'string' ? body.clientEmail.trim().toLowerCase().slice(0, 120) : ''
 
     if (!clientName) {
       res.status(400).json({ error: 'Indica el nombre del cliente.' })
       return
     }
-    if (!tableId || !time || !dateMatch) {
+    if (!tableId || !TIME_PATTERN.test(time) || !dateMatch) {
       res.status(400).json({ error: 'Indica mesa, día y hora.' })
       return
     }
@@ -159,31 +210,34 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
       res.status(400).json({ error: 'El correo del cliente no es válido.' })
       return
     }
-
-    const tableSnap = await adminDb.collection('tables').doc(tableId).get()
-    if (!tableSnap.exists || tableSnap.data()?.companyId !== companyId) {
-      res.status(400).json({ error: 'Mesa no válida.' })
-      return
-    }
-
-    // Que quepan en la mesa (el panel ya lo avisa, pero la regla está aquí).
-    const tableCapacity = Number(tableSnap.data()?.capacity) || 0
-    if (tableCapacity > 0 && pax > tableCapacity) {
-      res.status(400).json({ error: `En esta mesa caben ${tableCapacity} personas. Elige una mesa más grande.` })
+    // La fianza se pagó por esas personas: cambiar el número la dejaría mal.
+    const storedPax = Number(owned.data.pax) || 0
+    if (status !== 'cancelled' && pax !== storedPax && Number(owned.data.depositAmountCents) > 0) {
+      res.status(400).json({
+        error: `Esta reserva tiene fianza para ${storedPax} ${storedPax === 1 ? 'persona' : 'personas'}: no se puede cambiar el número.`,
+      })
       return
     }
 
     const companySnap = await adminDb.collection('companies').doc(companyId).get()
     const companyData = companySnap.data() ?? {}
     const schedule = companyData.schedule ?? defaultSchedule()
-    const durationMinutes = (companyData.timeSlotMinutes as number) ?? 120
+    const durationMinutes = Number(companyData.timeSlotMinutes) > 0 ? Number(companyData.timeSlotMinutes) : 120
     const date = parseBookingDate(`${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`)
     const startTime = combineDateAndTime(date, time)
-    const endTime = new Date(startTime.getTime() + durationMinutes * 60000)
+    if (Number.isNaN(startTime.getTime())) {
+      res.status(400).json({ error: 'Indica mesa, día y hora.' })
+      return
+    }
 
     const previousStart = (owned.data.startTime as Timestamp | undefined)?.toDate?.()
     const slotChanged =
       tableId !== owned.data.tableId || !previousStart || previousStart.getTime() !== startTime.getTime()
+    // Si no se mueve, conserva su duración (cambiar el turno del local no alarga las ya hechas).
+    const previousEnd = (owned.data.endTime as Timestamp | undefined)?.toDate?.()
+    const endTime = !slotChanged && previousEnd
+      ? previousEnd
+      : new Date(startTime.getTime() + durationMinutes * 60000)
 
     const editBlock = editReservationBlock(current, { status, startMs: startTime.getTime(), slotChanged }, Date.now())
     if (editBlock) {
@@ -191,32 +245,25 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
       return
     }
 
-    // Solo se revisa el hueco si cambia mesa o hora y la reserva sigue viva (igual que el panel).
+    // Una sola lectura de la mesa: que sea de este local y que quepan.
+    if (status !== 'cancelled' || tableId !== owned.data.tableId) {
+      const tableSnap = await adminDb.collection('tables').doc(tableId).get()
+      if (!tableSnap.exists || tableSnap.data()?.companyId !== companyId) {
+        res.status(400).json({ error: 'Mesa no válida.' })
+        return
+      }
+      const capacity = Number(tableSnap.data()?.capacity) || 0
+      if (status !== 'cancelled' && capacity > 0 && pax > capacity) {
+        res.status(400).json({ error: `En esta mesa caben ${capacity} personas. Elige una mesa más grande.` })
+        return
+      }
+    }
+
+    // Mesa u hora nuevas: que sea una hora del horario. Que esté libre se mira
+    // después, dentro de la transacción (antes se leía el día entero dos veces).
     if (slotChanged && status !== 'cancelled') {
-      const dayStart = new Date(startTime)
-      dayStart.setHours(0, 0, 0, 0)
-      const dayEnd = new Date(dayStart.getTime() + 36 * 60 * 60 * 1000)
-      const daySnap = await adminDb
-        .collection('reservations')
-        .where('companyId', '==', companyId)
-        .where('startTime', '>=', Timestamp.fromDate(new Date(dayStart.getTime() - 12 * 60 * 60 * 1000)))
-        .where('startTime', '<', Timestamp.fromDate(dayEnd))
-        .limit(1000)
-        .get()
-      const others = daySnap.docs
-        .filter((item) => item.id !== owned.ref.id)
-        .map((item) => {
-          const data = item.data()
-          return {
-            id: item.id,
-            tableId: String(data.tableId ?? ''),
-            startTime: (data.startTime as Timestamp).toDate(),
-            endTime: (data.endTime as Timestamp).toDate(),
-            status: String(data.status ?? ''),
-          }
-        })
       try {
-        assertReservationSlotValid(tableId, time, date, schedule, durationMinutes, durationMinutes, others)
+        assertReservationSlotValid(tableId, time, date, schedule, durationMinutes, durationMinutes, [])
       } catch (validationError) {
         res.status(409).json({
           error: validationError instanceof Error ? validationError.message : 'Horario no disponible.',
@@ -235,12 +282,12 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
       endTime: Timestamp.fromDate(endTime),
       status,
       // Cancelada desde Editar: la cancela el local (sin castigo para el cliente).
-      ...(status === 'cancelled' ? { cancelledBy: 'restaurant', noShow: false } : {}),
+      ...(status === 'cancelled' ? { cancelledBy: 'restaurant', noShow: false, promotionVisitStatus: 'n/a' } : {}),
       updatedAt: Timestamp.now(),
       updatedBy: 'restaurant',
     }
     if (slotChanged && status !== 'cancelled') {
-      // Mesa u hora nuevas: se vuelve a mirar el hueco dentro de la transacción.
+      // Mesa u hora nuevas: se mira el hueco dentro de la transacción.
       try {
         await updateReservationWithOccupiedSlot({
           reservationRef: owned.ref,
@@ -260,7 +307,16 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
     } else {
       await owned.ref.update(update)
     }
-    res.json({ ok: true, startTime: startTime.toISOString(), endTime: endTime.toISOString() })
+    const warning = status === 'cancelled'
+      ? await settleDeposit(owned.data, owned.ref.id, companyId, 'cancelled')
+      : undefined
+    res.json({
+      ok: true,
+      startTime: startTime.toISOString(),
+      endTime: endTime.toISOString(),
+      clientEmail,
+      ...(warning ? { warning } : {}),
+    })
   } catch (error) {
     console.error('Company reservation update error:', error)
     res.status(500).json({ error: 'No se pudo guardar la reserva.' })

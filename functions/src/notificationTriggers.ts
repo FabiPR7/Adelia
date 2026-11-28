@@ -6,8 +6,10 @@ import {
 import {
   notifyReservationCancelled,
   notifyReservationConfirmed,
+  notifyReservationRescheduled,
   notifyPromotionClaimed,
 } from '../server/notifications/reservationEvents.ts'
+import { revertReservationCancellationPenalty } from '../server/gamification/cancellationPenalty.ts'
 import { cancelInvitesForReservation } from '../server/reservations/invites.ts'
 import { notifyGamificationChanges } from '../server/notifications/gamificationEvents.ts'
 
@@ -42,7 +44,28 @@ export const onReservationUpdatedNotifications = onDocumentUpdated(
 
     try {
       if (before.status !== 'confirmed' && after.status === 'confirmed') {
-        await notifyReservationConfirmed(reservationId, after)
+        if (before.status === 'cancelled' && before.noShow === true) {
+          // Corrige un «No vino» marcado por error: se le devuelve lo que perdió.
+          let refund = null
+          try {
+            refund = await revertReservationCancellationPenalty(reservationId)
+          } catch (refundError) {
+            console.error(`Penalty refund failed for reservation ${reservationId}:`, refundError)
+          }
+          await notifyReservationConfirmed(reservationId, after, { refund })
+        } else {
+          await notifyReservationConfirmed(reservationId, after)
+        }
+      }
+
+      // El restaurante ha movido la hora de una reserva que sigue en pie.
+      const beforeStart = before.startTime?.toMillis?.() ?? 0
+      const afterStart = after.startTime?.toMillis?.() ?? 0
+      if (
+        before.status !== 'cancelled' && after.status !== 'cancelled'
+        && beforeStart && afterStart && beforeStart !== afterStart
+      ) {
+        await notifyReservationRescheduled(reservationId, before, after)
       }
 
       if (before.status !== 'cancelled' && after.status === 'cancelled') {

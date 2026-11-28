@@ -17,30 +17,28 @@ export function reservationHasAuthorizedDeposit(
     && reservation.depositAmountCents > 0
 }
 
-export function buildDepositCancelConfirmCopy(
-  reservation: {
-    depositAmountCents?: number | null
-    startTime: Date
-  },
-  depositCancellationHours: number | null | undefined,
+/**
+ * El restaurante cancela una reserva con fianza: el servidor siempre se la
+ * devuelve al cliente (no es culpa suya). Antes el aviso decía que se cobraba.
+ */
+export function buildRestaurantCancelDepositCopy(
+  reservation: { depositAmountCents?: number | null },
 ): { title: string; message: string } {
-  const amount = reservation.depositAmountCents ?? 0
-  const amountLabel = formatDepositAmountLabel(amount)
-  const willCapture = shouldCaptureDepositOnCancellation(
-    reservation.startTime,
-    depositCancellationHours,
-  )
-
-  if (willCapture) {
-    return {
-      title: 'Reserva con fianza',
-      message: `Esta reserva tiene una fianza de ${amountLabel} autorizada en la tarjeta del cliente. Si la marcas como cancelada, se cobrará esa fianza. ¿Seguro que quieres continuar?`,
-    }
-  }
-
+  const amountLabel = formatDepositAmountLabel(reservation.depositAmountCents ?? 0)
   return {
     title: 'Reserva con fianza',
-    message: `Esta reserva tiene una fianza de ${amountLabel} autorizada en la tarjeta del cliente. Si la marcas como cancelada ahora, la fianza se liberará y no se cobrará. ¿Seguro que quieres continuar?`,
+    message: `Esta reserva tiene una fianza de ${amountLabel} autorizada en la tarjeta del cliente. Si la cancelas tú, se le devuelve entera y no se le cobra nada.`,
+  }
+}
+
+/** Marcar «No vino» en una reserva con fianza: se cobra (para eso está). */
+export function buildNoShowDepositCopy(
+  reservation: { depositAmountCents?: number | null },
+): { title: string; message: string } {
+  const amountLabel = formatDepositAmountLabel(reservation.depositAmountCents ?? 0)
+  return {
+    title: 'Reserva con fianza',
+    message: `Esta reserva tiene una fianza de ${amountLabel} autorizada en la tarjeta del cliente. Si marcas que no vino, se le cobrará esa fianza. ¿Seguro que no vino?`,
   }
 }
 

@@ -11,6 +11,7 @@ import {
 import {
   applyReservationCancellationPenalty,
   type CancellationPenaltyResult,
+  type PenaltyRefund,
 } from '../gamification/cancellationPenalty.ts'
 import { createCompanyNotification } from './companyNotifications.ts'
 
@@ -114,9 +115,22 @@ export async function notifyReservationReceived(
   }
 }
 
+/** Texto de lo que se le devuelve al corregir un «No vino». */
+function refundSentence(refund: PenaltyRefund | null | undefined): string {
+  if (!refund) return ''
+  if (refund.shield) return ' Te devolvemos el Escudo de Mesa que se gastó.'
+  const parts: string[] = []
+  if (refund.xp > 0) parts.push(`te devolvemos los ${refund.xp} XP`)
+  if (refund.strike) parts.push('se quita el aviso de tu historial')
+  if (parts.length === 0) return ''
+  const text = parts.join(' y ')
+  return ` ${text.charAt(0).toUpperCase()}${text.slice(1)}.`
+}
+
 export async function notifyReservationConfirmed(
   reservationId: string,
   reservation: DocumentData,
+  correction?: { refund: PenaltyRefund | null },
 ): Promise<void> {
   const userId = await resolveCustomerUidForReservation(reservation as Record<string, unknown>)
   if (!userId) {
@@ -132,12 +146,18 @@ export async function notifyReservationConfirmed(
 
   await createCustomerNotification(userId, {
     type: 'reservation_confirmed',
-    title: 'Visita confirmada',
-    body: `${companyName} ha confirmado que viniste el ${formatDateTime(startTime)}. Ya cuenta para tus misiones.`,
+    title: correction ? 'Visita corregida' : 'Visita confirmada',
+    body: correction
+      // Había marcado «No vino» por error.
+      ? `${companyName} ha corregido tu reserva del ${formatDateTime(startTime)}: sí viniste. Ya cuenta para tus misiones.${refundSentence(correction.refund)}`
+      : `${companyName} ha confirmado que viniste el ${formatDateTime(startTime)}. Ya cuenta para tus misiones.`,
     icon: '✅',
     actionUrl: '/app/reservas',
     actionLabel: 'Ver reserva',
-    dedupeKey: `reservation_confirmed:${reservationId}`,
+    // Una corrección es un aviso nuevo (con la misma clave no saldría si ya se confirmó antes).
+    dedupeKey: correction
+      ? `reservation_corrected:${reservationId}:${Date.now()}`
+      : `reservation_confirmed:${reservationId}`,
     data: {
       companyId,
       companyName,
@@ -279,6 +299,51 @@ export async function notifyReservationCancelled(
   })
 
   return { penalty }
+}
+
+/**
+ * El restaurante ha cambiado la hora de la reserva: se le avisa al cliente y el
+ * recordatorio de una hora antes se mueve a la hora nueva.
+ */
+export async function notifyReservationRescheduled(
+  reservationId: string,
+  before: DocumentData,
+  after: DocumentData,
+): Promise<void> {
+  const userId = await resolveCustomerUidForReservation(after as Record<string, unknown>)
+  if (!userId) return
+
+  const companyId = typeof after.companyId === 'string' ? after.companyId : ''
+  const { companyName, companySlug } = companyId
+    ? await resolveCompanySummary(companyId)
+    : { companyName: 'Restaurante', companySlug: '' }
+  const previousStart = reservationStartDate(before)
+  const startTime = reservationStartDate(after)
+
+  await createCustomerNotification(userId, {
+    type: 'reservation_rescheduled',
+    title: 'Han cambiado tu reserva',
+    body: `${companyName} ha cambiado tu reserva: ahora es el ${formatDateTime(startTime)} (antes, el ${formatDateTime(previousStart)}). Si no te va bien, puedes cancelarla en la app.`,
+    icon: '🕒',
+    actionUrl: '/app/reservas',
+    actionLabel: 'Ver reserva',
+    dedupeKey: `reservation_rescheduled:${reservationId}:${startTime.getTime()}`,
+    data: { companyId, companyName, companySlug, reservationId },
+  })
+
+  const reminderAt = new Date(startTime.getTime() - 60 * 60 * 1000)
+  if (reminderAt.getTime() > Date.now()) {
+    await scheduleNotificationJob({
+      type: 'reservation_reminder_1h',
+      userId,
+      reservationId,
+      scheduledAt: reminderAt,
+      companyId,
+      companyName,
+      companySlug,
+      reservationStartTime: startTime,
+    })
+  }
 }
 
 export async function notifyPromotionClaimed(
