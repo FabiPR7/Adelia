@@ -276,6 +276,61 @@ router.get('/:companyId/reports/products', async (req: Request<Record<string, st
   }
 })
 
+/**
+ * Reseñas de un periodo para el informe. Antes la web las leía directo (con su
+ * propia copia guardada, así que «Actualizar» no traía las nuevas).
+ */
+const REVIEW_FIELDS = [
+  'customerName', 'rating', 'comment', 'hasPhoto', 'mediaItems', 'adelinasEarned', 'createdAt', 'ownerReply', 'reservationId',
+] as const
+const reviewCache = new Map<string, { at: number; rows: Row[]; truncated: boolean }>()
+
+async function loadReviewRows(companyId: string, period: Period): Promise<{ rows: Row[]; truncated: boolean }> {
+  const rows: Row[] = []
+  let last: FirebaseFirestore.QueryDocumentSnapshot | null = null
+  for (;;) {
+    let query = adminDb.collection('companies').doc(companyId).collection('reviews')
+      .where('createdAt', '>=', period.start)
+      .where('createdAt', '<', period.end)
+      .orderBy('createdAt', 'asc')
+      .select(...REVIEW_FIELDS)
+      .limit(PAGE_SIZE)
+    if (last) query = query.startAfter(last)
+    const snap = await query.get()
+    for (const docSnap of snap.docs) {
+      rows.push({ id: docSnap.id, ...(serialize(docSnap.data()) as Row) })
+    }
+    if (snap.size < PAGE_SIZE || rows.length >= MAX_ROWS) {
+      return { rows: rows.slice(0, MAX_ROWS), truncated: rows.length >= MAX_ROWS && snap.size === PAGE_SIZE }
+    }
+    last = snap.docs[snap.docs.length - 1]
+  }
+}
+
+router.get('/:companyId/reports/reviews', async (req: Request<Record<string, string>>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const period = parsePeriod(req.query)
+    if (!period) {
+      res.status(400).json({ error: 'Periodo no válido.' })
+      return
+    }
+    const key = `${companyId}:${period.key}`
+    const hit = reviewCache.get(key)
+    if (hit && Date.now() - hit.at < CACHE_MS && req.query.fresh !== '1') {
+      res.json({ reviews: hit.rows, truncated: hit.truncated })
+      return
+    }
+    const { rows, truncated } = await loadReviewRows(companyId, period)
+    remember(reviewCache, key, { at: Date.now(), rows, truncated })
+    res.json({ reviews: rows, truncated })
+  } catch (error) {
+    console.error('company reports reviews error:', error)
+    res.status(500).json({ error: 'No se pudo cargar el informe de reseñas.' })
+  }
+})
+
 router.get('/:companyId/reports/reservations/summary', async (req: Request<Record<string, string>>, res: Response) => {
   try {
     const { companyId } = req.params

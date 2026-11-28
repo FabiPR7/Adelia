@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Coins, MessageSquareReply, MessageSquareText, Star, TrendingUp } from 'lucide-react'
 import ReservationWeekdayChart from '../../components/reports/ReservationWeekdayChart'
 import SortableTh from '../../components/reports/SortableTh'
@@ -6,6 +6,7 @@ import {
   ChartsGrid,
   computeDelta,
   EmptyState,
+  type KpiDelta,
   formatNumber,
   KpiCard,
   KpiGrid,
@@ -18,7 +19,7 @@ import {
   reportStyles as styles,
   TableCard,
 } from '../../components/reports/ReportKit'
-import { getCompanyReviewsInRange } from '../../services/companyReviews'
+import { fetchReviewsForReports, type ReportPeriodQuery } from '../../services/companyReports'
 import { reportYearOptions } from '../../services/firestoreQuery'
 import { getFirestoreErrorMessage } from '../../services/firestore'
 import type { CompanyReview } from '../../types/review'
@@ -38,8 +39,10 @@ import {
   filterReviewsInRange,
   formatReportPeriodLabel,
   getReportDateRange,
+  hasOwnerReply,
   type ReportPeriodConfig,
 } from '../../utils/reviewReports'
+import { isOngoingPeriod } from '../../utils/reservationReports'
 
 type ReviewSortKey = 'date' | 'rating' | 'adelinas' | 'name'
 
@@ -52,6 +55,29 @@ const SORT_DEFAULTS: Record<ReviewSortKey, SortState['direction']> = {
 
 interface CompanyReportsReviewsProps {
   companyId: string
+}
+
+const shortDate = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+function formatShortDate(date: Date): string {
+  return shortDate.format(date).replace(/\./g, '').replace(/,/g, '')
+}
+
+function periodQuery(config: ReportPeriodConfig): ReportPeriodQuery {
+  if (config.granularity === 'monthly') return { year: config.year, month: config.month }
+  if (config.granularity === 'quarterly') return { year: config.year, quarter: config.quarter }
+  return { year: config.year }
+}
+
+function configKey(config: ReportPeriodConfig): string {
+  const query = periodQuery(config)
+  return `${query.year}-${query.month ?? ''}-${query.quarter ?? ''}`
+}
+
+/** La nota media sube o baja en décimas, no en %: «+0,3» se entiende mejor que «+8 %». */
+function averageDelta(current: number, previous: number): KpiDelta {
+  const diff = Math.round((current - previous) * 10) / 10
+  if (diff === 0) return { text: '=', tone: 'flat' }
+  return { text: `${diff > 0 ? '+' : ''}${formatNumber(diff, 1)}`, tone: diff > 0 ? 'up' : 'down' }
 }
 
 function ratingChip(rating: number): string {
@@ -69,27 +95,40 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
     quarter: Math.floor(now.getMonth() / 3) + 1,
   })
   const [reviews, setReviews] = useState<CompanyReview[]>([])
+  const [previousReviews, setPreviousReviews] = useState<CompanyReview[] | null>(null)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const [truncated, setTruncated] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sort, setSort] = useState<SortState>({ key: 'date', direction: 'desc' })
   const [query, setQuery] = useState('')
 
-  // Se leen las reseñas del periodo y del anterior (para comparar): antes eran
-  // solo las 60 últimas y el trimestre o el año salían cortos en locales grandes.
-  const loadReviews = useCallback(async () => {
+  // El periodo elegido y el anterior (para comparar), cada uno solo con sus reseñas.
+  // Si se cambia de periodo mientras carga, la respuesta vieja se descarta.
+  const requestRef = useRef(0)
+  const loadReviews = useCallback(async (fresh = false) => {
+    const requestId = requestRef.current + 1
+    requestRef.current = requestId
     setLoading(true)
     setError(null)
+    const previous = previousPeriodConfig(config, { acrossYears: true })
     try {
-      const current = getReportDateRange(config)
-      const previous = config.granularity === 'annual'
-        ? { ...config, year: config.year - 1 }
-        : previousPeriodConfig(config)
-      const from = previous ? getReportDateRange(previous).start : current.start
-      setReviews(await getCompanyReviewsInRange(companyId, from, new Date(current.end.getTime() + 1)))
+      const [current, before] = await Promise.all([
+        fetchReviewsForReports(companyId, periodQuery(config), { fresh }),
+        previous
+          ? fetchReviewsForReports(companyId, periodQuery(previous), { fresh }).catch(() => null)
+          : Promise.resolve(null),
+      ])
+      if (requestId !== requestRef.current) return
+      setReviews(current.reviews)
+      setTruncated(current.truncated)
+      setPreviousReviews(before ? before.reviews : null)
+      setLoadedKey(configKey(config))
     } catch (err) {
+      if (requestId !== requestRef.current) return
       setError(getFirestoreErrorMessage(err))
     } finally {
-      setLoading(false)
+      if (requestId === requestRef.current) setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, config.granularity, config.year, config.month, config.quarter])
@@ -107,22 +146,16 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
     }
   }, [availableYears, config.year])
 
+  const ready = loadedKey === configKey(config)
+  const ongoing = isOngoingPeriod(config)
   const periodReviews = useMemo(
     () => filterReviewsInRange(reviews, getReportDateRange(config)),
     [config, reviews],
   )
-
-  // Aquí se cargan todas las reseñas, así que también se puede comparar con el año anterior.
-  const previousConfig = config.granularity === 'annual'
-    ? { ...config, year: config.year - 1 }
-    : previousPeriodConfig(config)
-  const previousKpis = useMemo(() => {
-    if (!previousConfig) {
-      return null
-    }
-    return computeReviewKpis(filterReviewsInRange(reviews, getReportDateRange(previousConfig)))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reviews, previousConfig?.granularity, previousConfig?.month, previousConfig?.quarter, previousConfig?.year])
+  const previousKpis = useMemo(
+    () => (previousReviews ? computeReviewKpis(previousReviews) : null),
+    [previousReviews],
+  )
 
   const periodLabel = formatReportPeriodLabel(config)
   const prevLabel = previousPeriodLabel(config)
@@ -177,7 +210,7 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
         cleanReviewExcerpt(review.comment),
         review.adelinasEarned,
         review.hasPhoto ? 'Sí' : 'No',
-        review.ownerReply?.text ? 'Sí' : 'No',
+        hasOwnerReply(review) ? 'Sí' : 'No',
       ]),
     )
   }
@@ -198,13 +231,18 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
         periodLabel={periodLabel}
         loading={loading}
         onChange={setConfig}
-        onRefresh={() => void loadReviews()}
+        onRefresh={() => void loadReviews(true)}
       />
 
       {error ? <div className={styles.error} role="alert">{error}</div> : null}
+      {truncated ? (
+        <div className={styles.error} role="status">
+          Este periodo tiene más de 10.000 reseñas y solo se cuentan las primeras.
+        </div>
+      ) : null}
 
-      {loading && reviews.length === 0 ? (
-        <LoadingState />
+      {!ready ? (
+        error ? null : <LoadingState />
       ) : (
         <>
           <KpiGrid columns={5}>
@@ -214,6 +252,9 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
               value={formatNumber(kpis.total)}
               delta={computeDelta(kpis.total, previousKpis?.total)}
               deltaLabel={prevLabel}
+              hint={ongoing
+                ? `El periodo aún no ha terminado: ${previousKpis ? 'la comparación cambiará' : 'las cifras pueden cambiar'}.`
+                : previousKpis ? `vs. ${prevLabel}` : undefined}
               tone="info"
             />
             <KpiCard
@@ -222,7 +263,7 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
               value={kpis.total ? formatNumber(kpis.average, 1) : '—'}
               suffix="/ 5"
               delta={previousKpis && previousKpis.total > 0 && kpis.total > 0
-                ? computeDelta(Math.round(kpis.average * 10), Math.round(previousKpis.average * 10))
+                ? averageDelta(kpis.average, previousKpis.average)
                 : null}
               deltaLabel={prevLabel}
               tone="warn"
@@ -230,11 +271,11 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
             <KpiCard
               icon={MessageSquareReply}
               label="Respondidas"
-              value={replyPercent}
-              suffix="%"
-              delta={prevReplyPercent != null ? computeDelta(replyPercent, prevReplyPercent) : null}
+              value={kpis.total ? replyPercent : '—'}
+              suffix={kpis.total ? '%' : undefined}
+              delta={prevReplyPercent != null && kpis.total ? computeDelta(replyPercent, prevReplyPercent) : null}
               deltaLabel={prevLabel}
-              hint={`${kpis.withReply} de ${kpis.total}`}
+              hint={kpis.total ? `${kpis.withReply} de ${kpis.total}` : undefined}
               tone="good"
             />
             <KpiCard
@@ -253,14 +294,14 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
           </KpiGrid>
 
           <ChartsGrid>
-            <ReportCard wide icon={TrendingUp} title="Reseñas publicadas" subtitle={`Volumen a lo largo del periodo · ${periodLabel}`}>
-              <ReservationWeekdayChart data={trendChart} emptyLabel="Sin reseñas en este periodo" />
+            <ReportCard wide icon={TrendingUp} title="Reseñas publicadas" subtitle={`Por ${config.granularity === 'monthly' ? 'día' : 'mes'} · ${periodLabel}`}>
+              <ReservationWeekdayChart data={trendChart} emptyLabel="Sin reseñas en este periodo" ariaLabel={`Reseñas por ${config.granularity === 'monthly' ? 'día' : 'mes'}`} />
             </ReportCard>
             <ReportCard icon={Star} title="Estrellas" subtitle="Reparto de 1 a 5">
-              <ReservationWeekdayChart data={ratingData} emptyLabel="Sin reseñas en este periodo" />
+              <ReservationWeekdayChart data={ratingData} emptyLabel="Sin reseñas en este periodo" ariaLabel="Reseñas por número de estrellas" />
             </ReportCard>
-            <ReportCard icon={Coins} title="Adelinas ganadas" subtitle="Suma de Adelinas por reseña">
-              <ReservationWeekdayChart data={adelinasChart} emptyLabel="Sin Adelinas en este periodo" />
+            <ReportCard icon={Coins} title="Adelinas ganadas" subtitle={`Lo que ganaron tus clientes al opinar, por ${config.granularity === 'monthly' ? 'día' : 'mes'}`}>
+              <ReservationWeekdayChart data={adelinasChart} emptyLabel="Sin Adelinas en este periodo" ariaLabel="Adelinas ganadas con reseñas" />
             </ReportCard>
           </ChartsGrid>
 
@@ -296,7 +337,7 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
                       return (
                         <tr key={review.id}>
                           <td className={`${styles.nowrap} ${styles.muted}`}>
-                            {review.createdAt.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}
+                            {formatShortDate(review.createdAt)}
                           </td>
                           <td><strong>{review.customerName || 'Cliente'}</strong></td>
                           <td>
@@ -312,7 +353,7 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
                               : <span className={styles.muted}>—</span>}
                           </td>
                           <td>
-                            {review.ownerReply?.text
+                            {hasOwnerReply(review)
                               ? <span className={`${styles.chip} ${styles.chipOk}`}>Respondida</span>
                               : <span className={`${styles.chip} ${styles.chipWarn}`}>Pendiente</span>}
                           </td>

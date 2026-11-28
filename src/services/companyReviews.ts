@@ -182,7 +182,7 @@ function mapReviewTaggedPromotions(value: unknown): ReviewTaggedPromotion[] {
   })
 }
 
-function mapReviewDoc(id: string, data: Record<string, unknown>): CompanyReview | null {
+export function mapReviewDoc(id: string, data: Record<string, unknown>): CompanyReview | null {
   const rating = typeof data.rating === 'number' ? data.rating : null
   const comment = typeof data.comment === 'string' ? data.comment : ''
   const createdAt = (data.createdAt as { toDate?: () => Date })?.toDate?.()
@@ -277,27 +277,6 @@ async function loadCompanyReviews(companyId: string): Promise<CompanyReview[]> {
 }
 
 /** Tope de reseñas por periodo en el informe (un local muy grande sigue viendo su periodo entero). */
-const REPORT_REVIEW_LIMIT = 3000
-
-/** Reseñas de un periodo, para el informe (por fecha, con índice: solo las de ese rango). */
-export async function getCompanyReviewsInRange(companyId: string, from: Date, to: Date): Promise<CompanyReview[]> {
-  if (isDemoCompanyId(companyId)) {
-    return getDemoReviews().filter((review) => review.createdAt >= from && review.createdAt < to)
-  }
-  return panelCached(`reviews-range:${companyId}:${from.getTime()}:${to.getTime()}`, async () => {
-    const snapshot = await getDocs(query(
-      collection(db, 'companies', companyId, 'reviews'),
-      where('createdAt', '>=', from),
-      where('createdAt', '<', to),
-      orderBy('createdAt', 'desc'),
-      limit(REPORT_REVIEW_LIMIT),
-    ))
-    return snapshot.docs
-      .map((item) => mapReviewDoc(item.id, item.data()))
-      .filter((review): review is CompanyReview => review !== null)
-  })
-}
-
 export async function getCustomerReviewForCompany(
   companyId: string,
   customerUid: string,

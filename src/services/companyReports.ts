@@ -1,7 +1,9 @@
 import type { Reservation, ReservationStatus } from '../types'
 import type { VerifiedConsumptionRecord } from '../types/verifiedConsumption'
-import { getDemoVerifiedConsumptions, isDemoCompanyId } from '../data/companyPanelDemo'
+import { getDemoReviews, getDemoVerifiedConsumptions, isDemoCompanyId } from '../data/companyPanelDemo'
 import { mapVerifiedConsumptionDoc } from '../utils/productReports'
+import type { CompanyReview } from '../types/review'
+import { mapReviewDoc } from './companyReviews'
 import { callCompanyApi } from './companyApi'
 import { getReservationsByCompany, mapMinSpendVerification } from './firestore'
 import { yearBounds } from './firestoreQuery'
@@ -100,6 +102,30 @@ export async function fetchProductConsumptionsForReports(
     .filter((row): row is VerifiedConsumptionRecord => row !== null)
     .filter((row) => row.reservationStartTime >= start && row.reservationStartTime < end)
   return { records, truncated: data.truncated === true }
+}
+
+/** Reseñas de un periodo. Las lee el servidor y las guarda 5 minutos; `fresh` es «Actualizar». */
+export async function fetchReviewsForReports(
+  companyId: string,
+  period: ReportPeriodQuery,
+  options?: { fresh?: boolean },
+): Promise<{ reviews: CompanyReview[]; truncated: boolean }> {
+  const range = periodBounds(period)
+  if (isDemoCompanyId(companyId)) {
+    const reviews = getDemoReviews().filter((review) => review.createdAt >= range.start && review.createdAt < range.end)
+    return { reviews, truncated: false }
+  }
+  const data = await callCompanyApi<{ reviews?: Array<Record<string, unknown>>; truncated?: boolean }>(
+    `/${encodeURIComponent(companyId)}/reports/reviews?${periodSearch(period, options?.fresh)}`,
+    'GET',
+    undefined,
+    'No se pudo cargar el informe de reseñas.',
+  )
+  const reviews = (data.reviews ?? [])
+    .map((row) => mapReviewDoc(String(row.id ?? ''), row))
+    .filter((review): review is CompanyReview => review !== null)
+    .filter((review) => review.createdAt >= range.start && review.createdAt < range.end)
+  return { reviews, truncated: data.truncated === true }
 }
 
 /**
