@@ -77,6 +77,8 @@ import {
 import type { CitySuggestion } from '../../services/citySearch'
 import {
   normalizeCompanySettingsPayload,
+  MAX_TIME_SLOT_MINUTES,
+  MIN_TIME_SLOT_MINUTES,
   validateCompanyContact,
   validateCompanyProfile,
   validateCompanySchedule,
@@ -224,8 +226,6 @@ function FormCard({
   )
 }
 
-const MIN_TIME_SLOT_MINUTES = 15
-const MAX_TIME_SLOT_MINUTES = 240
 
 function sanitizeTimeSlotMinutesInput(raw: string): string {
   return raw.replace(/\D/g, '')
@@ -336,7 +336,7 @@ function timeToDayMinutes(time: string): number | null {
 /** Posición de un tramo en la barra de 24 h (en %), o null si está incompleto. */
 function periodRange(period: SchedulePeriod): { left: number; width: number } | null {
   const open = timeToDayMinutes(period.open)
-  const close = timeToDayMinutes(period.close)
+  const close = period.close === '00:00' ? 1440 : timeToDayMinutes(period.close)
   if (open === null || close === null || close <= open) {
     return null
   }
@@ -372,7 +372,7 @@ function computeScheduleSummary(schedule: CompanySchedule) {
     openDays += 1
     for (const period of getDaySchedulePeriods(day)) {
       const open = timeToDayMinutes(period.open)
-      const close = timeToDayMinutes(period.close)
+      const close = period.close === '00:00' ? 1440 : timeToDayMinutes(period.close)
       if (open !== null && close !== null && close > open) {
         weeklyMinutes += close - open
       }
@@ -431,6 +431,9 @@ const CompanySettings = forwardRef(function CompanySettings(
   const saveHandlersRef = useRef<Partial<Record<SettingsSection, () => Promise<boolean>>>>({})
   // Nombre, tipo de local y municipio: solo unas pocas veces al año (lo decide el servidor).
   const [changeLimits, setChangeLimits] = useState<ProfileChangeLimits | null>(null)
+  // Lo que se escribe en «Fianza por persona» mientras se escribe (antes se reescribía
+  // con dos decimales en cada tecla y «15» acababa en «1,01»).
+  const [depositPerGuestText, setDepositPerGuestText] = useState<string | null>(null)
   const loadChangeLimits = () => {
     if (!company?.id) return
     void fetchProfileChangeLimits(company.id).then(setChangeLimits)
@@ -857,16 +860,30 @@ const CompanySettings = forwardRef(function CompanySettings(
     setSavingSection('reservation-settings')
 
     try {
-      await updateCompanySettings(company.id, reservationSettings)
+      // Solo lo de «Reservas y horario» (antes guardaba todo y fallaba por datos del perfil).
+      const { outsideSchedule } = await updateCompanySettings(company.id, reservationSettings, { section: 'reservation-settings' })
       await refreshCompany()
-      setForm(reservationSettings)
+      const savedForm = {
+        ...form,
+        timeSlotMinutes: reservationSettings.timeSlotMinutes,
+        reservationMode: reservationSettings.reservationMode,
+        depositEnabled: reservationSettings.depositEnabled,
+        depositMinPax: reservationSettings.depositMinPax,
+        depositPerGuestCents: reservationSettings.depositPerGuestCents,
+        depositCancellationHours: reservationSettings.depositCancellationHours,
+        schedule: reservationSettings.schedule,
+        turns: reservationSettings.turns,
+      }
+      setForm(savedForm)
       setTimeSlotMinutesInput(savedTimeSlotInput)
       markSectionSaved('reservation-settings', {
-        form: reservationSettings,
+        form: savedForm,
         tables,
         timeSlotMinutesInput: savedTimeSlotInput,
       })
-      setSuccess('Reservas y horario guardados correctamente.')
+      setSuccess(outsideSchedule > 0
+        ? `Guardado. Ojo: ${outsideSchedule === 1 ? '1 reserva ya hecha queda' : `${outsideSchedule} reservas ya hechas quedan`} fuera del horario nuevo. Revísalas en «Reservas».`
+        : 'Reservas y horario guardados correctamente.')
       return true
     } catch (err) {
       setError(getFirestoreErrorMessage(err, 'save'))
@@ -1896,7 +1913,7 @@ const CompanySettings = forwardRef(function CompanySettings(
       <section className={sectionCardClass('reservation-settings', activeSection)}>
         <SectionHeader
           title="Reservas y horario"
-          subtitle="Cómo aceptas reservas, cuánto dura cada una, la fianza y los días que abres."
+          subtitle="Cómo se reserva, la fianza y tu horario."
         />
 
         <div className={styles.tableKpis}>
@@ -1950,7 +1967,6 @@ const CompanySettings = forwardRef(function CompanySettings(
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardHead}>
             <h3>Cómo se reserva</h3>
-            <p>Elige si tus clientes tienen que reservar, si pueden hacerlo o si no aceptas reservas.</p>
           </div>
 
           <div className={styles.modeCards} role="radiogroup" aria-label="Modo de reserva">
@@ -1985,10 +2001,7 @@ const CompanySettings = forwardRef(function CompanySettings(
             <div className={styles.settingsRow}>
               <div className={styles.settingsRowLabel}>
                 <label htmlFor="reservation-duration">Duración de cada reserva</label>
-                <span>
-                  Entre {MIN_TIME_SLOT_MINUTES} y {MAX_TIME_SLOT_MINUTES} minutos. La mesa queda ocupada ese
-                  tiempo.
-                </span>
+                <span>La mesa queda ocupada ese tiempo.</span>
               </div>
               <div className={`${styles.settingsRowField} ${styles.durationField}`}>
                 <div className={styles.durationPresets} role="group" aria-label="Duraciones habituales">
@@ -2047,10 +2060,7 @@ const CompanySettings = forwardRef(function CompanySettings(
             <div className={`${styles.settingsCardHead} ${styles.settingsCardHeadRow}`}>
               <div>
                 <h3>Fianza por reserva</h3>
-                <p>
-                  Para grupos grandes. Solo se cobra si el cliente cancela tarde o no viene. Se gestiona con
-                  Stripe.
-                </p>
+                <p>Para grupos. Solo se cobra si cancelan tarde o no vienen.</p>
               </div>
               <div className={styles.lockedField}>
                 <label
@@ -2120,7 +2130,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                 <div className={styles.settingsRow}>
                   <div className={styles.settingsRowLabel}>
                     <label htmlFor="deposit-min-pax">A partir de cuántas personas</label>
-                    <span>Las reservas más pequeñas no pagan fianza.</span>
+                    <span>Los grupos más pequeños no pagan.</span>
                   </div>
                   <div className={styles.settingsRowField}>
                     <span className={`${styles.inputWithUnit} ${styles.inputWithUnitWide}`}>
@@ -2155,7 +2165,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                 <div className={styles.settingsRow}>
                   <div className={styles.settingsRowLabel}>
                     <label htmlFor="deposit-per-guest">Fianza por persona</label>
-                    <span>Se multiplica por el número de comensales.</span>
+                    <span>Se multiplica por los comensales.</span>
                   </div>
                   <div className={styles.settingsRowField}>
                     <span className={`${styles.inputWithUnit} ${styles.inputWithUnitWide}`}>
@@ -2164,14 +2174,16 @@ const CompanySettings = forwardRef(function CompanySettings(
                         type="text"
                         inputMode="decimal"
                         value={
-                          form.depositPerGuestCents != null
+                          depositPerGuestText ?? (form.depositPerGuestCents != null
                             ? (form.depositPerGuestCents / 100).toFixed(2).replace('.', ',')
-                            : ''
+                            : '')
                         }
                         onChange={(event) => {
-                          const normalized = event.target.value.trim().replace(',', '.')
+                          const text = event.target.value.replace(/[^\d,.]/g, '').slice(0, 7)
+                          setDepositPerGuestText(text)
+                          const normalized = text.replace(',', '.')
 
-                          if (!normalized) {
+                          if (!normalized || normalized === '.') {
                             setForm({ ...form, depositPerGuestCents: null })
                             return
                           }
@@ -2187,6 +2199,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                             depositPerGuestCents: Math.min(500_00, Math.round(euros * 100)),
                           })
                         }}
+                        onBlur={() => setDepositPerGuestText(null)}
                         placeholder="10,00"
                       />
                       <span aria-hidden="true">€</span>
@@ -2197,7 +2210,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                 <div className={styles.settingsRow}>
                   <div className={styles.settingsRowLabel}>
                     <label htmlFor="deposit-hours">Cancelación sin cargo</label>
-                    <span>Hasta cuántas horas antes puede cancelar sin perder la fianza.</span>
+                    <span>Hasta cuántas horas antes se puede cancelar gratis.</span>
                   </div>
                   <div className={styles.settingsRowField}>
                     <span className={`${styles.inputWithUnit} ${styles.inputWithUnitWide}`}>
@@ -2256,10 +2269,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={`${styles.settingsCardHead} ${styles.settingsCardHeadRow}`}>
             <div>
               <h3>Horario semanal</h3>
-              <p>
-                Hasta {MAX_SCHEDULE_PERIODS} tramos por día (por ejemplo, comidas y cenas). Los tramos no pueden
-                cruzarse.
-              </p>
+              <p>Hasta {MAX_SCHEDULE_PERIODS} tramos por día. Para cerrar a medianoche, pon 00:00.</p>
             </div>
             <div className={styles.scheduleLegend} aria-hidden="true">
               <span><i className={styles.scheduleLegendOpen} /> Abierto</span>

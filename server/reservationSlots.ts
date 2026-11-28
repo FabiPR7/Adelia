@@ -36,6 +36,11 @@ function timeToMinutes(time: string): number {
   return hours * 60 + minutes
 }
 
+/** «00:00» como cierre es medianoche (igual que en la web, src/utils/schedule.ts). */
+function closeToMinutes(close: string): number {
+  return close === '00:00' ? 1440 : timeToMinutes(close)
+}
+
 function minutesToTime(totalMinutes: number): string {
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
@@ -76,7 +81,7 @@ export function generateSlotTimes(
 
   for (const period of schedulePeriods(day)) {
     const openMinutes = timeToMinutes(period.open)
-    const closeMinutes = timeToMinutes(period.close)
+    const closeMinutes = closeToMinutes(period.close)
 
     for (
       let cursor = openMinutes;
@@ -189,7 +194,7 @@ export function isNowBookingTime(
   if (!day?.active) return false
   const duration = Math.max(5, Math.trunc(Number(durationMinutes)) || 0)
   return schedulePeriods(day).some((period) => (
-    minutes >= timeToMinutes(period.open) && minutes + duration <= timeToMinutes(period.close)
+    minutes >= timeToMinutes(period.open) && minutes + duration <= closeToMinutes(period.close)
   ))
 }
 

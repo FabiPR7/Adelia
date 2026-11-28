@@ -111,8 +111,7 @@ export default function CompanyStripeConnectPanel({
           <h4>
             Conexión con Stripe
             <InfoHint label="Sobre la conexión con Stripe">
-              Conecta y completa la cuenta del restaurante. Las fianzas se autorizan al reservar y
-              solo se cobran si la reserva se cancela o no se confirma la asistencia.
+              La fianza se retiene al reservar y solo se cobra si cancelan tarde o no vienen.
             </InfoHint>
           </h4>
         </div>
@@ -133,6 +132,8 @@ export default function CompanyStripeConnectPanel({
 
       {demo ? null : (
       <div className={styles.actions}>
+        {/* Con la cuenta ya lista no hace falta «Continuar configuración». */}
+        {status?.readyForDeposits && !status.accountUnavailable ? null : (
         <button
           type="button"
           className={styles.primaryButton}
@@ -143,6 +144,7 @@ export default function CompanyStripeConnectPanel({
             ? 'Continuar configuración Stripe'
             : 'Conectar cuenta Stripe'}
         </button>
+        )}
         {status?.stripeAccountId && !status.accountUnavailable ? (
           <button
             type="button"

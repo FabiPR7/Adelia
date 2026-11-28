@@ -1,6 +1,6 @@
 import type { CompanySchedule, DaySchedule, Reservation } from '../types'
 import { addMinutes, combineDateAndTime, assertReservationStartInFuture, isReservationStartInPast } from './helpers'
-import { getDaySchedulePeriods } from './schedule'
+import { getDaySchedulePeriods, scheduleCloseMinutes } from './schedule'
 
 const WEEKDAY_TO_SCHEDULE: Record<number, keyof CompanySchedule> = {
   0: 'sunday',
@@ -52,7 +52,7 @@ export function generateSlotTimes(
     }
 
     const openMinutes = timeToMinutes(period.open)
-    const closeMinutes = timeToMinutes(period.close)
+    const closeMinutes = scheduleCloseMinutes(period.close)
 
     for (
       let cursor = openMinutes;

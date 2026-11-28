@@ -407,6 +407,37 @@ export function validateReservationDepositSettings(
   return null
 }
 
+/** Duración de cada reserva (minutos). */
+export const MIN_TIME_SLOT_MINUTES = 15
+export const MAX_TIME_SLOT_MINUTES = 240
+
+/**
+ * «Reservas y horario»: modo, duración, horario y fianza. Antes el servidor no lo
+ * comprobaba (solo la pantalla) y una fianza activada sin «a partir de cuántas
+ * personas» salía como «Activa» sin cobrarse nunca.
+ */
+export function validateCompanyReservationSettings(payload: Pick<
+  CompanySettingsPayload,
+  'reservationMode' | 'timeSlotMinutes' | 'schedule' | 'depositEnabled' | 'depositMinPax' | 'depositPerGuestCents' | 'depositCancellationHours'
+>): string | null {
+  const mode = parseCompanyReservationMode(payload.reservationMode)
+  if (mode !== 'none') {
+    const minutes = payload.timeSlotMinutes
+    if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < MIN_TIME_SLOT_MINUTES || minutes > MAX_TIME_SLOT_MINUTES) {
+      return `La duración debe ser un número entre ${MIN_TIME_SLOT_MINUTES} y ${MAX_TIME_SLOT_MINUTES} minutos.`
+    }
+  }
+  const scheduleError = validateCompanySchedule(payload.schedule)
+  if (scheduleError) return scheduleError
+  if (mode !== 'none' && payload.depositEnabled) {
+    if (normalizeDepositMinPax(payload.depositMinPax) == null) {
+      return 'Indica a partir de cuántas personas se pide fianza.'
+    }
+    return validateReservationDepositSettings(true, payload.depositMinPax, payload.depositPerGuestCents, payload.depositCancellationHours)
+  }
+  return null
+}
+
 export function normalizeCompanySettingsPayload(
   payload: CompanySettingsPayload,
 ): CompanySettingsPayload {

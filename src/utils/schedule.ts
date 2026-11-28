@@ -115,15 +115,23 @@ function timeToMinutes(time: string): number {
   return hours * 60 + minutes
 }
 
+/**
+ * Minuto del día en que cierra un tramo. «00:00» como cierre es medianoche (24:00):
+ * antes se leía como el principio del día y no se podía guardar «20:00–00:00».
+ */
+export function scheduleCloseMinutes(close: string): number {
+  return close === '00:00' ? 1440 : timeToMinutes(close)
+}
+
 function schedulePeriodsOverlap(first: SchedulePeriod, second: SchedulePeriod): boolean {
   if (!first.open || !first.close || !second.open || !second.close) {
     return false
   }
 
   const firstStart = timeToMinutes(first.open)
-  const firstEnd = timeToMinutes(first.close)
+  const firstEnd = scheduleCloseMinutes(first.close)
   const secondStart = timeToMinutes(second.open)
-  const secondEnd = timeToMinutes(second.close)
+  const secondEnd = scheduleCloseMinutes(second.close)
 
   return firstStart < secondEnd && secondStart < firstEnd
 }
@@ -156,8 +164,8 @@ export function validateDaySchedule(day: DaySchedule, dayLabel: string): string 
       return `Completa el horario de ${label}.`
     }
 
-    if (period.open >= period.close) {
-      return `El horario de ${label} debe cerrar después de abrir.`
+    if (timeToMinutes(period.open) >= scheduleCloseMinutes(period.close)) {
+      return `El horario de ${label} debe cerrar después de abrir (para cerrar a medianoche, pon 00:00).`
     }
   }
 

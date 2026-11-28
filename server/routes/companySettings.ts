@@ -14,8 +14,12 @@ import {
   serializeFloorPlansForFirestore,
   validateCompanyContact,
   validateCompanyProfile,
+  validateCompanyReservationSettings,
   validateCompanySettingsPayload,
 } from '../company/sharedRules.ts'
+import { parseStoredPlanId, planAllowsDeposits } from '../company/planLimits.ts'
+import { companyCanChargeDeposits } from '../reservations/bookingRules.ts'
+import { countOutsideSchedule } from '../company/reservationsOutsideSchedule.ts'
 import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
 import {
   allLockedStatus,
@@ -97,6 +101,7 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
     if (!(await ensureCompanyOwner(req, res, companyId))) return
     const contactOnly = req.query.section === 'contact'
     const profileOnly = req.query.section === 'profile'
+    const reservationOnly = req.query.section === 'reservation-settings'
 
     let normalized: CompanySettingsPayload
     try {
@@ -107,7 +112,11 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
     }
     const validationError = contactOnly
       ? validateCompanyContact(normalized)
-      : profileOnly ? validateCompanyProfile(normalized) : validateCompanySettingsPayload(normalized)
+      : profileOnly
+        ? validateCompanyProfile(normalized)
+        : reservationOnly
+          ? validateCompanyReservationSettings(normalized)
+          : validateCompanySettingsPayload(normalized) ?? validateCompanyReservationSettings(normalized)
     if (validationError) {
       res.status(400).json({ error: validationError })
       return
@@ -124,15 +133,28 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
     }
 
     const currentData = companySnap.data() ?? {}
-    const trimmedName = profileOnly ? String(currentData.name ?? '').trim() : normalized.name.trim()
+    // Fianza: solo con un plan que la incluya y Stripe listo. Si no, las reservas que
+    // la necesitan no se podrían hacer (nadie podría pagarla).
+    if (!contactOnly && !profileOnly && normalized.reservationMode !== 'none' && normalized.depositEnabled) {
+      if (!planAllowsDeposits(parseStoredPlanId(currentData.planId))) {
+        res.status(400).json({ error: 'Las fianzas no están incluidas en tu plan.' })
+        return
+      }
+      if (!companyCanChargeDeposits(currentData)) {
+        res.status(400).json({ error: 'Completa la conexión con Stripe antes de activar las fianzas.' })
+        return
+      }
+    }
+    const keepName = profileOnly || reservationOnly
+    const trimmedName = keepName ? String(currentData.name ?? '').trim() : normalized.name.trim()
     const currentName = String(currentData.name ?? '').trim()
     const nameChanged = trimmedName !== currentName
 
     // Nombre, tipo de local y municipio: solo unas pocas veces al año.
     await ensureBusinessRules()
     const changed = changedLockedFields(currentData, {
-      ...(profileOnly ? {} : { name: trimmedName }),
-      ...(contactOnly ? {} : { venueTypes: normalized.venueTypes, municipality: normalized.municipality }),
+      ...(keepName ? {} : { name: trimmedName }),
+      ...(contactOnly || reservationOnly ? {} : { venueTypes: normalized.venueTypes, municipality: normalized.municipality }),
     })
     const locked = applyLockedChanges(parseChangeLog(currentData.profileChanges), changed, lockedRules())
     if ('error' in locked) {
@@ -157,6 +179,16 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
       website: normalized.website,
       logoUrl: normalized.logoUrl,
       ...changeLogPatch,
+      updatedAt: FieldValue.serverTimestamp(),
+    } : reservationOnly ? {
+      timeSlotMinutes: normalized.timeSlotMinutes,
+      reservationMode: normalized.reservationMode,
+      depositMinPax: normalized.depositMinPax,
+      depositPerGuestCents: normalized.depositPerGuestCents,
+      depositEnabled: normalized.depositEnabled,
+      depositCancellationHours: normalized.depositCancellationHours,
+      schedule: normalized.schedule,
+      turns: normalized.turns,
       updatedAt: FieldValue.serverTimestamp(),
     } : profileOnly ? {
       location: normalized.location,
@@ -220,7 +252,29 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
     if (nameChanged && authEmail) {
       await writeLoginIndex(trimmedName, authEmail, companyId)
     }
-    res.json({ ok: true })
+    // Reservas ya hechas que el horario nuevo deja fuera (no se cancelan solas: se avisa).
+    let outsideSchedule = 0
+    if (reservationOnly) {
+      try {
+        const upcoming = await adminDb.collection('reservations')
+          .where('companyId', '==', companyId)
+          .where('startTime', '>=', Timestamp.now())
+          .orderBy('startTime', 'asc')
+          .select('startTime', 'status')
+          .limit(500)
+          .get()
+        outsideSchedule = countOutsideSchedule(
+          upcoming.docs.map((docSnap) => ({
+            startTime: (docSnap.get('startTime') as Timestamp).toDate(),
+            status: String(docSnap.get('status') ?? ''),
+          })),
+          normalized.schedule as unknown as Record<string, { active?: boolean }>,
+        )
+      } catch (error) {
+        console.error('Outside schedule check error:', error)
+      }
+    }
+    res.json({ ok: true, outsideSchedule })
   } catch (error) {
     console.error('Company settings save error:', error)
     res.status(500).json({ error: 'No se pudieron guardar los ajustes.' })
