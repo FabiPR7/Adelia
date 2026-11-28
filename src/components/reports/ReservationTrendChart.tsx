@@ -50,26 +50,42 @@ export function buildAreaPath(
   return `M ${xAt(0)},${yAt(topValues[0])} L ${topPoints} L ${bottomPoints} Z`
 }
 
+export interface StackedSeries {
+  key: string
+  label: string
+  color: string
+  values: number[]
+}
+
+interface StackedAreaChartProps {
+  labels: string[]
+  series: StackedSeries[]
+  emptyText: string
+  ariaLabel: string
+}
+
 /**
- * El dibujo se estira a lo ancho de la tarjeta; los números de los ejes van fuera
- * del dibujo como texto normal. Antes iban dentro y en el móvil salían aplastados.
+ * Áreas apiladas. El dibujo se estira a lo ancho de la tarjeta; los números de los
+ * ejes van fuera del dibujo como texto normal. Antes iban dentro y en el móvil
+ * salían aplastados. Lo usan los informes de reservas y de clientes.
  */
-function ReservationTrendChart({ data }: ReservationTrendChartProps) {
+export function StackedAreaChart({ labels, series, emptyText, ariaLabel }: StackedAreaChartProps) {
   const plotWidth = WIDTH - PADDING.left - PADDING.right
   const plotHeight = HEIGHT - PADDING.top - PADDING.bottom
+  const data = { labels }
 
-  const zeros = data.labels.map(() => 0)
+  const zeros = labels.map(() => 0)
   let running = zeros
-  const stacks = TREND_SERIES.map((series) => {
-    const values = data[series.key]
+  const stacks = series.map((item) => {
+    const values = item.values
     const bottom = running
     const top = running.map((value, index) => value + values[index])
     running = top
-    return { ...series, values, bottom, top }
+    return { ...item, values, bottom, top }
   })
 
   const maxValue = Math.max(1, ...running)
-  const hasData = data.total.some((value) => value > 0)
+  const hasData = running.some((value) => value > 0)
   const yTicks = [...new Set([0, Math.ceil(maxValue / 2), maxValue])]
   const visibleSeries = stacks.filter((stack) => stack.values.some((value) => value > 0))
   const labelStep = data.labels.length > 16 ? 3 : data.labels.length > 8 ? 2 : 1
@@ -92,7 +108,7 @@ function ReservationTrendChart({ data }: ReservationTrendChartProps) {
       </div>
 
       {!hasData ? (
-        <div className={shared.empty}>Sin reservas en este periodo</div>
+        <div className={shared.empty}>{emptyText}</div>
       ) : (
         <div className={styles.frame}>
           <svg
@@ -100,10 +116,10 @@ function ReservationTrendChart({ data }: ReservationTrendChartProps) {
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
             preserveAspectRatio="none"
             role="img"
-            aria-label={`Reservas por ${data.labels.length === 12 ? 'mes' : 'día o semana'}, por estado`}
+            aria-label={ariaLabel}
           >
             <defs>
-              {TREND_SERIES.map((series) => (
+              {series.map((series) => (
                 <linearGradient key={series.key} id={`grad-${series.key}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={series.color} stopOpacity="0.45" />
                   <stop offset="100%" stopColor={series.color} stopOpacity="0.08" />
@@ -166,6 +182,17 @@ function ReservationTrendChart({ data }: ReservationTrendChartProps) {
         </div>
       )}
     </div>
+  )
+}
+
+function ReservationTrendChart({ data }: ReservationTrendChartProps) {
+  return (
+    <StackedAreaChart
+      labels={data.labels}
+      series={TREND_SERIES.map((series) => ({ ...series, values: data[series.key] }))}
+      emptyText="Sin reservas en este periodo"
+      ariaLabel={`Reservas por ${data.labels.length === 12 ? 'mes' : 'día o semana'}, por estado`}
+    />
   )
 }
 

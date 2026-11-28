@@ -6,27 +6,21 @@ interface ClientRetentionChartProps {
   data: RetentionChartData
 }
 
-const WIDTH = 640
-const HEIGHT = 180
-const PADDING = { top: 12, right: 12, bottom: 36, left: 12 }
-
+/**
+ * Barras dobles hechas con cajas normales (no un dibujo escalado): en el móvil el
+ * dibujo se encogía a la mitad y los números y meses quedaban de 4-5 px.
+ */
 function ClientRetentionChart({ data }: ClientRetentionChartProps) {
-  const plotWidth = WIDTH - PADDING.left - PADDING.right
-  const plotHeight = HEIGHT - PADDING.top - PADDING.bottom
   const hasData = data.acquired.some((value) => value > 0) || data.returnedNextMonth.some((value) => value > 0)
   const maxValue = Math.max(1, ...data.acquired, ...data.returnedNextMonth)
-  const groupCount = data.labels.length
-  const groupGap = groupCount > 4 ? 8 : 14
-  const groupWidth = (plotWidth - groupGap * (groupCount - 1)) / Math.max(groupCount, 1)
-  const barGap = 4
-  const barWidth = (groupWidth - barGap) / 2
+  const height = (value: number) => (value > 0 ? Math.max(3, (value / maxValue) * 100) : 0)
 
   return (
     <div className={shared.chartBody}>
       <div className={shared.legend} aria-hidden="true">
         <span className={shared.legendItem}>
           <span className={shared.legendSwatch} style={{ background: '#3f9a6b' }} />
-          Captados
+          Nuevos del mes
         </span>
         <span className={shared.legendItem}>
           <span className={shared.legendSwatch} style={{ background: '#8a3f1c' }} />
@@ -35,77 +29,41 @@ function ClientRetentionChart({ data }: ClientRetentionChartProps) {
       </div>
 
       {!hasData ? (
-        <div className={shared.empty}>Sin datos de retención en este periodo</div>
+        <div className={shared.empty}>
+          {data.labels.length === 0 ? 'El mes siguiente aún no ha empezado' : 'No hubo clientes nuevos en estos meses'}
+        </div>
       ) : (
-        <svg
-          className={`${shared.plot} ${styles.plot}`}
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          role="img"
-          aria-label="Retención de clientes mes a mes"
-        >
-          {data.labels.map((label, index) => {
-            const groupX = PADDING.left + index * (groupWidth + groupGap)
-            const acquired = data.acquired[index]
-            const returned = data.returnedNextMonth[index]
-            const acquiredHeight = (acquired / maxValue) * plotHeight
-            const returnedHeight = (returned / maxValue) * plotHeight
-            const baseY = PADDING.top + plotHeight
-
-            return (
-              <g key={label}>
-                <rect
-                  x={groupX}
-                  y={baseY - acquiredHeight}
-                  width={barWidth}
-                  height={Math.max(acquiredHeight, acquired > 0 ? 4 : 0)}
-                  rx={5}
-                  fill="#3f9a6b"
-                  className={styles.bar}
-                />
-                <rect
-                  x={groupX + barWidth + barGap}
-                  y={baseY - returnedHeight}
-                  width={barWidth}
-                  height={Math.max(returnedHeight, returned > 0 ? 4 : 0)}
-                  rx={5}
-                  fill="#8a3f1c"
-                  className={styles.bar}
-                />
-                {acquired > 0 && (
-                  <text
-                    x={groupX + barWidth / 2}
-                    y={baseY - acquiredHeight - 4}
-                    textAnchor="middle"
-                    fontSize="9"
-                    fill="#3f9a6b"
-                  >
-                    {acquired}
-                  </text>
-                )}
-                {returned > 0 && (
-                  <text
-                    x={groupX + barWidth + barGap + barWidth / 2}
-                    y={baseY - returnedHeight - 4}
-                    textAnchor="middle"
-                    fontSize="9"
-                    fill="#8a3f1c"
-                  >
-                    {returned}
-                  </text>
-                )}
-                <text
-                  x={groupX + groupWidth / 2}
-                  y={HEIGHT - 8}
-                  textAnchor="middle"
-                  fontSize={groupCount > 6 ? 8 : 9}
-                  fill="#a29a91"
-                >
-                  {label}
-                </text>
-              </g>
-            )
-          })}
-        </svg>
+        <div className={styles.scroller}>
+          <div
+            className={styles.chart}
+            style={{ gridTemplateColumns: `repeat(${data.labels.length}, minmax(4rem, 1fr))` }}
+            role="img"
+            aria-label={`Retención: ${data.labels.map((label, index) => `${label}, ${data.acquired[index]} nuevos y ${data.returnedNextMonth[index]} volvieron`).join('; ')}`}
+          >
+            {data.labels.map((label, index) => {
+              const acquired = data.acquired[index]
+              const returned = data.returnedNextMonth[index]
+              return (
+                <div key={label} className={styles.group} aria-hidden="true">
+                  <div className={styles.track}>
+                    {[
+                      { value: acquired, className: styles.acquired },
+                      { value: returned, className: styles.returned },
+                    ].map((bar, barIndex) => (
+                      <div key={barIndex} className={styles.slot}>
+                        {bar.value > 0 ? (
+                          <span className={styles.value} style={{ bottom: `calc(${height(bar.value)}% + 3px)` }}>{bar.value}</span>
+                        ) : null}
+                        <span className={`${styles.bar} ${bar.className}`} style={{ height: `${height(bar.value)}%` }} />
+                      </div>
+                    ))}
+                  </div>
+                  <span className={styles.label}>{label}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
       )}
     </div>
   )

@@ -66,8 +66,35 @@ export async function fetchReservationsForReports(
 export async function fetchYearReservationsForReports(
   companyId: string,
   year: number,
+  options?: { fresh?: boolean },
 ): Promise<{ reservations: Reservation[]; truncated: boolean }> {
-  return fetchReservationsForReports(companyId, { year })
+  return fetchReservationsForReports(companyId, { year }, options)
+}
+
+/**
+ * Primera y última visita de los clientes que ya venían antes de ese año (del libro
+ * de cuentas del local). `ready` es false si el local aún no tiene libro: entonces
+ * el informe solo puede mirar el año elegido.
+ */
+export async function fetchClientHistoryForReports(
+  companyId: string,
+  year: number,
+  options?: { fresh?: boolean },
+): Promise<{ ready: boolean; clients: Map<string, { first: number; last: number }> }> {
+  if (isDemoCompanyId(companyId)) return { ready: true, clients: new Map() }
+  const data = await callCompanyApi<{ ready?: boolean; clients?: Record<string, [number, number]> }>(
+    `/${encodeURIComponent(companyId)}/reports/clients/history?${periodSearch({ year }, options?.fresh)}`,
+    'GET',
+    undefined,
+    'No se pudo cargar el historial de clientes.',
+  )
+  const clients = new Map<string, { first: number; last: number }>()
+  for (const [key, value] of Object.entries(data.clients ?? {})) {
+    if (Array.isArray(value) && typeof value[0] === 'number' && typeof value[1] === 'number') {
+      clients.set(key, { first: value[0], last: value[1] })
+    }
+  }
+  return { ready: data.ready === true, clients }
 }
 
 /**

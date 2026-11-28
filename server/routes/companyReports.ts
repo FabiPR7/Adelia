@@ -3,6 +3,8 @@ import { AggregateField, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { ensureCompanyOwner } from '../auth/verifyRequest.ts'
 import { madridDateTime } from '../utils/madridDateTime.ts'
+import { ledgerReady, loadLedgerParts } from '../stats/companyLedger.ts'
+import { reportClientKey } from '../../src/utils/clientReportKey.ts'
 
 /**
  * Informes: las reservas de un periodo (mes, trimestre o año) leídas por el servidor
@@ -154,6 +156,54 @@ router.get('/:companyId/reports/reservations', async (req: Request<Record<string
   } catch (error) {
     console.error('company reports error:', error)
     res.status(500).json({ error: 'No se pudo cargar el informe.' })
+  }
+})
+
+const historyCache = new Map<string, { at: number; ready: boolean; clients: Record<string, [number, number]> }>()
+
+/**
+ * Clientes que ya habían venido antes del año del informe: primera y última visita
+ * de cada uno. Sale del libro de cuentas del local (unas 24 lecturas por año), no de
+ * todas sus reservas. Antes el informe solo veía el año elegido y en enero todos los
+ * clientes salían como «nuevos», aunque llevaran años viniendo.
+ */
+router.get('/:companyId/reports/clients/history', async (req: Request<Record<string, string>>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const period = parsePeriod({ year: req.query.year })
+    if (!period) {
+      res.status(400).json({ error: 'Periodo no válido.' })
+      return
+    }
+    const key = `${companyId}:${period.key}`
+    const hit = historyCache.get(key)
+    if (hit && Date.now() - hit.at < CACHE_MS && req.query.fresh !== '1') {
+      res.json({ ready: hit.ready, clients: hit.clients })
+      return
+    }
+    if (!(await ledgerReady())) {
+      res.json({ ready: false, clients: {} })
+      return
+    }
+    const before = period.start.toMillis()
+    const clients: Record<string, [number, number]> = {}
+    for (const part of await loadLedgerParts(companyId)) {
+      for (const [id, entry] of Object.entries(part.res)) {
+        // Solo visitas: ni canceladas ni «no vino».
+        if (!entry || entry.t >= before || entry.s === 'cancelled' || entry.ns === 1) continue
+        const clientKey = reportClientKey(entry.e, entry.ph, entry.n ?? '', id)
+        const current = clients[clientKey]
+        clients[clientKey] = current
+          ? [Math.min(current[0], entry.t), Math.max(current[1], entry.t)]
+          : [entry.t, entry.t]
+      }
+    }
+    remember(historyCache, key, { at: Date.now(), ready: true, clients })
+    res.json({ ready: true, clients })
+  } catch (error) {
+    console.error('company reports history error:', error)
+    res.status(500).json({ error: 'No se pudo cargar el historial de clientes.' })
   }
 })
 

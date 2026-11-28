@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../firebase-admin.ts', () => ({ adminDb: {} }))
 vi.mock('../../auth/verifyRequest.ts', () => ({ ensureCompanyOwner: vi.fn() }))
+vi.mock('../../stats/companyLedger.ts', () => ({ ledgerReady: vi.fn(), loadLedgerParts: vi.fn() }))
 
 const { parsePeriod } = await import('../companyReports.ts')
 

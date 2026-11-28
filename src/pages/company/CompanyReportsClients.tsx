@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, Hourglass, Repeat, Sparkles, TrendingUp, UserPlus, Users, UsersRound } from 'lucide-react'
 import ClientRetentionChart from '../../components/reports/ClientRetentionChart'
 import ClientTrendChart from '../../components/reports/ClientTrendChart'
@@ -21,9 +21,9 @@ import {
   reportStyles as styles,
   TableCard,
 } from '../../components/reports/ReportKit'
-import { getFirestoreErrorMessage } from '../../services/firestore'
+import { getFirestoreErrorMessage } from '../../services/firestoreErrors'
 import { reportYearOptions } from '../../services/firestoreQuery'
-import { fetchYearReservationsForReports } from '../../services/companyReports'
+import { fetchClientHistoryForReports, fetchYearReservationsForReports } from '../../services/companyReports'
 import type { Reservation } from '../../types'
 import {
   compareDates,
@@ -33,6 +33,7 @@ import {
   type SortState,
 } from '../../utils/tableSort'
 import {
+  buildFirstVisitMap,
   computeClientKpis,
   computeClientTrendData,
   computeClientsDirectory,
@@ -42,16 +43,17 @@ import {
   filterReservationsInRange,
   formatReportPeriodLabel,
   getReportDateRange,
+  isVisit,
+  type ClientHistory,
   type ReportPeriodConfig,
 } from '../../utils/clientReports'
 import { downloadExcelFile, formatExcelDate } from '../../utils/exportSpreadsheet'
-import { formatDateSpanish } from '../../utils/helpers'
 
-type ClientSortKey = 'name' | 'reservations' | 'totalPax' | 'firstVisit' | 'lastVisit'
+type ClientSortKey = 'name' | 'visits' | 'totalPax' | 'firstVisit' | 'lastVisit'
 
 const CLIENT_SORT_DEFAULTS: Record<ClientSortKey, SortState['direction']> = {
   name: 'asc',
-  reservations: 'desc',
+  visits: 'desc',
   totalPax: 'desc',
   firstVisit: 'desc',
   lastVisit: 'desc',
@@ -68,6 +70,12 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase()
 }
 
+/** Fecha corta para la tabla («sáb 14 nov 2026»): la larga la ensanchaba en el móvil. */
+const shortDate = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+function formatShortDate(date: Date): string {
+  return shortDate.format(date).replace(/\./g, '').replace(/,/g, '')
+}
+
 function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
   const now = new Date()
   const [config, setConfig] = useState<ReportPeriodConfig>({
@@ -77,33 +85,45 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
     quarter: Math.floor(now.getMonth() / 3) + 1,
   })
   const [reservations, setReservations] = useState<Reservation[]>([])
+  const [history, setHistory] = useState<ClientHistory | undefined>(undefined)
+  const [historyReady, setHistoryReady] = useState(true)
+  // De qué año son los datos cargados: mientras llega otro, no se enseñan mezclados.
+  const [loadedYear, setLoadedYear] = useState<number | null>(null)
+  const [loadedAt, setLoadedAt] = useState(() => Date.now())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sort, setSort] = useState<SortState>({ key: 'lastVisit', direction: 'desc' })
   const [query, setQuery] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP)
-
   const [truncated, setTruncated] = useState(false)
+  const requestRef = useRef(0)
 
-  const loadReservations = useCallback(async () => {
-    if (!companyId) {
-      setError('No se encontró la empresa activa.')
-      setLoading(false)
-      return
-    }
-
+  const loadReservations = useCallback(async (fresh = false) => {
+    const requestId = requestRef.current + 1
+    requestRef.current = requestId
     setLoading(true)
     setError(null)
 
     try {
-      // El año entero lo lee el servidor (sin el tope de 800 y guardado 5 minutos).
-      const data = await fetchYearReservationsForReports(companyId, config.year)
+      // El año entero lo lee el servidor (sin el tope de 800 y guardado 5 minutos);
+      // los años anteriores, del libro de cuentas del local (solo primera y última visita).
+      const [data, past] = await Promise.all([
+        fetchYearReservationsForReports(companyId, config.year, { fresh }),
+        fetchClientHistoryForReports(companyId, config.year, { fresh })
+          .catch(() => ({ ready: false, clients: new Map<string, { first: number; last: number }>() })),
+      ])
+      if (requestId !== requestRef.current) return
       setReservations(data.reservations)
       setTruncated(data.truncated)
+      setHistory(past.clients)
+      setHistoryReady(past.ready)
+      setLoadedAt(Date.now())
+      setLoadedYear(config.year)
     } catch (err) {
+      if (requestId !== requestRef.current) return
       setError(getFirestoreErrorMessage(err))
     } finally {
-      setLoading(false)
+      if (requestId === requestRef.current) setLoading(false)
     }
   }, [companyId, config.year])
 
@@ -116,16 +136,24 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
   }, [query, sort, config.year])
 
   const availableYears = useMemo(() => reportYearOptions(), [])
+  const ready = loadedYear === config.year
 
-  const periodReservations = useMemo(
-    () => filterReservationsInRange(reservations, getReportDateRange(config)),
-    [reservations, config],
+  // Solo cuentan las visitas: ni canceladas ni las que aún no han llegado.
+  const visits = useMemo(() => reservations.filter((row) => isVisit(row, loadedAt)), [reservations, loadedAt])
+  const firstVisitMap = useMemo(() => buildFirstVisitMap(visits, history), [visits, history])
+  const periodVisits = useMemo(
+    () => filterReservationsInRange(visits, getReportDateRange(config)),
+    [visits, config],
   )
-  const periodEnd = useMemo(() => getReportDateRange(config).end, [config])
+  // Referencia para «última visita»: el final del periodo o ahora, lo que llegue antes.
+  const referenceDate = useMemo(() => {
+    const end = getReportDateRange(config).end
+    return end.getTime() > loadedAt ? new Date(loadedAt) : end
+  }, [config, loadedAt])
 
   const kpis = useMemo(
-    () => computeClientKpis(periodReservations, reservations, config),
-    [periodReservations, reservations, config],
+    () => computeClientKpis(periodVisits, firstVisitMap, config),
+    [periodVisits, firstVisitMap, config],
   )
 
   const previousConfig = previousPeriodConfig(config)
@@ -133,22 +161,28 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
     if (!previousConfig) {
       return null
     }
-    const prevReservations = filterReservationsInRange(reservations, getReportDateRange(previousConfig))
-    return computeClientKpis(prevReservations, reservations, previousConfig)
+    const prevVisits = filterReservationsInRange(visits, getReportDateRange(previousConfig))
+    return computeClientKpis(prevVisits, firstVisitMap, previousConfig)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reservations, previousConfig?.granularity, previousConfig?.month, previousConfig?.quarter, previousConfig?.year])
+  }, [visits, firstVisitMap, previousConfig?.granularity, previousConfig?.month, previousConfig?.quarter, previousConfig?.year])
 
   const trendData = useMemo(
-    () => computeClientTrendData(periodReservations, reservations, config),
-    [periodReservations, reservations, config],
+    () => computeClientTrendData(periodVisits, firstVisitMap, config),
+    [periodVisits, firstVisitMap, config],
   )
-  const frequencyData = useMemo(() => computeVisitFrequencyData(periodReservations), [periodReservations])
-  const retentionData = useMemo(() => computeRetentionData(reservations, config), [reservations, config])
-  const recencyData = useMemo(() => computeRecencyData(reservations, periodEnd), [reservations, periodEnd])
-  const clientsDirectory = useMemo(() => computeClientsDirectory(reservations), [reservations])
+  const frequencyData = useMemo(() => computeVisitFrequencyData(periodVisits), [periodVisits])
+  const retentionData = useMemo(
+    () => computeRetentionData(visits, firstVisitMap, config, loadedAt),
+    [visits, firstVisitMap, config, loadedAt],
+  )
+  const recencyData = useMemo(
+    () => computeRecencyData(visits, history, firstVisitMap, referenceDate),
+    [visits, history, firstVisitMap, referenceDate],
+  )
+  const clientsDirectory = useMemo(() => computeClientsDirectory(visits, firstVisitMap), [visits, firstVisitMap])
 
-  const maxReservations = useMemo(
-    () => Math.max(1, ...clientsDirectory.map((client) => client.reservations)),
+  const maxVisits = useMemo(
+    () => Math.max(1, ...clientsDirectory.map((client) => client.visits)),
     [clientsDirectory],
   )
 
@@ -163,8 +197,8 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
       switch (sort.key as ClientSortKey) {
         case 'name':
           return compareStrings(left.name, right.name, sort.direction)
-        case 'reservations':
-          return compareNumbers(left.reservations, right.reservations, sort.direction)
+        case 'visits':
+          return compareNumbers(left.visits, right.visits, sort.direction)
         case 'totalPax':
           return compareNumbers(left.totalPax, right.totalPax, sort.direction)
         case 'firstVisit':
@@ -192,12 +226,12 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
   const handleDownloadClients = () => {
     downloadExcelFile(
       `clientes-${config.year}.csv`,
-      ['Nombre', 'Email', 'Teléfono', 'Reservas', 'Comensales', 'Primera visita', 'Última visita'],
+      ['Nombre', 'Email', 'Teléfono', `Visitas en ${config.year}`, 'Comensales', 'Primera visita', 'Última visita'],
       sortedClientsList.map((client) => [
         client.name,
         client.email,
         client.phone,
-        client.reservations,
+        client.visits,
         client.totalPax,
         formatExcelDate(client.firstVisit),
         formatExcelDate(client.lastVisit),
@@ -209,7 +243,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
     <div className={styles.page}>
       <ReportHeader
         title="Informe de clientes"
-        subtitle="Quién llega por primera vez, quién vuelve y cada cuánto. Nuevo: su primer mes; recurrente: vuelve otro mes."
+        subtitle="Quién viene por primera vez y quién repite. Solo cuentan las visitas: ni las reservas canceladas ni las que aún no han llegado."
       />
 
       <ReportPeriodBar
@@ -218,19 +252,25 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
         periodLabel={periodLabel}
         loading={loading}
         onChange={setConfig}
-        onRefresh={() => void loadReservations()}
+        onRefresh={() => void loadReservations(true)}
       />
 
       {error ? <div className={styles.error} role="alert">{error}</div> : null}
-      {truncated ? (
+      {ready && truncated ? (
         <div className={styles.error} role="status">
           Este año tiene más de 10.000 reservas y solo se cuentan las primeras. Escríbenos y lo
           ampliamos para tu local.
         </div>
       ) : null}
+      {ready && !historyReady ? (
+        <div className={styles.error} role="status">
+          Aún no tenemos el historial de años anteriores: los clientes que venían antes de {config.year} pueden
+          salir como nuevos.
+        </div>
+      ) : null}
 
-      {loading && reservations.length === 0 ? (
-        <LoadingState />
+      {!ready ? (
+        error ? null : <LoadingState />
       ) : (
         <>
           <KpiGrid columns={4}>
@@ -240,7 +280,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
               value={formatNumber(kpis.total)}
               delta={computeDelta(kpis.total, previousKpis?.total)}
               deltaLabel={prevLabel}
-              hint={previousKpis ? `vs. ${prevLabel}` : 'en el periodo'}
+              hint={previousKpis ? `vs. ${prevLabel}` : 'que vinieron en el periodo'}
               tone="info"
             />
             <KpiCard
@@ -249,6 +289,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
               value={formatNumber(kpis.newClients)}
               delta={computeDelta(kpis.newClients, previousKpis?.newClients)}
               deltaLabel={prevLabel}
+              hint="primera vez en tu local"
               tone="good"
             />
             <KpiCard
@@ -257,6 +298,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
               value={formatNumber(kpis.recurring)}
               delta={computeDelta(kpis.recurring, previousKpis?.recurring)}
               deltaLabel={prevLabel}
+              hint="ya habían venido antes"
             />
             <KpiCard
               icon={Sparkles}
@@ -275,21 +317,21 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
               wide
               icon={TrendingUp}
               title="Entrada de clientes"
-              subtitle={`Nuevos y recurrentes a lo largo del periodo · ${periodLabel}`}
+              subtitle={`Quién viene por primera vez y quién repite · ${periodLabel}`}
             >
               <ClientTrendChart data={trendData} />
             </ReportCard>
-            <ReportCard icon={UsersRound} title="Frecuencia de visita" subtitle="Cuántas veces reserva cada cliente">
-              <ReservationWeekdayChart data={frequencyData} />
+            <ReportCard icon={UsersRound} title="Frecuencia de visita" subtitle="Cuántas veces vino cada cliente en el periodo">
+              <ReservationWeekdayChart data={frequencyData} emptyLabel="Nadie ha venido aún en este periodo" />
             </ReportCard>
-            <ReportCard icon={Hourglass} title="Última visita" subtitle="Cuándo vino por última vez cada cliente que ya te conocía">
-              <ReservationWeekdayChart data={recencyData} />
+            <ReportCard icon={Hourglass} title="Última visita" subtitle="Cuánto hace que vino cada cliente que ya te conocía">
+              <ReservationWeekdayChart data={recencyData} emptyLabel="Aún no hay clientes de antes" />
             </ReportCard>
             <ReportCard
               wide
               icon={CalendarClock}
               title="Retención mes a mes"
-              subtitle={`Clientes captados y cuántos vuelven al mes siguiente · ${periodLabel}`}
+              subtitle={`Clientes nuevos de un mes y cuántos volvieron el mes siguiente · ${periodLabel}`}
             >
               <ClientRetentionChart data={retentionData} />
             </ReportCard>
@@ -297,7 +339,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
 
           <TableCard
             title="Clientes del año"
-            meta={`${sortedClientsList.length} ${sortedClientsList.length === 1 ? 'cliente' : 'clientes'} con reservas en ${config.year}`}
+            meta={`${sortedClientsList.length} ${sortedClientsList.length === 1 ? 'cliente' : 'clientes'} que vinieron en ${config.year}`}
             search={{ value: query, onChange: setQuery, placeholder: 'Buscar cliente, correo o teléfono' }}
             onDownload={handleDownloadClients}
             downloadDisabled={sortedClientsList.length === 0}
@@ -317,7 +359,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
             {sortedClientsList.length === 0 ? (
               <EmptyState
                 icon={Users}
-                title={query.trim() ? 'Ningún cliente coincide' : 'Aún no hay clientes este año'}
+                title={query.trim() ? 'Ningún cliente coincide' : 'Aún no ha venido nadie este año'}
               />
             ) : (
               <div className={styles.tableWrap}>
@@ -326,7 +368,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
                     <tr>
                       <SortableTh label="Cliente" sortKey="name" sort={sort} onSort={handleClientSort} />
                       <th scope="col">Teléfono</th>
-                      <SortableTh label="Reservas" sortKey="reservations" sort={sort} onSort={handleClientSort} />
+                      <SortableTh label="Visitas" sortKey="visits" sort={sort} onSort={handleClientSort} />
                       <SortableTh label="Comensales" sortKey="totalPax" sort={sort} onSort={handleClientSort} />
                       <SortableTh label="Primera visita" sortKey="firstVisit" sort={sort} onSort={handleClientSort} />
                       <SortableTh label="Última visita" sortKey="lastVisit" sort={sort} onSort={handleClientSort} />
@@ -339,7 +381,7 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
                           <span className={styles.personCell}>
                             <span className={styles.avatar} aria-hidden="true">{initials(client.name)}</span>
                             <span className={styles.personText}>
-                              <strong>{client.name}</strong>
+                              <strong title={client.name}>{client.name}</strong>
                               {client.email ? <span>{client.email}</span> : null}
                             </span>
                           </span>
@@ -347,13 +389,13 @@ function CompanyReportsClients({ companyId }: CompanyReportsClientsProps) {
                         <td className={`${styles.nowrap} ${styles.muted}`}>{client.phone || '—'}</td>
                         <td>
                           <span className={styles.personCell} style={{ minWidth: '8rem' }}>
-                            <strong>{client.reservations}</strong>
-                            <InlineBar value={client.reservations} max={maxReservations} />
+                            <strong>{client.visits}</strong>
+                            <InlineBar value={client.visits} max={maxVisits} />
                           </span>
                         </td>
                         <td>{client.totalPax}</td>
-                        <td className={`${styles.nowrap} ${styles.muted}`}>{formatDateSpanish(client.firstVisit)}</td>
-                        <td className={styles.nowrap}>{formatDateSpanish(client.lastVisit)}</td>
+                        <td className={`${styles.nowrap} ${styles.muted}`}>{formatShortDate(client.firstVisit)}</td>
+                        <td className={styles.nowrap}>{formatShortDate(client.lastVisit)}</td>
                       </tr>
                     ))}
                   </tbody>
