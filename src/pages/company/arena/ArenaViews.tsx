@@ -10,7 +10,9 @@ import type { MissionProgress } from '../../../types/gamification'
 import {
   LEAGUE_SHORT,
   TIERS,
+  leaguePrizes,
   monthLabel,
+  type LeaguePrizes,
   prestigeTone,
   shiftMonth,
 } from './arenaUtils'
@@ -19,12 +21,15 @@ import { formatNumber } from '../../../utils/formatNumber'
 
 type Gamification = ReturnType<typeof useCompanyGamification>
 
-const PRIZES = [
-  { place: 1, text: 'Campeón: borde de fuego en tu tarjeta, un mes gratis de tu plan, prioridad en tu ciudad y +500 XP.' },
-  { place: 2, text: 'Trofeo de plata en tu ficha, podio en la app y +300 XP.' },
-  { place: 3, text: 'Trofeo de bronce en tu ficha, podio en la app y +200 XP.' },
-  { place: 10, text: 'Top 10: más arriba en las búsquedas de tu ciudad y +50 XP.' },
-] as const
+/** Lo que se gana cada mes, con las cifras de la base de datos (antes, escritas a mano). */
+function prizeLines(prizes: LeaguePrizes) {
+  return [
+    { place: 1, text: `Trofeo de oro y +${prizes.xp[0]} XP. En «Más reservas» (con ${prizes.championMinRestaurants} locales o más): campeón, con borde de fuego, un mes gratis y prioridad en tu ciudad.` },
+    { place: 2, text: `Trofeo de plata en tu ficha, podio en la app y +${prizes.xp[1]} XP.` },
+    { place: 3, text: `Trofeo de bronce en tu ficha, podio en la app y +${prizes.xp[2]} XP.` },
+    { place: 10, text: `Top 10: más arriba en las búsquedas de tu ciudad y +${prizes.top10Xp} XP.` },
+  ]
+}
 
 /* ---------- Clasificaciones ---------- */
 
@@ -32,6 +37,7 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
   const [month, setMonth] = useState(initial.month)
   const [data, setData] = useState(initial)
   const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [scope, setScope] = useState<'city' | 'spain'>(initial.city ? 'city' : 'spain')
   const [leagueId, setLeagueId] = useState<LeagueId>(league ?? 'reservations')
 
@@ -39,11 +45,17 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
     if (month === data.month) return
     let cancelled = false
     setLoading(true)
+    setLoadError(null)
     fetchCompanyLeague(month)
       .then((view) => {
         if (!cancelled) setData(view)
       })
-      .catch(() => undefined)
+      // Si falla, el selector vuelve al mes que se ve (antes enseñaba otro mes con estos datos).
+      .catch(() => {
+        if (cancelled) return
+        setLoadError('No se pudo cargar ese mes. Inténtalo en un momento.')
+        setMonth(data.month)
+      })
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
@@ -89,6 +101,7 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
           ))}
         </select>
         {loading ? <span className={styles.muted}>Cargando…</span> : null}
+        {loadError ? <span className={styles.muted} role="alert">{loadError}</span> : null}
       </div>
 
       <section className={styles.grid2}>
@@ -144,7 +157,7 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
           <div className={styles.card}>
             <span className={styles.kicker}>Lo que se gana cada mes</span>
             <ul className={styles.prizeList}>
-              {PRIZES.map((prize) => (
+              {prizeLines(leaguePrizes(data)).map((prize) => (
                 <li key={prize.place}>
                   {prize.place === 10 ? <span className={rewardStyles.rankNum}>Top 10</span> : <TrophyTag rank={prize.place} />}
                   <span>{prize.text}</span>
@@ -157,6 +170,7 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
             <p className={styles.small}>
               Cuentan las reservas que marcas como «Asistió». De un mismo cliente cuentan como mucho 4 al mes, y en empate
               gana quien tenga menos faltas. «Mejor valorado» necesita 5 reseñas del mes y «Revelación», 5 asistencias.
+              Una liga con menos de {leaguePrizes(data).minRestaurants} locales no da XP.
             </p>
           </div>
         </div>

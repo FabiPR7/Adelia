@@ -5,7 +5,7 @@ import { cardFrameFor, frameHasOrnaments, type CardFrameId } from '../../../data
 import { cardFrameArt, frameArtOverhang, frameStandsOut } from '../../../data/cardFrameArt'
 import type { LeagueRow } from '../../../services/companyGamification'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../../utils/cloudinaryUrl'
-import { CHAMPION_MIN_RESTAURANTS_LABEL } from './arenaUtils'
+import { DEFAULT_LEAGUE_PRIZES, type LeaguePrizes } from './arenaUtils'
 import styles from './ArenaRewards.module.css'
 
 function frameClass(frame: CardFrameId): string {
@@ -58,21 +58,19 @@ export function CardPreview({
   )
 }
 
-const CHAMPION_PRIZES = [
-  { icon: Sparkles, title: 'Borde de fuego', text: 'Tu tarjeta brilla en llamas en Explorar, en el mapa y en tu ficha todo el mes siguiente.' },
-  { icon: Gift, title: 'Un mes gratis de tu plan', text: `Si tienes Sala o Local, no pagas el mes siguiente (en ligas con ${CHAMPION_MIN_RESTAURANTS_LABEL} locales o más).` },
-  { icon: Search, title: 'Primero en tu ciudad', text: 'Sales con prioridad en las búsquedas de tu ciudad mientras eres el campeón.' },
-  { icon: Trophy, title: 'Trofeo de oro y +500 XP', text: 'El trofeo se queda en tu ficha y el XP te sube de nivel.' },
-]
-
-const PODIUM_PRIZES = [
-  { place: '2.º', tone: 'silver', text: 'Trofeo de plata en tu ficha, podio en la app y +300 XP.' },
-  { place: '3.º', tone: 'bronze', text: 'Trofeo de bronce en tu ficha, podio en la app y +200 XP.' },
-  { place: 'Top 10', tone: 'plain', text: 'Más arriba en las búsquedas de tu ciudad y +50 XP.' },
-] as const
-
-/** Lo que gana el campeón de la ciudad cada mes (y el podio). */
-export function ChampionPrizes() {
+/** Lo que gana el campeón de la ciudad cada mes (y el podio). Cifras de la base de datos. */
+export function ChampionPrizes({ prizes = DEFAULT_LEAGUE_PRIZES }: { prizes?: LeaguePrizes }) {
+  const championPrizes = [
+    { icon: Sparkles, title: 'Borde de fuego', text: 'Tu tarjeta brilla en llamas en Explorar, en el mapa y en tu ficha todo el mes siguiente.' },
+    { icon: Gift, title: 'Un mes gratis de tu plan', text: 'Si tienes Sala o Local, no pagas el mes siguiente.' },
+    { icon: Search, title: 'Primero en tu ciudad', text: 'Sales con prioridad en las búsquedas de tu ciudad mientras eres el campeón.' },
+    { icon: Trophy, title: `Trofeo de oro y +${prizes.xp[0]} XP`, text: 'El trofeo se queda en tu ficha y el XP te sube de nivel.' },
+  ]
+  const podiumPrizes = [
+    { place: '2.º', tone: 'silver', text: `Trofeo de plata en tu ficha, podio en la app y +${prizes.xp[1]} XP.` },
+    { place: '3.º', tone: 'bronze', text: `Trofeo de bronce en tu ficha, podio en la app y +${prizes.xp[2]} XP.` },
+    { place: 'Top 10', tone: 'plain', text: `Más arriba en las búsquedas de tu ciudad y +${prizes.top10Xp} XP.` },
+  ]
   return (
     <section className={`${styles.block} ${styles.championBlock}`}>
       <header className={styles.blockHead}>
@@ -80,10 +78,13 @@ export function ChampionPrizes() {
           <CalendarHeart size={13} aria-hidden="true" /> Cada mes, en cada ciudad
         </span>
         <h3>Lo que gana el campeón</h3>
-        <p>El 1.º de tu ciudad en «Más reservas» el día 1 a las 00:00.</p>
+        <p>
+          El 1.º de tu ciudad en «Más reservas» el día 1 a las 00:00, si compiten al menos {prizes.championMinRestaurants}{' '}
+          locales. Para que una liga dé XP hacen falta {prizes.minRestaurants}.
+        </p>
       </header>
       <ul className={styles.championList}>
-        {CHAMPION_PRIZES.map((prize) => (
+        {championPrizes.map((prize) => (
           <li key={prize.title}>
             <span className={styles.championIcon} aria-hidden="true">
               <prize.icon size={18} />
@@ -96,7 +97,7 @@ export function ChampionPrizes() {
         ))}
       </ul>
       <ul className={styles.podiumPrizes}>
-        {PODIUM_PRIZES.map((prize) => (
+        {podiumPrizes.map((prize) => (
           <li key={prize.place}>
             <span className={`${styles.placeTag} ${styles[`placeTag_${prize.tone}`]}`}>{prize.place}</span>
             {prize.text}

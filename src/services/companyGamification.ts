@@ -261,6 +261,8 @@ export interface CompanyLeagueView {
   } | null
   /** Marco elegido (null = automático por nivel). */
   cardFrame?: string | null
+  /** Premios del mes: XP del podio y del top 10, y cuántos locales hacen falta. */
+  prizes?: { xp: number[]; top10Xp: number; minRestaurants: number; championMinRestaurants: number }
 }
 
 export interface AchievementStatusView {

@@ -11,6 +11,7 @@ import {
   TIERS,
   bestBoard,
   formatGap,
+  leaguePrizes,
   monthName,
   placeTone,
   podiumStreak,
@@ -288,9 +289,16 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
         <div className={styles.card}>
           <div className={styles.cardHead}>
             <span className={styles.kicker}>Podio de {scopeName} · si acabara hoy</span>
-            <button type="button" className={styles.link} onClick={() => onView('standings', star?.id)}>
-              Clasificación completa
-            </button>
+            {streak > 0 ? (
+              <span className={`${styles.pill} ${styles.pill_flame}`}>
+                <Flame size={14} aria-hidden="true" />
+                {streak === 1 ? '1 mes en el podio' : `${streak} meses seguidos en el podio`}
+              </span>
+            ) : (
+              <button type="button" className={styles.link} onClick={() => onView('standings', star?.id)}>
+                Clasificación completa
+              </button>
+            )}
           </div>
           <div className={styles.podium}>
             {podium.map((row, index) => {
@@ -312,7 +320,7 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
                   )}
                   <div className={`${styles.step} ${styles[`step_${rank}`]} ${row ? '' : styles.stepEmpty} ${row?.isMe ? styles.stepMe : ''}`}>
                     <strong>{rank}</strong>
-                    <span>{row ? row.display : '¿Tú?'}</span>
+                    <span>{row ? row.display : podium.some((item) => item?.isMe) ? '—' : '¿Tú?'}</span>
                   </div>
                 </div>
               )
@@ -322,7 +330,7 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
             <Star size={18} aria-hidden="true" />
             <span>
               El podio gana <strong>trofeo en su ficha</strong>, sale en «Lo mejor del mes» de la app y suma{' '}
-              <strong>+500 / +300 / +200 XP</strong>.
+              <strong>+{leaguePrizes(data).xp.join(' / +')} XP</strong> (con {leaguePrizes(data).minRestaurants} locales o más en la liga).
             </span>
           </div>
         </div>
@@ -392,16 +400,9 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
         <div className={styles.card}>
           <div className={styles.cardHead}>
             <span className={styles.kicker}>Retos de la semana</span>
-            {streak > 0 ? (
-              <span className={`${styles.pill} ${styles.pill_flame}`}>
-                <Flame size={14} aria-hidden="true" />
-                {streak === 1 ? '1 mes en el podio' : `${streak} meses seguidos en el podio`}
-              </span>
-            ) : (
-              <button type="button" className={styles.link} onClick={() => onView('challenges')}>
-                Ver todos
-              </button>
-            )}
+            <button type="button" className={styles.link} onClick={() => onView('challenges')}>
+              Ver todos
+            </button>
           </div>
           {weekly.length === 0 ? (
             <p className={styles.empty}>Esta semana no hay retos activos.</p>

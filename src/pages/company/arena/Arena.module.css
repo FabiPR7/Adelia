@@ -1553,6 +1553,8 @@
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 700;
   color: var(--a-text);
+  /* Con los números «antiguos» de esta letra, el 1 parecía una I («I.º»). */
+  font-variant-numeric: lining-nums;
 }
 
 .heroTrend {
@@ -1620,16 +1622,19 @@
     border-left: none;
   }
 
+  /* Las tres pestañas caben a lo ancho (antes «Retos» quedaba cortada y escondida). */
   .tabs {
     flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
   .tab,
   .tabOn {
-    flex: 0 0 auto;
-    padding: 0 0.9rem;
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0 0.4rem;
+    font-size: 0.85rem;
   }
 }
 

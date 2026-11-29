@@ -12,6 +12,7 @@ import { publicCardFrame, type CardFrameId } from './cardFrames.ts'
 import { loadCustomerTrust, loadOwners, trustedReservations } from '../trust/visitTrust.ts'
 import { activeFraudBan } from '../trust/fraudSignals.ts'
 import { ledgerReady, loadMonthSummaries } from '../stats/companyLedger.ts'
+import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
 
 export type LeagueId = 'reservations' | 'promotions' | 'rating' | 'rising'
 
@@ -507,16 +508,31 @@ export async function leagueRestaurants(month: string, municipalityKey: string |
   )
 }
 
-const PRIZE_XP = [500, 300, 200]
-const TOP10_XP = 50
+/** Premios de la liga (en la base de datos: appConfig/businessRules). */
+export async function leaguePrizeRules(): Promise<{ xp: number[]; top10Xp: number; minRestaurants: number; championMinRestaurants: number }> {
+  await ensureBusinessRules()
+  const rules = getBusinessRules()
+  return {
+    xp: rules.leaguePrizeXp,
+    top10Xp: rules.leagueTop10Xp,
+    minRestaurants: rules.leaguePrizeMinRestaurants,
+    championMinRestaurants: CHAMPION_MIN_RESTAURANTS,
+  }
+}
 
-/** XP de premio por la liga de su ciudad y aviso al restaurante (solo al guardar el mes). */
+/**
+ * XP de premio por la liga de su ciudad y aviso al restaurante (solo al guardar el mes).
+ * Una liga con menos locales que el mínimo no da XP: antes un local solo en su ciudad
+ * era 1.º en todas cada mes (+500 XP en cada una) sin competir con nadie.
+ */
 async function awardLeaguePrizes(month: string, cityBoards: LeagueBoard[][]): Promise<void> {
+  const prizes = await leaguePrizeRules()
   const totals = new Map<string, { xp: number; lines: string[] }>()
   for (const boards of cityBoards) {
     for (const board of boards) {
+      if (board.entries.length < prizes.minRestaurants) continue
       for (const entry of board.entries.slice(0, 10)) {
-        const xp = PRIZE_XP[entry.rank - 1] ?? TOP10_XP
+        const xp = prizes.xp[entry.rank - 1] ?? prizes.top10Xp
         const current = totals.get(entry.companyId) ?? { xp: 0, lines: [] }
         current.xp += xp
         current.lines.push(`${entry.rank}.º en «${board.name}»`)
@@ -588,25 +604,22 @@ async function loadDiscoveryBoosts(): Promise<Map<string, DiscoveryBoost>> {
     boosts.set(restaurant.companyId, { level: restaurant.level, top10: false, champion: false, cardFrame: null })
     if (restaurant.municipalityKey) cities.add(restaurant.municipalityKey)
   }
-  for (const key of [month, previousMonthKey(month)]) {
+  const previous = previousMonthKey(month)
+  for (const key of [month, previous]) {
     for (const city of cities) {
       const boards = await computeLeague(key, city)
       for (const board of boards) {
+        // Campeón: 1.º en «Más reservas» de su ciudad el mes pasado con rivales de verdad
+        // (como el mes gratis). Antes bastaba ser 1.º en cualquier liga, aunque fuera solo.
+        if (key === previous && board.id === 'reservations' && board.entries.length >= CHAMPION_MIN_RESTAURANTS) {
+          const boost = boosts.get(board.entries[0].companyId)
+          if (boost) boost.champion = true
+        }
         for (const entry of board.entries) {
           if (entry.rank > 10) break
           const boost = boosts.get(entry.companyId)
           if (boost) boost.top10 = true
         }
-      }
-    }
-  }
-  const lastMonth = await closedMonthResults(previousMonthKey(month)).catch(() => null)
-  for (const podium of Object.values((lastMonth?.byCity as Record<string, unknown>) ?? {})) {
-    for (const rows of Object.values((podium as Record<string, unknown>) ?? {})) {
-      for (const row of Array.isArray(rows) ? rows : []) {
-        const { companyId, rank } = (row ?? {}) as { companyId?: string; rank?: number }
-        const boost = companyId ? boosts.get(companyId) : undefined
-        if (boost && rank === 1) boost.champion = true
       }
     }
   }

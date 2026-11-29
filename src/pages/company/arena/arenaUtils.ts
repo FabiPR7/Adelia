@@ -109,5 +109,16 @@ export const TIERS = [
   { id: 'diamond', label: 'Diamante', levels: [9, 10], perks: ['Los primeros de Explorar', 'Lo máximo en prestigio'] },
 ] as const
 
-/** Para los textos: mínimo de locales en la liga para el mes gratis del campeón (igual que el servidor). */
-export const CHAMPION_MIN_RESTAURANTS_LABEL = 5
+/** Premios del mes. Los da el servidor (de la base de datos); esto es solo por si no llegan. */
+export interface LeaguePrizes {
+  xp: number[]
+  top10Xp: number
+  minRestaurants: number
+  championMinRestaurants: number
+}
+
+export const DEFAULT_LEAGUE_PRIZES: LeaguePrizes = { xp: [500, 300, 200], top10Xp: 50, minRestaurants: 3, championMinRestaurants: 5 }
+
+export function leaguePrizes(data: { prizes?: LeaguePrizes } | null | undefined): LeaguePrizes {
+  return data?.prizes ?? DEFAULT_LEAGUE_PRIZES
+}

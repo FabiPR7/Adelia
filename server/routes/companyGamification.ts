@@ -5,7 +5,7 @@ import { COLLECTIONS } from '../data/collections.ts'
 import { readCompanyGamificationState } from '../gamification/companyProgress.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { companyGamificationRef } from '../notifications/companyNotifications.ts'
-import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
+import { computeLeague, currentMonthKey, discoveryBoosts, isMonthKey, leaguePrizeRules, prestigeForLevel, previousMonthKey, trophiesForCompany } from '../league/monthlyLeague.ts'
 import { loadCompanyHistory } from '../league/companyBadges.ts'
 import { prestigeSnapshotFor } from '../league/prestigeSnapshot.ts'
 import { SHOWCASE_MAX, cleanShowcaseKeys, normalizeShowcaseKey, showcaseCandidates } from '../../src/data/showcase.ts'
@@ -281,11 +281,12 @@ router.get('/league', async (req: Request, res: Response) => {
     const fraudBan = activeFraudBan(statsSnap.data())
     // Se calcula con su historial (en memoria unos minutos) y se guarda: así su
     // ficha pública enseña lo mismo sin volver a leerlo.
-    const [snapshot, boosts] = await Promise.all([
+    const [snapshot, boosts, prizes] = await Promise.all([
       // El guardado vale 1 hora para el propio local (la ficha pública, 6 h).
       prestigeSnapshotFor(account.companyId, statsSnap.data(), trophies, { everything: example, maxAgeMs: 60 * 60_000 })
         .catch(() => ({ badges: [], achievements: [] })),
       discoveryBoosts().catch(() => null),
+      leaguePrizeRules(),
     ])
     const rawBadges = snapshot.badges
     // El local de ejemplo (Carolina) lo tiene todo: insignias en oro y todos los marcos.
@@ -361,6 +362,8 @@ router.get('/league', async (req: Request, res: Response) => {
       fraudBan,
       trust: history?.trust ?? null,
       cardFrame: publicCardFrame(statsSnap.data()?.cardFrame, champion),
+      // Lo que se gana cada mes (de la base de datos): la pantalla ya no lo escribe a mano.
+      prizes,
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : ''

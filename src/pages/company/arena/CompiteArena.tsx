@@ -8,7 +8,7 @@ import ArenaHome from './ArenaHome'
 import { ArenaBadges, ArenaChallenges, ArenaStandings } from './ArenaViews'
 import { ChampionPrizes } from './ArenaRewards'
 import CompetitorProfile from './CompetitorProfile'
-import { monthName, type ArenaView } from './arenaUtils'
+import { leaguePrizes, monthName, type ArenaView } from './arenaUtils'
 import styles from './Arena.module.css'
 
 const VIEWS: Array<{ id: ArenaView; label: string; icon: LucideIcon }> = [
@@ -151,7 +151,7 @@ export default function CompiteArena({ initialView = 'arena', onOpenTab }: Compi
               onFrameChange={(cardFrame) => setData((current) => (current ? { ...current, cardFrame } : current))}
               onShowcaseChange={(showcase) => setData((current) => (current ? { ...current, showcase } : current))}
             />
-            <ChampionPrizes />
+            <ChampionPrizes prizes={leaguePrizes(data)} />
             <ArenaBadges data={data} />
           </>
         ) : (

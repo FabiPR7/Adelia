@@ -58,6 +58,11 @@ export interface BusinessRules {
   /** Nombre, tipo de local y municipio: cuántas veces se pueden cambiar en la ventana de días. */
   profileLockedMaxChanges: number
   profileLockedWindowDays: number
+  /** Liga Adelia: XP del 1.º, 2.º y 3.º de cada liga de su ciudad, y del 4.º al 10.º. */
+  leaguePrizeXp: number[]
+  leagueTop10Xp: number
+  /** Locales que tiene que haber en una liga de la ciudad para que dé XP (sin rivales no hay premio). */
+  leaguePrizeMinRestaurants: number
 }
 
 export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
@@ -96,6 +101,9 @@ export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
   attendanceMaxDays: 7,
   profileLockedMaxChanges: 2,
   profileLockedWindowDays: 365,
+  leaguePrizeXp: [500, 300, 200],
+  leagueTop10Xp: 50,
+  leaguePrizeMinRestaurants: 3,
 }
 
 const CACHE_MS = 5 * 60 * 1000
@@ -167,6 +175,11 @@ export function parseBusinessRules(data: Record<string, unknown> | undefined): B
     attendanceMaxDays: Math.min(60, positiveInt(d.attendanceMaxDays) ?? base.attendanceMaxDays),
     profileLockedMaxChanges: Math.min(50, positiveInt(d.profileLockedMaxChanges) ?? base.profileLockedMaxChanges),
     profileLockedWindowDays: Math.min(3650, positiveInt(d.profileLockedWindowDays) ?? base.profileLockedWindowDays),
+    leaguePrizeXp: Array.isArray(d.leaguePrizeXp) && d.leaguePrizeXp.length === 3 && d.leaguePrizeXp.every((value) => nonNegativeInt(value) != null)
+      ? (d.leaguePrizeXp as number[]).map((value) => Math.min(10_000, value))
+      : base.leaguePrizeXp,
+    leagueTop10Xp: Math.min(10_000, nonNegativeInt(d.leagueTop10Xp) ?? base.leagueTop10Xp),
+    leaguePrizeMinRestaurants: Math.min(100, positiveInt(d.leaguePrizeMinRestaurants) ?? base.leaguePrizeMinRestaurants),
   }
 }
 
