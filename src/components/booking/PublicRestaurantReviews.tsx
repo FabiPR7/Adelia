@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import AdelinaCoin from '../AdelinaCoin'
 import ReviewCommentBody from '../ReviewCommentBody'
 import {
@@ -105,8 +106,11 @@ function PublicReviewCard({
 }) {
   const authorName = review.customerName.trim() || 'Cliente'
   const ratingSlots = getAdelinaSlotStates(review.rating, 1)
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const isOwn = Boolean(user && user.uid === review.id)
+  // Votar y reportar es de clientes (una cuenta de restaurante solo ve el número).
+  const isCustomer = Boolean(user && profile?.role === 'customer')
+  const loginHref = `/cuenta/entrar?redirect=${encodeURIComponent(`/reservar/${companySlug}`)}`
   const [helpful, setHelpful] = useState(review.helpfulCount ?? 0)
   const [voted, setVoted] = useState(false)
   const [voting, setVoting] = useState(false)
@@ -195,21 +199,25 @@ function PublicReviewCard({
       ) : null}
 
       <div className={styles.reviewFooter}>
-        {isOwn ? (
+        {isOwn || (user && !isCustomer) ? (
           helpful > 0 ? <span className={styles.helpfulOwn}>👍 {helpful} {helpful === 1 ? 'persona la ha' : 'personas la han'} marcado útil</span> : null
+        ) : !user ? (
+          // Sin cuenta: antes el botón salía apagado sin explicar por qué (en el móvil no hay «title»).
+          <Link to={loginHref} className={styles.helpfulButton} title="Entra para votar">
+            <span aria-hidden="true">👍</span> Útil{helpful > 0 ? ` · ${helpful}` : ''}
+          </Link>
         ) : (
           <button
             type="button"
             className={`${styles.helpfulButton} ${voted ? styles.helpfulOn : ''}`}
             onClick={() => void vote()}
-            disabled={voting || voted || !user}
+            disabled={voting || voted}
             aria-pressed={voted}
-            title={user ? undefined : 'Entra en tu cuenta para votar'}
           >
             <span aria-hidden="true">👍</span> Útil{helpful > 0 ? ` · ${helpful}` : ''}
           </button>
         )}
-        {user && !isOwn ? (
+        {isCustomer && !isOwn ? (
           <button type="button" className={styles.reportLink} onClick={() => setReportOpen(true)}>
             Reportar
           </button>
@@ -364,6 +372,9 @@ export default function PublicRestaurantReviews({
             >
               <AdelinaSlotRow slotStates={summarySlots} size="sm" />
               <span className={styles.summaryValue}>{ratingBadge}</span>
+              <span className={styles.summaryCount}>
+                · {stats.reviewCount === 1 ? '1 reseña' : `${stats.reviewCount} reseñas`}
+              </span>
             </div>
           ) : null}
         </div>
@@ -391,7 +402,7 @@ export default function PublicRestaurantReviews({
             )
           })}
         </div>
-        <p className={styles.verifiedNote}>Solo pueden opinar clientes con una reserva confirmada en este local.</p>
+        <p className={styles.verifiedNote}>Solo opinan clientes que han ido: con reserva o con un consumo registrado.</p>
       </header>
 
       {pinned}

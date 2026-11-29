@@ -81,6 +81,8 @@ export default function CustomerReviewModal({
   const [tagPicker, setTagPicker] = useState<TagPickerMode>(null)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  // «Eliminar» pide confirmación: antes la borraba al primer toque.
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const commentEditorRef = useRef<HTMLDivElement>(null)
   const savedCaretOffsetRef = useRef<number | null>(null)
 
@@ -100,7 +102,18 @@ export default function CustomerReviewModal({
     setMediaItems(nextState.mediaItems)
     setTagPicker(null)
     setError('')
+    setConfirmDelete(false)
   }, [reservation, existingReview])
+
+  // Escape cierra (salvo mientras se guarda).
+  useEffect(() => {
+    if (!reservation || submitting) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [reservation, submitting, onClose])
 
   const buildPayload = (): CustomerReviewSubmitInput => {
     const { taggedProducts, taggedPromotions } = extractTagsFromComment(comment)
@@ -234,7 +247,9 @@ export default function CustomerReviewModal({
               ) : null}
             </div>
 
-            <p className={styles.managePrompt}>¿Quieres editarla o eliminarla?</p>
+            <p className={styles.managePrompt}>
+              {confirmDelete ? '¿Seguro? Se borrará y no se puede recuperar.' : '¿Quieres editarla o eliminarla?'}
+            </p>
 
             {error ? <p className={styles.error}>{error}</p> : null}
 
@@ -242,18 +257,18 @@ export default function CustomerReviewModal({
               <button
                 type="button"
                 className={styles.dangerButton}
-                onClick={() => void handleDelete()}
+                onClick={() => (confirmDelete ? void handleDelete() : setConfirmDelete(true))}
                 disabled={submitting}
               >
-                {submitting ? 'Eliminando…' : 'Eliminar'}
+                {submitting ? 'Eliminando…' : confirmDelete ? 'Sí, eliminar' : 'Eliminar'}
               </button>
               <button
                 type="button"
                 className={styles.secondaryButton}
-                onClick={onClose}
+                onClick={confirmDelete ? () => setConfirmDelete(false) : onClose}
                 disabled={submitting}
               >
-                Cancelar
+                {confirmDelete ? 'No' : 'Cancelar'}
               </button>
               <button
                 type="button"

@@ -141,7 +141,7 @@ async function assertReservationOwnership(
 }
 
 export const REVIEW_PROOF_REQUIRED_MESSAGE =
-  'Para escribir una reseña tienes que haber ido con una reserva (y que el local la haya completado) o haber registrado un consumo en este local.'
+  'Para escribir una reseña tienes que haber ido al local: con una reserva que ya haya pasado o registrando un consumo.'
 
 /** Reserva a la que fuiste: confirmada o completada, ya pasada y sin «no se presentó». */
 function reservationWasAttended(data: FirebaseFirestore.DocumentData | undefined, companyId: string, now = Date.now()): boolean {
@@ -523,6 +523,10 @@ router.delete('/:companyId', async (req: Request, res: Response) => {
       const reviewedCompanies = Array.isArray(gamification.reviewedCompanyIds)
         ? gamification.reviewedCompanyIds as string[]
         : []
+      const reviewedReservations = Array.isArray(gamification.reviewedReservationIds)
+        ? gamification.reviewedReservationIds as string[]
+        : []
+      const proofId = typeof review.reservationId === 'string' ? review.reservationId : ''
 
       const previousScore = {
         reviewCount: count(company.reviewCount),
@@ -554,6 +558,8 @@ router.delete('/:companyId', async (req: Request, res: Response) => {
           count(gamification.textReviewsCount) - (review.hasPhoto === true ? 0 : 1),
         ),
         reviewedCompanyIds: reviewedCompanies.filter((id) => id !== companyId),
+        reviewedReservationIds: reviewedReservations.filter((id) => id !== proofId),
+        helpfulReviewVotes: Math.max(0, count(gamification.helpfulReviewVotes) - count(review.helpfulCount)),
       })
       return {
         previousScore,
@@ -570,6 +576,8 @@ router.delete('/:companyId', async (req: Request, res: Response) => {
       next: scoreChange.nextScore,
     }).catch(() => undefined)
     void syncCompanyGamificationDoc(companyId, { fresh: true }).catch(() => undefined)
+    // Los votos «Útil» de la reseña borrada: si no, al escribir otra no se podían volver a dar.
+    void adminDb.recursiveDelete(reviewRef.collection('helpfulVotes')).catch(() => undefined)
     res.json({ success: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo eliminar la reseña.'

@@ -27,7 +27,7 @@ import { friendlyErrorMessage } from '../../utils/friendlyError'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? ''
 const NEEDS_VISIT =
-  'Para escribir una reseña tienes que haber ido con una reserva (y que el local la haya completado) o haber registrado un consumo en este local.'
+  'Para escribir una reseña tienes que haber ido al local: con una reserva que ya haya pasado o registrando un consumo.'
 
 interface Eligibility {
   canReview: boolean
@@ -87,7 +87,8 @@ export function useReviewWriter(
 ): ReviewWriter {
   const { user, profile, patchProfileGamification, refreshProfile } = useAuth()
   const [checking, setChecking] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  // «denied»: no has ido al local; «error»: falló la comprobación.
+  const [notice, setNotice] = useState<{ kind: 'denied' | 'error'; text: string } | null>(null)
   const [myReview, setMyReview] = useState<CompanyReview | null>(null)
   const [modal, setModal] = useState<{ existing: CompanyReview | null; menu: MenuNode[] } | null>(null)
   const isCustomer = profile?.role === 'customer'
@@ -132,12 +133,12 @@ export function useReviewWriter(
       const result = await fetchEligibility(company.id, user.uid, author)
       setMyReview(result.review)
       if (!result.canReview) {
-        setNotice(result.message ?? NEEDS_VISIT)
+        setNotice({ kind: 'denied', text: result.message ?? NEEDS_VISIT })
         return
       }
       await openEditor(result.review)
     } catch (error) {
-      setNotice(friendlyErrorMessage(error, 'No se pudo comprobar. Inténtalo de nuevo.'))
+      setNotice({ kind: 'error', text: friendlyErrorMessage(error, 'No se pudo comprobar. Inténtalo de nuevo.') })
     } finally {
       setChecking(false)
     }
@@ -186,13 +187,15 @@ export function useReviewWriter(
   }
 
   const label = myReview ? 'Editar mi reseña' : 'Escribir reseña'
-  const button = isCustomer ? (
+  // Sin cuenta: a entrar y de vuelta a esta ficha. Con cuenta de restaurante, nada.
+  const loginHref = `/cuenta/entrar?redirect=${encodeURIComponent(`/reservar/${company.slug}`)}`
+  const button = profile && !isCustomer ? null : isCustomer ? (
     <button type="button" className={styles.button} onClick={() => void open()} disabled={checking} aria-busy={checking}>
       <PenLine size={16} aria-hidden="true" />
       {checking ? 'Comprobando…' : label}
     </button>
   ) : (
-    <Link to="/cuenta/entrar" className={styles.button}>
+    <Link to={loginHref} className={styles.button}>
       <PenLine size={16} aria-hidden="true" />
       Escribir reseña
     </Link>
@@ -220,8 +223,8 @@ export function useReviewWriter(
     <>
       {notice ? (
         <div className={styles.toast} role="alert">
-          <strong>Todavía no puedes reseñar este local</strong>
-          <span>{notice}</span>
+          {notice.kind === 'denied' ? <strong>Todavía no puedes reseñar este local</strong> : null}
+          <span>{notice.text}</span>
           <button type="button" onClick={() => setNotice(null)} aria-label="Cerrar aviso">
             ×
           </button>
