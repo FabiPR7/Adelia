@@ -93,6 +93,7 @@ import {
   getProductCopyName,
   moveNode,
   moveNodeToRoot,
+  moveSibling,
   parseMenuPriceInput,
   resolveDropPosition,
   sanitizeMenuPriceInput,
@@ -297,7 +298,10 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       ])
 
       setBoards(boardData)
-      setNodes(nodeData)
+      // Producto o apartado cuya familia ya no está: se trata como suelto (y al reordenar
+      // se guarda así), para que no se quede fuera de la carta.
+      const nodeIds = new Set(nodeData.map((node) => node.id))
+      setNodes(nodeData.map((node) => (node.parentId && !nodeIds.has(node.parentId) ? { ...node, parentId: null } : node)))
       setSelectedBoardId((current) => current ?? boardData[0]?.id ?? null)
     } catch (err) {
       setError(getFirestoreErrorMessage(err))
@@ -758,13 +762,8 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
 
   /** Subir o bajar un producto o apartado entre sus hermanos (en el móvil no se puede arrastrar). */
   const moveNodeStep = (node: MenuNode, direction: -1 | 1) => {
-    const siblings = boardNodes
-      .filter((entry) => entry.parentId === node.parentId)
-      .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name))
-    const index = siblings.findIndex((entry) => entry.id === node.id)
-    const target = siblings[index + direction]
-    if (index < 0 || !target) return
-    const nextNodes = moveNode(nodes, node.id, target.id, direction < 0 ? 'before' : 'after')
+    const nextNodes = moveSibling(nodes, node.id, direction)
+    if (nextNodes === nodes) return
     void persistNodeOrder(nextNodes)
   }
 

@@ -55,12 +55,20 @@ function MenuExcelImportModal({
         .filter(Boolean),
     )
 
+    // Cuántos ya están en la carta (se actualizan) y cuántos son nuevos.
+    const updated = mode === 'existing-board' && boardId
+      ? buildMenuImportNodes(rows, boardId, existingNodes, DEFAULT_MENU_CURRENCY)
+        .filter((node) => node.nodeType === 'product' && existingNodes.some((existing) => existing.id === node.id))
+        .length
+      : 0
+
     return {
       products: rows.length,
+      updated,
       families: families.size,
       warnings: rows.reduce((count, row) => count + row.warnings.length, 0),
     }
-  }, [rows])
+  }, [rows, mode, boardId, existingNodes])
 
   if (!open) {
     return null
@@ -183,57 +191,9 @@ function MenuExcelImportModal({
         </h3>
 
         <p className={styles.lead}>
-          La primera fila debe ser la cabecera. Columnas:
-          {' '}
-          <strong>familia</strong>
-          {' '}
-          (opcional),
-          {' '}
-          <strong>nombre</strong>
-          ,
-          {' '}
-          <strong>descripcion</strong>
-          ,
-          {' '}
-          <strong>precio</strong>
-          ,
-          {' '}
-          y columnas de alérgenos (
-          <strong>GLUTEN, HUEVO, LACTOSA…</strong>
-          ) con
-          {' '}
-          <strong>si</strong>
-          {' '}
-          o
-          {' '}
-          <strong>no</strong>
-          .
-          {' '}
-          Familia vacía = producto suelto. Usa
-          {' '}
-          <code>Carnes &gt; Vacuno</code>
-          {' '}
-          para subfamilias.
+          Usa la plantilla: una fila por producto. En una carta que ya existe, el mismo nombre en la misma
+          familia se actualiza; lo demás se añade. No se importan fotos.
         </p>
-
-        <div className={styles.hintBox}>
-          <strong>Alérgenos:</strong>
-          {' '}
-          cada alérgeno tiene su columna (
-          <code>GLUTEN</code>
-          ,
-          {' '}
-          <code>HUEVO</code>
-          …). Escribe
-          {' '}
-          <code>si</code>
-          {' '}
-          o
-          {' '}
-          <code>no</code>
-          {' '}
-          en cada una. Vacío = no. No se importan fotos.
-        </div>
 
         <div className={styles.templateBox}>
           <div>
@@ -287,7 +247,9 @@ function MenuExcelImportModal({
               <span>
                 {previewSummary.products}
                 {' '}
-                productos ·
+                productos
+                {previewSummary.updated > 0 ? ` (${previewSummary.updated} se actualizan)` : ''}
+                {' '}·
                 {' '}
                 {previewSummary.families}
                 {' '}

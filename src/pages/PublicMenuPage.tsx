@@ -34,7 +34,7 @@ function PublicMenuPage() {
       setError(null)
 
       try {
-        const data = await fetchPublicMenu(slug)
+        const data = await fetchPublicMenu(slug, { boardsOnly: true })
         if (cancelled) {
           return
         }

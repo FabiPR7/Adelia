@@ -32,7 +32,7 @@ function PublicMenuViewPage() {
       setError(null)
 
       try {
-        const data = await fetchPublicMenu(slug)
+        const data = await fetchPublicMenu(slug, { boardId })
         if (cancelled) {
           return
         }
@@ -57,7 +57,7 @@ function PublicMenuViewPage() {
     return () => {
       cancelled = true
     }
-  }, [slug])
+  }, [slug, boardId])
 
   const board = useMemo(
     () => boards.find((item) => item.id === boardId) ?? null,

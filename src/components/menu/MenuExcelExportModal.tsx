@@ -73,21 +73,7 @@ function MenuExcelExportModal({ open, boardName, nodes, onClose }: MenuExcelExpo
         <h3 id="menu-excel-export-title">Descargar Excel</h3>
 
         <p className={styles.lead}>
-          Descarga la carta en Excel, edítala y vuelve a importarla.
-          Columnas:
-          {' '}
-          <strong>familia, nombre, descripcion, precio</strong>
-          {' '}
-          y una columna por alérgeno (
-          <strong>GLUTEN, HUEVO, LACTOSA…</strong>
-          ) con
-          {' '}
-          <strong>si</strong>
-          {' '}
-          o
-          {' '}
-          <strong>no</strong>
-          .
+          Edítala en Excel y vuelve a importarla: los productos con el mismo nombre se actualizan.
         </p>
 
         <div className={styles.templateBox}>
@@ -129,10 +115,7 @@ function MenuExcelExportModal({ open, boardName, nodes, onClose }: MenuExcelExpo
               ))}
             </ul>
 
-            <p className={styles.selectionHint}>
-              Puedes editar el Excel, añadir filas nuevas con familias distintas e importarlo de nuevo.
-              Las familias nuevas se crearán al importar.
-            </p>
+            <p className={styles.selectionHint}>Las filas y familias nuevas se crean al importar.</p>
 
             <button
               type="button"

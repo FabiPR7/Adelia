@@ -568,8 +568,12 @@ function MenuPreview({
           ) : null}
         </div>
 
-        {rootFamilies.length === 0 && rootProducts.length === 0 ? (
-          <p className={styles.empty}>Añade familias o productos para ver la carta.</p>
+        {/* Sin platos visibles (vacía o todos ocultos): antes el cliente veía la página en
+            blanco, o un aviso pensado para el dueño. */}
+        {totalProducts === 0 ? (
+          <p className={styles.empty}>
+            {embedded ? 'Añade productos (o hazlos visibles) para ver la carta.' : 'Esta carta aún no tiene platos.'}
+          </p>
         ) : null}
       </div>
     </div>

@@ -152,7 +152,11 @@ function parsePriceCell(value: string): number | null {
     return null
   }
 
-  const normalized = value.replace(/\s/g, '').replace(',', '.')
+  // «1.250,00»: el punto es de miles (antes se leía 1,25 €).
+  const compact = value.replace(/\s/g, '').replace(/[€$£]/g, '')
+  const normalized = compact.includes(',') && compact.includes('.')
+    ? compact.replace(/\./g, '').replace(',', '.')
+    : compact.replace(',', '.')
   const parsed = Number.parseFloat(normalized)
 
   if (Number.isFinite(parsed) && parsed >= 0) {
@@ -564,6 +568,35 @@ export function buildMenuImportNodes(
         createdFamilies.set(pathKey, familyId)
         parentId = familyId
       }
+    }
+
+    // Mismo nombre en la misma familia de esta carta: se actualiza ese producto (antes se
+    // duplicaba toda la carta al exportarla, editarla y volver a importarla). Se quedan
+    // su foto, si estaba oculto y su sitio.
+    const existingProduct = existingNodes.find(
+      (node) => node.nodeType === 'product'
+        && node.boardId === boardId
+        && node.parentId === parentId
+        && node.name.trim().localeCompare(row.name.trim(), 'es', { sensitivity: 'accent' }) === 0
+        && !nodes.some((created) => created.id === node.id),
+    )
+    if (existingProduct) {
+      nodes.push({
+        id: existingProduct.id,
+        boardId,
+        nodeType: 'product',
+        parentId,
+        sortOrder: existingProduct.sortOrder,
+        name: existingProduct.name,
+        description: row.description.trim(),
+        allergens: row.allergens,
+        priceCents: row.priceCents,
+        priceCurrency: existingProduct.priceCurrency || priceCurrency,
+        photoUrl: existingProduct.photoUrl,
+        active: existingProduct.active,
+        availability: { enabled: false, start: '', end: '' },
+      })
+      continue
     }
 
     const productParentKey = parentId ?? 'root'

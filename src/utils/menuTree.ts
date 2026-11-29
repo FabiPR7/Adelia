@@ -8,9 +8,12 @@ export interface MenuTreeNode extends MenuNode {
 
 export function buildMenuTree(nodes: MenuNode[]): MenuTreeNode[] {
   const byParent = new Map<string | null, MenuNode[]>()
+  const ids = new Set(nodes.map((node) => node.id))
 
   for (const node of nodes) {
-    const parentKey = node.parentId
+    // Si su familia ya no está (p. ej. se borró a medias), va suelto: antes desaparecía
+    // de la carta y del panel sin poder recolocarlo.
+    const parentKey = node.parentId && ids.has(node.parentId) && node.parentId !== node.id ? node.parentId : null
     const siblings = byParent.get(parentKey) ?? []
     siblings.push(node)
     byParent.set(parentKey, siblings)

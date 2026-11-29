@@ -300,7 +300,12 @@ export async function fetchPublicReviews(slug: string): Promise<PublicReviewsRes
   })
 }
 
-export async function fetchPublicMenu(slug: string): Promise<{
+/**
+ * La carta pública. Cada página pide solo lo suyo: la lista de cartas no necesita los
+ * platos, y una carta solo los suyos (antes las dos se bajaban todos los platos de todas
+ * las cartas en cada visita).
+ */
+export async function fetchPublicMenu(slug: string, options: { boardId?: string; boardsOnly?: boolean } = {}): Promise<{
   company: PublicBookingCompany
   booking: BookingRules
   boards: MenuBoard[]
@@ -310,7 +315,7 @@ export async function fetchPublicMenu(slug: string): Promise<{
     const { company, booking } = await fetchPublicBookingPage(slug)
     const [boards, nodes] = await Promise.all([
       getPublicCompanyMenuBoards(company.id, company.planId),
-      getPublicCompanyMenuNodes(company.id),
+      options.boardsOnly ? Promise.resolve([] as MenuNode[]) : getPublicCompanyMenuNodes(company.id, options.boardId),
     ])
 
     const activeBoardIds = new Set(boards.map((board) => board.id))

@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { isMenuCategoryAvailable, normalizeMenuCategoryAvailability } from '../menuCategoryAvailability'
 import { ownMediaUrl, serializeMenuBoard, serializeMenuNode } from '../menuSerialize'
-import { MAX_MENU_EXCEL_BYTES, readMenuExcelFile } from '../menuExcelImport'
+import { buildMenuImportNodes, MAX_MENU_EXCEL_BYTES, readMenuExcelFile, type MenuExcelRow } from '../menuExcelImport'
+import { buildMenuTree } from '../menuTree'
+import type { MenuNode } from '../../types/company'
+
+function node(changes: Partial<MenuNode>): MenuNode {
+  return { id: 'n1', companyId: 'c1', boardId: 'b1', nodeType: 'product', parentId: null, sortOrder: 0, name: 'Croquetas', description: '', allergens: [], priceCents: 800, priceCurrency: 'EUR', photoUrl: 'https://res.cloudinary.com/x/a.png', active: false, availability: { enabled: false, start: '', end: '' }, createdAt: new Date(), updatedAt: new Date(), ...changes } as MenuNode
+}
+
+function row(changes: Partial<MenuExcelRow>): MenuExcelRow {
+  return { rowNumber: 2, family: 'Entrantes', name: 'Croquetas', description: 'Caseras', priceInput: '9,50', priceCents: 950, allergens: [], warnings: [], ...changes }
+}
 
 describe('Carta', () => {
   it('fotos, fondo y PDF: solo archivos subidos a Adelia', () => {
@@ -25,6 +35,20 @@ describe('Carta', () => {
 
   it('un horario que no es «HH:MM» no se guarda tal cual', () => {
     expect(normalizeMenuCategoryAvailability({ enabled: true, start: 'mañana', end: '25:00' })).toMatchObject({ start: '13:00', end: '16:00' })
+  })
+
+  it('volver a importar el Excel actualiza el producto (antes lo duplicaba) y conserva foto y si estaba oculto', () => {
+    const existing = [node({ id: 'fam', nodeType: 'family', name: 'Entrantes', priceCents: null, photoUrl: '' }), node({ id: 'cro', parentId: 'fam' })]
+    const result = buildMenuImportNodes([row({}), row({ name: 'Bravas', priceCents: 600 })], 'b1', existing)
+    const updated = result.find((item) => item.id === 'cro')
+    expect(updated).toMatchObject({ priceCents: 950, description: 'Caseras', active: false, photoUrl: 'https://res.cloudinary.com/x/a.png' })
+    expect(result.filter((item) => item.nodeType === 'family')).toHaveLength(0)
+    expect(result.filter((item) => item.nodeType === 'product')).toHaveLength(2)
+  })
+
+  it('un producto cuya familia ya no está sale suelto en vez de desaparecer', () => {
+    const tree = buildMenuTree([node({ id: 'huerfano', parentId: 'familia-borrada' })])
+    expect(tree.map((item) => item.id)).toEqual(['huerfano'])
   })
 
   it('un Excel demasiado grande no se intenta leer', async () => {
