@@ -177,6 +177,8 @@ async function readPublicCompanyMenu(
   if (boardsOnly) return { boards, nodes: [] }
 
   const allowedBoardIds = new Set(boards.map((board) => board.id))
+  // Una carta que no existe o está oculta: antes se leían todos los platos para nada.
+  if (boardId && !allowedBoardIds.has(boardId)) return { boards, nodes: [] }
   const nodesRef = adminDb.collection('companies').doc(companyId).collection('menuNodes')
   let nodesQuery: FirebaseFirestore.Query = nodesRef.where('active', '==', true)
   if (boardId && allowedBoardIds.has(boardId)) {
@@ -184,10 +186,25 @@ async function readPublicCompanyMenu(
   }
   const nodesSnap = await nodesQuery.limit(NODE_LIMIT).get()
 
-  const nodes = nodesSnap.docs
-    .map((docSnap) => mapNode(docSnap.id, companyId, docSnap.data()))
-    .filter((node) => allowedBoardIds.has(node.boardId) && (!boardId || node.boardId === boardId))
-    .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name, 'es'))
+  const nodes = withoutHiddenSections(
+    nodesSnap.docs
+      .map((docSnap) => mapNode(docSnap.id, companyId, docSnap.data()))
+      .filter((node) => allowedBoardIds.has(node.boardId) && (!boardId || node.boardId === boardId)),
+  ).sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name, 'es'))
 
   return { boards, nodes }
+}
+
+/**
+ * Si el local oculta una sección («Postres»), sus platos y subsecciones tampoco se ven.
+ * Antes, como la sección no llegaba, sus platos salían sueltos al final de la carta.
+ */
+export function withoutHiddenSections(nodes: PublicMenuNodePayload[]): PublicMenuNodePayload[] {
+  let kept = nodes
+  for (;;) {
+    const ids = new Set(kept.map((node) => node.id))
+    const next = kept.filter((node) => !node.parentId || ids.has(node.parentId))
+    if (next.length === kept.length) return next
+    kept = next
+  }
 }

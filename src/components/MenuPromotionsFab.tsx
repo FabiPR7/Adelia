@@ -1,7 +1,6 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import { canRedeemPromotionAsCustomer } from '../utils/promotionBooking'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { fetchPublicPromotionsBySlug } from '../services/publicPromotions'
 import styles from './MenuPromotionsFab.module.css'
 
 interface MenuPromotionsFabProps {
@@ -38,35 +37,34 @@ function TagIcon() {
   )
 }
 
+/**
+ * Solo sale si el local tiene promos, y dice cuántas. Antes salía siempre (también sin
+ * ninguna) y a quien no tenía cuenta le pedía registrarse solo para verlas.
+ */
 function MenuPromotionsFab({ slug }: MenuPromotionsFabProps) {
-  const { user, profile, isLoading } = useAuth()
-  const navigate = useNavigate()
-  const [authPromptOpen, setAuthPromptOpen] = useState(false)
+  const [count, setCount] = useState(0)
 
+  useEffect(() => {
+    let cancelled = false
+    void fetchPublicPromotionsBySlug(slug)
+      .then((items) => {
+        if (!cancelled) setCount(items.length)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [slug])
+
+  if (count === 0) return null
   const promotionsHref = `/reservar/${encodeURIComponent(slug)}/promociones`
-  const authRedirect = encodeURIComponent(promotionsHref)
-
-  const handleClick = () => {
-    if (isLoading) {
-      return
-    }
-
-    if (canRedeemPromotionAsCustomer(user, profile)) {
-      navigate(promotionsHref)
-      return
-    }
-
-    setAuthPromptOpen(true)
-  }
 
   return (
     <>
-      <button
-        type="button"
+      <Link
+        to={promotionsHref}
         className={styles.fab}
-        onClick={handleClick}
-        aria-label="Ver ofertas, regalos y descuentos"
-        disabled={isLoading}
+        aria-label={`Ver las ${count} ofertas del restaurante`}
       >
         <span className={styles.fabGlow} aria-hidden="true" />
         <span className={styles.iconCluster} aria-hidden="true">
@@ -81,62 +79,9 @@ function MenuPromotionsFab({ slug }: MenuPromotionsFabProps) {
         </span>
         <span className={styles.fabCopy}>
           <strong>Ofertas</strong>
-          <small>Gratis · Descuentos</small>
+          <small>{count === 1 ? '1 activa' : `${count} activas`}</small>
         </span>
-      </button>
-
-      {authPromptOpen ? (
-        <div
-          className={styles.overlay}
-          onClick={() => setAuthPromptOpen(false)}
-          role="presentation"
-        >
-          <div
-            className={styles.dialog}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="menu-promos-auth-title"
-          >
-            <div className={styles.dialogHero} aria-hidden="true">
-              <span className={styles.dialogIconWrap}>
-                <GiftIcon />
-              </span>
-              <div className={styles.dialogChips}>
-                <span className={styles.dialogChip}>🎁 Regalos</span>
-                <span className={styles.dialogChip}>% Descuentos</span>
-                <span className={styles.dialogChip}>2×1 Gratis</span>
-              </div>
-            </div>
-            <h2 id="menu-promos-auth-title">Regístrate como usuario</h2>
-            <p>
-              Para ver y canjear ofertas necesitas una cuenta de cliente en Adelia. Es gratis y no
-              es la cuenta de restaurante.
-            </p>
-            <div className={styles.actions}>
-              <Link
-                to={`/cuenta/registro?redirect=${authRedirect}`}
-                className={styles.primaryAction}
-              >
-                Registrarme como usuario
-              </Link>
-              <Link
-                to={`/cuenta/entrar?redirect=${authRedirect}`}
-                className={styles.secondaryAction}
-              >
-                Ya tengo cuenta de usuario
-              </Link>
-            </div>
-            <button
-              type="button"
-              className={styles.dismissButton}
-              onClick={() => setAuthPromptOpen(false)}
-            >
-              Ahora no
-            </button>
-          </div>
-        </div>
-      ) : null}
+      </Link>
     </>
   )
 }

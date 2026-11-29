@@ -4,7 +4,8 @@ import PromotionPhotoCollage from '../components/promotions/PromotionPhotoCollag
 import { mergeDemoPromotions } from '../data/demoNearbyPromotions'
 import { fetchPublicBookingPage } from '../services/publicApi'
 import { fetchPublicPromotionsBySlug, type PublicPromotion } from '../services/publicPromotions'
-import { buildPromotionBookingHref } from '../utils/promotionBooking'
+import { buildPromotionOpenHref, isPromotionSoldOut } from '../utils/promotionBooking'
+import { useAuth } from '../context/AuthContext'
 import { resolvePromotionDetail, resolvePromotionHighlight, resolvePromotionMinimumSpend } from '../utils/promotionOffer'
 import { trackAppEvent } from '../utils/appEvents'
 import styles from './PublicRestaurantPromotionsPage.module.css'
@@ -15,6 +16,8 @@ function PublicRestaurantPromotionsPage() {
   const [searchParams] = useSearchParams()
   const highlightPromoId = searchParams.get('promo')
   const reserveHref = `/reservar/${slug}`
+  const { profile } = useAuth()
+  const isCustomer = profile?.role === 'customer'
   const [companyName, setCompanyName] = useState('')
   const [promotions, setPromotions] = useState<PublicPromotion[]>([])
   const [loading, setLoading] = useState(true)
@@ -35,6 +38,7 @@ function PublicRestaurantPromotionsPage() {
 
         if (!cancelled) {
           setCompanyName(booking.company.name)
+          document.title = `Promociones de ${booking.company.name} · Adelia`
           setPromotions(
             (import.meta.env.DEV ? mergeDemoPromotions(promoData) : promoData)
               .filter((promotion) => promotion.companySlug === slug),
@@ -107,7 +111,7 @@ function PublicRestaurantPromotionsPage() {
         {promotions.length === 0 ? (
           <div className={styles.emptyState}>
             <p>Este restaurante no tiene promociones activas ahora mismo.</p>
-            <Link to={reserveHref}>Volver a reservar</Link>
+            <Link to={reserveHref}>Volver al restaurante</Link>
           </div>
         ) : (
           <ul className={styles.list}>
@@ -117,14 +121,15 @@ function PublicRestaurantPromotionsPage() {
                 || Boolean(promotion.photoUrl?.trim())
                 || Boolean(promotion.companyPhotoUrl?.trim())
               const minSpendLabel = resolvePromotionMinimumSpend(promotion)
+              const soldOut = isPromotionSoldOut(promotion)
 
               return (
                 <li key={promotion.id} id={`promo-${promotion.id}`} className={highlightPromoId === promotion.id ? styles.highlightedPromo : undefined}>
                   <Link
-                    to={buildPromotionBookingHref(slug, promotion.id)}
+                    to={buildPromotionOpenHref(promotion, isCustomer)}
                     className={styles.cardLink}
                   >
-                    <article className={styles.card}>
+                    <article className={`${styles.card} ${soldOut ? styles.cardSoldOut : ''}`}>
                       <div className={styles.visual}>
                         {hasVisual ? (
                           <PromotionPhotoCollage
@@ -138,7 +143,7 @@ function PublicRestaurantPromotionsPage() {
                           <div className={styles.fallback} aria-hidden="true">🎁</div>
                         )}
                         <span className={styles.highlight}>
-                          {resolvePromotionHighlight(promotion, index)}
+                          {soldOut ? 'Agotada' : resolvePromotionHighlight(promotion, index)}
                         </span>
                       </div>
                       <div className={styles.body}>

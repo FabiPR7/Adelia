@@ -4,8 +4,9 @@ import { isCustomerPromoLocked } from '../../data/cancellationPenalties'
 import { useAuth } from '../../context/AuthContext'
 import type { PublicPromotion } from '../../services/publicPromotions'
 import {
-  buildPromotionBookingHref,
+  buildPromotionOpenHref,
   canRedeemPromotionAsCustomer,
+  isPromotionSoldOut,
 } from '../../utils/promotionBooking'
 import { formatPromotionMinimumSpendBookingNote } from '../../utils/promotionOffer'
 import PromotionOfferCard from './PromotionOfferCard'
@@ -41,14 +42,16 @@ function PromotionScanLanding({
   const canRedeem = canRedeemPromotionAsCustomer(user, profile)
   const promoLocked = isCustomerPromoLocked(profile)
   const landingPath = `/reservar/${encodeURIComponent(promotion.companySlug)}/promo/${encodeURIComponent(promotion.id)}`
-  const bookingHref = buildPromotionBookingHref(promotion.companySlug, promotion.id)
+  // Su ficha en «Promos»: allí se reserva, se canjea en el local o se ve el progreso.
+  const openHref = buildPromotionOpenHref(promotion, true)
+  const soldOut = !isPreview && isPromotionSoldOut(promotion)
   const registerHref = `/cuenta/registro?redirect=${encodeURIComponent(landingPath)}`
   const loginHref = `/cuenta/entrar?redirect=${encodeURIComponent(landingPath)}`
   const minSpendNote = formatPromotionMinimumSpendBookingNote(promotion)
   const backdropUrl = promotion.photoUrl || promotion.companyPhotoUrl
-  const showGuestCtas = isPreview || (!authLoading && !canRedeem)
-  const showLockedCtas = !isPreview && !authLoading && canRedeem && promoLocked
-  const showRedeemCtas = !isPreview && !authLoading && canRedeem && !promoLocked
+  const showGuestCtas = isPreview || (!soldOut && !authLoading && !canRedeem)
+  const showLockedCtas = !isPreview && !soldOut && !authLoading && canRedeem && promoLocked
+  const showRedeemCtas = !isPreview && !soldOut && !authLoading && canRedeem && !promoLocked
   const description = promotion.description.trim()
   const instant = reduceMotion ? 0 : undefined
 
@@ -120,7 +123,7 @@ function PromotionScanLanding({
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: instant ?? 0.38, duration: 0.5, ease: easeOut }}
         >
-          {showRedeemCtas ? 'Este premio es tuyo' : 'Gánalo ahora'}
+          {soldOut ? 'Plazas agotadas' : showRedeemCtas ? 'Este premio es tuyo' : 'Gánalo ahora'}
         </motion.h1>
 
         <motion.div
@@ -206,9 +209,18 @@ function PromotionScanLanding({
           ) : null}
 
           {showRedeemCtas ? (
-            <Link to={bookingHref} className={styles.primaryCta}>
+            <Link to={openHref} className={styles.primaryCta}>
               Reclamar ahora
             </Link>
+          ) : null}
+
+          {soldOut ? (
+            <>
+              <p className={styles.lockNote}>Ya se han canjeado todas las plazas de esta promo.</p>
+              <Link to={`/reservar/${promotion.companySlug}/promociones`} className={styles.primaryCta}>
+                Ver otras promos
+              </Link>
+            </>
           ) : null}
         </motion.div>
       </div>

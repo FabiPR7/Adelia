@@ -74,6 +74,10 @@ function PublicMenuViewPage() {
     }
   }, [company?.id, board?.id])
 
+  useEffect(() => {
+    if (company?.name && board?.name) document.title = `${board.name} · ${company.name} · Adelia`
+  }, [company?.name, board?.name])
+
   // Llegó por el QR de esta carta (se espera a tenerla para apuntarla).
   useQrScan(board ? company?.id : null, board?.id)
 
@@ -103,10 +107,12 @@ function PublicMenuViewPage() {
     ? `/reservar/${slug}?reservar=1`
     : `/reservar/${slug}`
 
+  // Con una sola carta, «volver» lleva a la ficha (la lista se saltaría otra vez aquí).
+  const singleBoard = boards.length === 1
   const toolbarLinks = (
     <>
-      <Link to={menuHref} className={styles.backLink}>
-        <span aria-hidden="true">←</span> Cartas
+      <Link to={singleBoard ? `/reservar/${slug}` : menuHref} className={styles.backLink}>
+        <span aria-hidden="true">←</span> {singleBoard ? 'Volver' : 'Cartas'}
       </Link>
       <Link to={reserveHref} className={styles.reserveLink}>
         {bookingRules.canReserve ? 'Reservar' : 'Ver restaurante'}

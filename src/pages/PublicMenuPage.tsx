@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowRight, BookOpen } from 'lucide-react'
 import MenuPromotionsFab from '../components/MenuPromotionsFab'
 import { fetchPublicMenu, type PublicBookingCompany } from '../services/publicApi'
+import { BOOKING_RULES_UNKNOWN, type BookingRules } from '../types/bookingRules'
 import type { MenuBoard } from '../types/company'
 import { trackAppEvent } from '../utils/appEvents'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../utils/cloudinaryUrl'
@@ -23,6 +24,7 @@ function PublicMenuPage() {
     }
   }, [company?.name, company?.municipality])
   const [boards, setBoards] = useState<MenuBoard[]>([])
+  const [bookingRules, setBookingRules] = useState<BookingRules>(BOOKING_RULES_UNKNOWN)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -40,6 +42,7 @@ function PublicMenuPage() {
         }
 
         setCompany(data.company)
+        setBookingRules(data.booking)
         setBoards(data.boards)
       } catch (err) {
         if (!cancelled) {
@@ -80,6 +83,11 @@ function PublicMenuPage() {
         <Link to="/">Buscar otros restaurantes</Link>
       </div>
     )
+  }
+
+  // Con una sola carta no hace falta elegir: se abre directamente.
+  if (boards.length === 1) {
+    return <Navigate to={`/reservar/${slug}/carta/${boards[0].id}`} replace />
   }
 
   const coverPhoto = getCompanyMainPhotoUrl(company.photos ?? [], company.mainPhotoIndex ?? 0)
@@ -127,15 +135,18 @@ function PublicMenuPage() {
           </ul>
         )}
 
-        <section className={styles.reserveCard} aria-label="Reservar mesa">
-          <div>
-            <h2>¿Te apetece?</h2>
-            <p>Reserva tu mesa en {company.name} en un momento.</p>
-          </div>
-          <Link to={`${reserveHref}?reservar=1`} className={styles.reserveButton}>
-            Reservar mesa
-          </Link>
-        </section>
+        {/* Sin reservas por Adelia (sin mesas o el local no las acepta): no se ofrece. */}
+        {bookingRules.canReserve ? (
+          <section className={styles.reserveCard} aria-label="Reservar mesa">
+            <div>
+              <h2>¿Te apetece?</h2>
+              <p>Reserva tu mesa en {company.name} en un momento.</p>
+            </div>
+            <Link to={`${reserveHref}?reservar=1`} className={styles.reserveButton}>
+              Reservar mesa
+            </Link>
+          </section>
+        ) : null}
       </main>
 
       <MenuPromotionsFab slug={slug} />

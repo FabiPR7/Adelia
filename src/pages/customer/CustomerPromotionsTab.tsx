@@ -27,7 +27,7 @@ import { useCustomerGamificationContext } from '../../context/CustomerGamificati
 import ApplyMesaTokenModal from '../../components/ApplyMesaTokenModal'
 import { isCustomerPromoLocked } from '../../data/cancellationPenalties'
 import { getPublicCompanyMenuNodes } from '../../services/companyMenu'
-import { fetchPublicPromotions, type PublicPromotion } from '../../services/publicPromotions'
+import { fetchPublicPromotions, fetchPublicPromotionsBySlug, type PublicPromotion } from '../../services/publicPromotions'
 import type { ClaimedPromotionRecord } from '../../types/gamification'
 import type { Reservation } from '../../types'
 import type { MenuNode } from '../../types/company'
@@ -379,6 +379,24 @@ function CustomerPromotionsTab() {
       cancelled = true
     }
   }, [reloadKey])
+
+  // Se abre una promo de un local que no está en la lista general (p. ej. desde su
+  // ficha): se piden las de ese local para poder enseñarla.
+  const fetchedSlugsRef = useRef(new Set<string>())
+  useEffect(() => {
+    if (!restaurantSlug || loadingPromos || fetchedSlugsRef.current.has(restaurantSlug)) return
+    if (promotions.some((promotion) => promotion.companySlug === restaurantSlug)) return
+    fetchedSlugsRef.current.add(restaurantSlug)
+    void fetchPublicPromotionsBySlug(restaurantSlug)
+      .then((extra) => {
+        if (extra.length === 0) return
+        setPromotions((current) => [
+          ...current,
+          ...extra.filter((promotion) => !current.some((row) => row.id === promotion.id)),
+        ])
+      })
+      .catch(() => undefined)
+  }, [restaurantSlug, loadingPromos, promotions])
 
   // La ubicación solo ordena por cercanía: las promos se ven igual sin ella.
   useEffect(() => {

@@ -16,6 +16,7 @@ import { computeAverageReviewRating } from '../../types/review'
 import { getCompanyMainPhotoUrl } from '../../utils/companyPhotos'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../utils/cloudinaryUrl'
 import { formatRestaurantLocation } from '../../utils/publicBooking'
+import { buildPromotionOpenHref } from '../../utils/promotionBooking'
 import { toGeoCoordinates } from '../../utils/mapCoordinates'
 import { getDaySchedulePeriods, isOvernightPeriod, openStatusAt, weekScheduleLines } from '../../utils/schedule'
 import { madridTimeInput, madridWeekday } from '../../utils/madridDateTime'
@@ -358,7 +359,7 @@ export default function BookingRestaurantLanding({
                   return (
                     <li key={promotion.id}>
                       <Link
-                        to={`/reservar/${company.slug}/promo/${promotion.id}`}
+                        to={buildPromotionOpenHref(promotion, isCustomer)}
                         className={styles.promoCard}
                       >
                         <span
