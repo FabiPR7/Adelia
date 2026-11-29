@@ -231,3 +231,55 @@ export function validateCompanyScheduleDetailed(schedule: CompanySchedule): stri
 
   return null
 }
+
+/** Del domingo (0) al sábado (6), como Date.getDay(). */
+const WEEKDAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const
+type DayKey = (typeof WEEKDAY_KEYS)[number]
+
+function validPeriods(day: DaySchedule | undefined): SchedulePeriod[] {
+  if (!day?.active) return []
+  return getDaySchedulePeriods(day).filter((period) => /^\d{2}:\d{2}$/.test(period.open ?? '') && /^\d{2}:\d{2}$/.test(period.close ?? ''))
+}
+
+/**
+ * ¿Abierto ahora? Con el día y la hora de España (no los del móvil) y contando los tramos
+ * de la noche anterior que acaban de madrugada. `weekday` 0 = domingo; `minutes` desde las 00:00.
+ */
+export function openStatusAt(
+  schedule: Partial<Record<DayKey, DaySchedule>>,
+  weekday: number,
+  minutes: number,
+): { open: true; until: string } | { open: false; opensAt: string | null; closedToday: boolean } {
+  const today = schedule[WEEKDAY_KEYS[weekday]]
+  const yesterday = schedule[WEEKDAY_KEYS[(weekday + 6) % 7]]
+  for (const period of validPeriods(yesterday)) {
+    if (isOvernightPeriod(period) && minutes < timeToMinutes(period.close)) return { open: true, until: period.close }
+  }
+  const periods = validPeriods(today)
+  for (const period of periods) {
+    const start = timeToMinutes(period.open)
+    const end = scheduleCloseMinutes(period.close, period.open)
+    if (minutes >= start && minutes < end) return { open: true, until: period.close }
+  }
+  const next = periods
+    .map((period) => period.open)
+    .filter((open) => timeToMinutes(open) > minutes)
+    .sort()[0] ?? null
+  return { open: false, opensAt: next, closedToday: periods.length === 0 }
+}
+
+/** El horario de cada día, de lunes a domingo, para enseñarlo entero. */
+export function weekScheduleLines(
+  schedule: Partial<Record<DayKey, DaySchedule>>,
+): Array<{ key: string; label: string; text: string }> {
+  return SCHEDULE_DAY_KEYS.map((key) => {
+    const periods = validPeriods(schedule[key])
+    return {
+      key,
+      label: SCHEDULE_DAY_LABELS[key],
+      text: periods.length === 0
+        ? 'Cerrado'
+        : periods.map((period) => `${period.open}–${period.close}${isOvernightPeriod(period) ? ' (madrugada)' : ''}`).join(' y '),
+    }
+  })
+}

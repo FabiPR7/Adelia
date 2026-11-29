@@ -16,20 +16,9 @@ import { computeAverageReviewRating } from '../../types/review'
 import { getCompanyMainPhotoUrl } from '../../utils/companyPhotos'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../utils/cloudinaryUrl'
 import { formatRestaurantLocation } from '../../utils/publicBooking'
-
-/** «https://www.turestaurante.com/» → «turestaurante.com». */
-function websiteLabel(url: string): string {
-  try {
-    const parsed = new URL(url)
-    const path = parsed.pathname === '/' ? '' : parsed.pathname
-    return `${parsed.hostname.replace(/^www\./, '')}${path}`
-  } catch {
-    return url
-  }
-}
 import { toGeoCoordinates } from '../../utils/mapCoordinates'
-import { getDaySchedule } from '../../utils/reservationSlots'
-import { getDaySchedulePeriods, isOvernightPeriod } from '../../utils/schedule'
+import { getDaySchedulePeriods, isOvernightPeriod, openStatusAt, weekScheduleLines } from '../../utils/schedule'
+import { madridTimeInput, madridWeekday } from '../../utils/madridDateTime'
 import { resolvePromotionDetail, resolvePromotionHighlight } from '../../utils/promotionOffer'
 import {
   getAmenityIcon,
@@ -60,12 +49,39 @@ interface BookingRestaurantLandingProps {
   booking: BookingRules
 }
 
+/** «https://www.turestaurante.com/» → «turestaurante.com». */
+function websiteLabel(url: string): string {
+  try {
+    const parsed = new URL(url)
+    const path = parsed.pathname === '/' ? '' : parsed.pathname
+    return `${parsed.hostname.replace(/^www\./, '')}${path}`
+  } catch {
+    return url
+  }
+}
+
+const SCHEDULE_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const
+
+/**
+ * «Abierto · hasta las 23:30» / «Cerrado · abre a las 20:00» / «Hoy cerrado», con el día
+ * y la hora de España (antes se usaban los del móvil y no se decía si estaba abierto).
+ */
+function formatOpenNow(company: PublicBookingCompany): { text: string; open: boolean } | null {
+  if (!company.schedule) return null
+  const now = new Date()
+  const [hours, minutes] = madridTimeInput(now).split(':').map(Number)
+  const status = openStatusAt(company.schedule, madridWeekday(now), hours * 60 + minutes)
+  if (status.open) return { text: `Abierto · hasta las ${status.until}`, open: true }
+  if (status.opensAt) return { text: `Cerrado · abre a las ${status.opensAt}`, open: false }
+  return { text: status.closedToday ? 'Hoy cerrado' : 'Cerrado por hoy', open: false }
+}
+
 function formatTodaySchedule(company: PublicBookingCompany): string | null {
   if (!company.schedule) {
     return null
   }
 
-  const today = getDaySchedule(new Date(), company.schedule)
+  const today = company.schedule[SCHEDULE_KEYS[madridWeekday(new Date())]]
   if (!today) {
     return null
   }
@@ -156,6 +172,8 @@ export default function BookingRestaurantLanding({
     ? rating.toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 1 })
     : null
   const todaySchedule = formatTodaySchedule(company)
+  const openNow = formatOpenNow(company)
+  const weekLines = company.schedule ? weekScheduleLines(company.schedule) : []
   const reservationNote = booking.note
   // Sin reservas: el botón se ve apagado y al pulsarlo lo explica (igual que la app).
   const [noReservationsOpen, setNoReservationsOpen] = useState(false)
@@ -268,10 +286,10 @@ export default function BookingRestaurantLanding({
                 </span>
               </li>
             ) : null}
-            {todaySchedule ? (
+            {openNow ? (
               <li>
                 <Clock size={15} aria-hidden="true" />
-                <span>{todaySchedule}</span>
+                <span className={openNow.open ? styles.openNow : undefined}>{openNow.text}</span>
               </li>
             ) : null}
             {locationLine ? (
@@ -443,7 +461,22 @@ export default function BookingRestaurantLanding({
               {todaySchedule ? (
                 <li>
                   <Clock size={18} aria-hidden="true" />
-                  <span>{todaySchedule}</span>
+                  <span>
+                    {todaySchedule}
+                    {weekLines.length > 0 ? (
+                      <details className={styles.weekSchedule}>
+                        <summary>Horario de la semana</summary>
+                        <dl>
+                          {weekLines.map((line) => (
+                            <div key={line.key}>
+                              <dt>{line.label}</dt>
+                              <dd>{line.text}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </details>
+                    ) : null}
+                  </span>
                 </li>
               ) : null}
               {locationLine ? (

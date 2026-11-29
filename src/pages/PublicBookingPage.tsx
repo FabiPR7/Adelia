@@ -782,8 +782,8 @@ function PublicBookingPage() {
   if (!company) {
     // Enlace viejo, local dado de baja o dirección mal escrita: se explica y se ofrece salida.
     return (
-      <div className={styles.page}>
-        <div className={styles.successCard}>
+      <div className={`${styles.page} ${styles.notFound}`}>
+        <div className={styles.notFoundCard}>
           <h3>Este restaurante no está disponible</h3>
           <p>
             Puede que el enlace esté mal escrito o que el restaurante ya no reciba reservas por Adelia.

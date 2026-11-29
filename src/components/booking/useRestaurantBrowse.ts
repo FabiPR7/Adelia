@@ -75,6 +75,9 @@ export function useRestaurantBrowse(slug: string, pageRef: React.RefObject<HTMLE
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
+      // Con una ventana abierta (fotos, cómo llegar…) las flechas son suyas: antes, al
+      // pasar de foto también se pasaba de restaurante.
+      if (document.querySelector('[aria-modal="true"]')) return
       if (event.key === 'ArrowRight') goTo('next')
       if (event.key === 'ArrowLeft') goTo('prev')
     }
@@ -95,7 +98,8 @@ export function useRestaurantBrowse(slug: string, pageRef: React.RefObject<HTMLE
     onTouchStart: (event: TouchEvent<HTMLElement>) => {
       if (!neighbors || event.touches.length !== 1) return
       // No robar el gesto a carruseles y listas horizontales.
-      if ((event.target as HTMLElement).closest('[data-hscroll], [data-no-browse-swipe]')) return
+      // Ni a las ventanas abiertas (las fotos se pasan deslizando y no deben cambiar de restaurante).
+      if ((event.target as HTMLElement).closest('[data-hscroll], [data-no-browse-swipe], [aria-modal="true"]')) return
       start.current = { x: event.touches[0].clientX, y: event.touches[0].clientY, t: Date.now(), horizontal: null }
     },
     onTouchMove: (event: TouchEvent<HTMLElement>) => {

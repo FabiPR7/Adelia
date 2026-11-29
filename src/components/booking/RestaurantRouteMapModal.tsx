@@ -47,6 +47,7 @@ export default function RestaurantRouteMapModal({
 }: RestaurantRouteMapModalProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
+  const redrawRef = useRef<() => void>(() => undefined)
   const layerGroupRef = useRef<L.LayerGroup | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -127,7 +128,7 @@ export default function RestaurantRouteMapModal({
       })
 
       // Mapa limpio: solo nuestros restaurantes, sin tiendas ni negocios.
-      addCleanBaseMap(map)
+      redrawRef.current = addCleanBaseMap(map)
 
       layerGroupRef.current = L.layerGroup().addTo(map)
       mapRef.current = map
@@ -183,7 +184,8 @@ export default function RestaurantRouteMapModal({
     ])
 
     window.setTimeout(() => {
-      map.invalidateSize()
+      // También el dibujo del mapa: en una ventana que se abre puede quedarse en gris.
+      redrawRef.current()
       map.fitBounds(bounds.pad(0.22), { maxZoom: 15 })
     }, 80)
   }, [destinationCoords, isOpen, restaurantName, userCoords])
