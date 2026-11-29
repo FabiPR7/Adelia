@@ -100,7 +100,7 @@ export async function fetchNowPage(where: NowWhere, pax: number | null, cursor: 
 export function nowStatus(item: NowRestaurant): { title: string; detail: string } {
   if (item.state === 'book' && item.now) {
     const minutes = Math.round((new Date(item.now.startsAt).getTime() - Date.now()) / 60_000)
-    const when = minutes > 0 ? `en ${minutes} min` : minutes < 0 ? 'aún llegas' : 'ya'
+    const when = minutes > 0 ? `en ${minutes} min` : minutes < 0 ? `empezó hace ${-minutes} min, aún llegas` : 'ya'
     const tables = item.now.freeTableCount === 1 ? '1 mesa libre' : `${item.now.freeTableCount} mesas libres`
     return { title: `A las ${item.now.time} · ${when}`, detail: `${tables} · la mayor, para ${item.now.maxSeats}` }
   }

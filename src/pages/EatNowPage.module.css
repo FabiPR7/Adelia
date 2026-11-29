@@ -251,6 +251,23 @@
   outline-offset: 2px;
 }
 
+/* Móvil: la pregunta arriba y los botones en dos filas iguales (antes se partían en tres). */
+@media (max-width: 520px) {
+  .paxRow {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .paxLabel {
+    grid-column: 1 / -1;
+  }
+
+  .paxChip {
+    min-width: 0;
+    padding: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .paxChip,
   .primary,

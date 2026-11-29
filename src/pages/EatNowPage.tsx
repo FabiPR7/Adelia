@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { requestUserLocation } from '../utils/requestUserLocation'
 import { formatDistanceKm, haversineDistanceKm } from '../utils/geo'
+import { toGeoCoordinates } from '../utils/mapCoordinates'
+import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../utils/cloudinaryUrl'
 import { fetchNowPage, NOW_SECTIONS, nowBookingHref, nowStatus, splitNow, type NowRestaurant, type NowWhere } from '../services/nowAvailability'
 import styles from './EatNowPage.module.css'
 
@@ -36,14 +38,21 @@ function EatNowPage() {
     document.title = 'Comer ahora · Adelia'
   }, [])
 
-  // Con prisa no se espera al GPS: si tarda más de 5 s se busca en la ciudad del perfil
-  // y, cuando llega, se busca con él.
-  const homeCity = ((profile as { homeCity?: string } | null)?.homeCity ?? '').trim()
+  // Con prisa no se espera al GPS: si tarda más de 5 s se busca cerca de su casa (o en
+  // su municipio) y, cuando llega, se busca con él. Antes solo se miraba «homeCity», que
+  // muchos perfiles no tienen (guardan el municipio y el punto de su casa).
+  const homeCity = (profile?.homeMunicipality || profile?.homeCity || '').trim()
+  const home = toGeoCoordinates(profile?.homeLatitude, profile?.homeLongitude)
+  const homeLat = home?.lat ?? null
+  const homeLng = home?.lng ?? null
   useEffect(() => {
     let cancelled = false
     const useCity = () => {
       if (cancelled) return
-      if (homeCity) setWhere((current) => current ?? { city: homeCity })
+      const fallback: Where | null = homeLat != null && homeLng != null
+        ? { near: { lat: homeLat, lng: homeLng } }
+        : homeCity ? { city: homeCity } : null
+      if (fallback) setWhere((current) => current ?? fallback)
       setLocating(false)
     }
     const timer = setTimeout(useCity, 5000)
@@ -58,7 +67,7 @@ function EatNowPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [homeCity])
+  }, [homeCity, homeLat, homeLng])
 
   /** Pide una página (y las siguientes si esa no trae ningún local abierto). */
   const loadPage = useCallback(async (target: Where, people: number | null, from: string | null) => {
@@ -120,13 +129,13 @@ function EatNowPage() {
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
-        <button type="button" className={styles.back} onClick={() => navigate(-1)} aria-label="Volver">
+        <button type="button" className={styles.back} onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))} aria-label="Volver">
           ←
         </button>
         <p className={styles.eyebrow}>Comer ahora</p>
         <h1 className={styles.title}>Mesa libre, ya</h1>
         <p className={styles.lead}>
-          Sitios cerca de ti: con mesa para reservar en los próximos {windowMinutes} minutos y, aparte, los que no tienen reserva.
+          Con mesa para reservar en los próximos {windowMinutes} minutos y, aparte, sin reserva.
         </p>
 
         <div className={styles.paxRow} role="radiogroup" aria-label="¿Cuántos sois? (opcional)">
@@ -196,7 +205,7 @@ function EatNowPage() {
               return (
                 <li key={item.id} className={styles.card}>
                   <div className={styles.photo}>
-                    {item.photoUrl ? <img src={item.photoUrl} alt="" loading="lazy" /> : <span>{item.name.charAt(0)}</span>}
+                    {item.photoUrl ? <img src={optimizeCloudinaryUrl(item.photoUrl, CLOUDINARY_DISPLAY.photoThumb)} alt="" loading="lazy" /> : <span>{item.name.charAt(0)}</span>}
                   </div>
                   <div className={styles.body}>
                     <h3>{item.name}</h3>

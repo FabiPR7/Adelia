@@ -75,7 +75,9 @@ async function readVenue(item: PublicDiscoveryRestaurantPayload, windowMinutes: 
     loadBookableTables(item.id, data.planId),
     adminDb.collection('reservations')
       .where('companyId', '==', item.id)
-      .where('startTime', '>=', Timestamp.fromDate(start))
+      // Desde 6 h antes de medianoche: una cena de ayer que sigue pasada la medianoche
+      // ocupa la mesa (antes no se leía y de madrugada esa mesa salía libre).
+      .where('startTime', '>=', Timestamp.fromDate(new Date(start.getTime() - 6 * 3_600_000)))
       .where('startTime', '<', Timestamp.fromDate(end))
       .limit(600)
       .get(),
