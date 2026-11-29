@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import PromotionClaimFlowModal from '../../components/promotions/PromotionClaimFlowModal'
 import PromotionLadderMapModal, {
@@ -28,6 +28,7 @@ import ApplyMesaTokenModal from '../../components/ApplyMesaTokenModal'
 import { isCustomerPromoLocked } from '../../data/cancellationPenalties'
 import { getPublicCompanyMenuNodes } from '../../services/companyMenu'
 import { fetchPublicPromotions, fetchPublicPromotionsBySlug, type PublicPromotion } from '../../services/publicPromotions'
+import { toGeoCoordinates } from '../../utils/mapCoordinates'
 import type { ClaimedPromotionRecord } from '../../types/gamification'
 import type { Reservation } from '../../types'
 import type { MenuNode } from '../../types/company'
@@ -440,9 +441,29 @@ function CustomerPromotionsTab() {
     [promotions],
   )
 
+  // Sin GPS se ordena desde tu casa (la del perfil): antes salían por orden alfabético
+  // de toda España y arriba podía haber locales de otra ciudad.
+  const homeCoords = toGeoCoordinates(profile?.homeLatitude, profile?.homeLongitude)
+  const homeLat = homeCoords?.lat ?? null
+  const homeLng = homeCoords?.lng ?? null
+  const sortCoords = useMemo<Coords | null>(
+    () => coords ?? (homeLat != null && homeLng != null ? { lat: homeLat, lng: homeLng } : null),
+    [coords, homeLat, homeLng],
+  )
+  // Tus locales favoritos van primero (lo que promete «… y en tus locales favoritos»).
+  const favoriteKey = (profile?.favoriteSlugs ?? []).join('|')
+  const favoritesFirst = useCallback(<T extends { companySlug: string }>(groups: T[]): T[] => {
+    const favorites = new Set(favoriteKey ? favoriteKey.split('|') : [])
+    if (favorites.size === 0) return groups
+    return [
+      ...groups.filter((group) => favorites.has(group.companySlug)),
+      ...groups.filter((group) => !favorites.has(group.companySlug)),
+    ]
+  }, [favoriteKey])
+
   const ladderRestaurants = useMemo<LadderRestaurantGroup[]>(
-    () => groupLadderRestaurants(promotions, coords),
-    [promotions, coords],
+    () => favoritesFirst(groupLadderRestaurants(promotions, sortCoords)),
+    [promotions, sortCoords, favoritesFirst],
   )
 
   // Lo que cambia el estado de tus promos. Se compara el contenido (no la
@@ -494,8 +515,8 @@ function CustomerPromotionsTab() {
   )
 
   const restaurantRows = useMemo(
-    () => groupPromotionsByRestaurant(regularPromotions, coords),
-    [regularPromotions, coords],
+    () => favoritesFirst(groupPromotionsByRestaurant(regularPromotions, sortCoords)),
+    [regularPromotions, sortCoords, favoritesFirst],
   )
 
   const rowsReveal = useIncrementalReveal(restaurantRows.length, 'filas', 8)
@@ -717,7 +738,7 @@ function CustomerPromotionsTab() {
         <PromotionDetailView
           promotion={promotion}
           companyPromotions={promotions}
-          distanceKm={promotionDistanceKm(promotion, coords)}
+          distanceKm={promotionDistanceKm(promotion, sortCoords)}
           saved={savedPromoIds.has(promotion.id)}
           promoLocked={promoLocked}
           claimedAt={claim?.claimedAt}
@@ -1041,7 +1062,7 @@ function CustomerPromotionsTab() {
         <div className={styles.lockBanner} role="status">
           <strong>Promociones bloqueadas</strong>
           <p>
-            Has cancelado 5 reservas o más. No puedes reservar con promoción ni canjear premios.
+            Has cancelado demasiadas reservas. No puedes reservar con promoción ni canjear premios.
             Las reservas normales siguen disponibles.
           </p>
         </div>

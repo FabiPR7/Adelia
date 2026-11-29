@@ -69,6 +69,8 @@ export interface BusinessRules {
   discoveryOpenSlotEvery: number
   /** Buscar: cada cuántos minutos cambia el orden. */
   discoveryRotationMinutes: number
+  /** Promos activas que se leen como mucho para toda España (antes 80 fijas en código). */
+  publicPromotionsMax: number
 }
 
 export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
@@ -113,6 +115,7 @@ export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
   discoverySponsoredTop: 6,
   discoveryOpenSlotEvery: 3,
   discoveryRotationMinutes: 30,
+  publicPromotionsMax: 1500,
 }
 
 const CACHE_MS = 5 * 60 * 1000
@@ -192,6 +195,7 @@ export function parseBusinessRules(data: Record<string, unknown> | undefined): B
     discoverySponsoredTop: Math.min(30, nonNegativeInt(d.discoverySponsoredTop) ?? base.discoverySponsoredTop),
     discoveryOpenSlotEvery: Math.min(20, nonNegativeInt(d.discoveryOpenSlotEvery) ?? base.discoveryOpenSlotEvery),
     discoveryRotationMinutes: Math.min(24 * 60, positiveInt(d.discoveryRotationMinutes) ?? base.discoveryRotationMinutes),
+    publicPromotionsMax: Math.min(10_000, Math.max(80, positiveInt(d.publicPromotionsMax) ?? base.publicPromotionsMax)),
   }
 }
 

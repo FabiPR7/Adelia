@@ -11,6 +11,7 @@ import { parseCompanyReservationMode } from '../utils.ts'
 import { clampPromotionsToPlan, parseStoredPlanId, planAllowsPromotions } from '../company/planLimits.ts'
 import { allowPublicCache } from '../security/httpCache.ts'
 import { readMaxClaimsPerCustomer } from '../promotions/customerPromotionUses.ts'
+import { getBusinessRules } from '../config/businessRules.ts'
 
 const router = Router()
 const validatePinRateLimit = createRateLimit(10, 60_000)
@@ -330,12 +331,33 @@ export function loadActivePromotionPayloads(): Promise<PublicPromotionPayload[]>
   return promise
 }
 
+const ACTIVE_PROMOTIONS_PAGE = 300
+
+/**
+ * Todas las promos activas, por tandas. Antes se leían solo 80 para toda España: con
+ * más locales, las demás no salían en «Promos» (ni en su mapa, ni en «Mis reservas»).
+ * El tope está en la base de datos (publicPromotionsMax).
+ */
+async function readActivePromotionDocs(): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
+  const max = getBusinessRules().publicPromotionsMax
+  const docs: FirebaseFirestore.QueryDocumentSnapshot[] = []
+  let last: FirebaseFirestore.QueryDocumentSnapshot | null = null
+  while (docs.length < max) {
+    let query = adminDb
+      .collectionGroup('promotions')
+      .where('active', '==', true)
+      .limit(Math.min(ACTIVE_PROMOTIONS_PAGE, max - docs.length))
+    if (last) query = query.startAfter(last)
+    const page = await query.get()
+    docs.push(...page.docs)
+    if (page.size < ACTIVE_PROMOTIONS_PAGE) break
+    last = page.docs[page.docs.length - 1]
+  }
+  return docs
+}
+
 async function readActivePromotionPayloads(): Promise<PublicPromotionPayload[]> {
-  const activeSnap = await adminDb
-    .collectionGroup('promotions')
-    .where('active', '==', true)
-    .limit(80)
-    .get()
+  const activeSnap = { docs: await readActivePromotionDocs() }
 
   const companyIds = [...new Set(
     activeSnap.docs.map((docSnap) => docSnap.ref.parent.parent?.id).filter(Boolean),

@@ -47,6 +47,16 @@ export default function PromotionClaimFlowModal({
     }
   }, [step])
 
+  // Escape cierra, salvo mientras se valida (no se pierde el canje a medias).
+  useEffect(() => {
+    if (!promotion || submitting) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [promotion, submitting, onClose])
+
   if (!promotion) {
     return null
   }
@@ -83,7 +93,7 @@ export default function PromotionClaimFlowModal({
   }
 
   return (
-    <div className={styles.overlay} onClick={onClose} role="presentation">
+    <div className={styles.overlay} onClick={submitting ? undefined : onClose} role="presentation">
       <div
         className={styles.dialog}
         onClick={(event) => event.stopPropagation()}
@@ -142,8 +152,7 @@ export default function PromotionClaimFlowModal({
               Valida tu promoción
             </h2>
             <p className={styles.pinHint}>
-              Solicita el código PIN al empleado del restaurante e introdúcelo aquí
-              para validar la reserva.
+              Pide el código PIN al empleado del restaurante e introdúcelo aquí.
             </p>
             <input
               ref={pinInputRef}
