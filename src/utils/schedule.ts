@@ -115,12 +115,29 @@ function timeToMinutes(time: string): number {
   return hours * 60 + minutes
 }
 
+/** Hasta qué hora de la mañana siguiente se puede cerrar un tramo «de madrugada». */
+export const LATEST_OVERNIGHT_CLOSE = '08:00'
+
+/** El tramo cierra al día siguiente («20:00–03:00»). «00:00» es medianoche, no madrugada. */
+export function isOvernightPeriod(period: SchedulePeriod): boolean {
+  return Boolean(period.open && period.close) && period.close !== '00:00'
+    && timeToMinutes(period.close) < timeToMinutes(period.open)
+}
+
 /**
- * Minuto del día en que cierra un tramo. «00:00» como cierre es medianoche (24:00):
- * antes se leía como el principio del día y no se podía guardar «20:00–00:00».
+ * Minuto en que cierra un tramo, contado desde las 00:00 del día en que abre:
+ * «00:00» es medianoche (1440) y un cierre de madrugada («03:00» tras abrir a las 20:00)
+ * es del día siguiente (1440 + 180). Antes no se podía guardar ninguno de los dos.
  */
-export function scheduleCloseMinutes(close: string): number {
-  return close === '00:00' ? 1440 : timeToMinutes(close)
+export function scheduleCloseMinutes(close: string, open?: string): number {
+  if (close === '00:00') return 1440
+  const minutes = timeToMinutes(close)
+  return open && minutes < timeToMinutes(open) ? minutes + 1440 : minutes
+}
+
+/** Última hora (minuto del día) a la que puede acabar una reserva: como mucho, medianoche. */
+export function reservationCloseMinutes(period: SchedulePeriod): number {
+  return Math.min(1440, scheduleCloseMinutes(period.close, period.open))
 }
 
 function schedulePeriodsOverlap(first: SchedulePeriod, second: SchedulePeriod): boolean {
@@ -129,9 +146,9 @@ function schedulePeriodsOverlap(first: SchedulePeriod, second: SchedulePeriod): 
   }
 
   const firstStart = timeToMinutes(first.open)
-  const firstEnd = scheduleCloseMinutes(first.close)
+  const firstEnd = scheduleCloseMinutes(first.close, first.open)
   const secondStart = timeToMinutes(second.open)
-  const secondEnd = scheduleCloseMinutes(second.close)
+  const secondEnd = scheduleCloseMinutes(second.close, second.open)
 
   return firstStart < secondEnd && secondStart < firstEnd
 }
@@ -164,8 +181,12 @@ export function validateDaySchedule(day: DaySchedule, dayLabel: string): string 
       return `Completa el horario de ${label}.`
     }
 
-    if (timeToMinutes(period.open) >= scheduleCloseMinutes(period.close)) {
-      return `El horario de ${label} debe cerrar después de abrir (para cerrar a medianoche, pon 00:00).`
+    if (period.open === period.close) {
+      return `El horario de ${label} debe cerrar a otra hora distinta de la de abrir.`
+    }
+
+    if (isOvernightPeriod(period) && period.close > LATEST_OVERNIGHT_CLOSE) {
+      return `El horario de ${label} cierra demasiado tarde: de madrugada, como mucho a las ${LATEST_OVERNIGHT_CLOSE}.`
     }
   }
 
@@ -173,7 +194,7 @@ export function validateDaySchedule(day: DaySchedule, dayLabel: string): string 
     for (let secondIndex = firstIndex + 1; secondIndex < periods.length; secondIndex += 1) {
       if (schedulePeriodsOverlap(periods[firstIndex], periods[secondIndex])) {
         if (periods.length === 2) {
-          return `En ${dayLabel}, los dos tramos no pueden cruzarse (por ejemplo, 12:00–16:00 y 20:00–00:00).`
+          return `En ${dayLabel}, los dos tramos no pueden cruzarse (por ejemplo, 12:00–16:00 y 20:00–02:00).`
         }
 
         return `En ${dayLabel}, los tramos ${firstIndex + 1} y ${secondIndex + 1} se cruzan.`
@@ -190,6 +211,21 @@ export function validateCompanyScheduleDetailed(schedule: CompanySchedule): stri
 
     if (error) {
       return error
+    }
+  }
+
+  // Un tramo de madrugada no puede pisar el primer tramo del día siguiente.
+  for (let index = 0; index < SCHEDULE_DAY_KEYS.length; index += 1) {
+    const dayKey = SCHEDULE_DAY_KEYS[index]
+    const nextKey = SCHEDULE_DAY_KEYS[(index + 1) % SCHEDULE_DAY_KEYS.length]
+    const day = schedule[dayKey]
+    const nextDay = schedule[nextKey]
+    if (!day?.active || !nextDay?.active) continue
+    const overnight = getDaySchedulePeriods(day).find(isOvernightPeriod)
+    if (!overnight) continue
+    const clash = getDaySchedulePeriods(nextDay).some((period) => period.open && period.open < overnight.close)
+    if (clash) {
+      return `El ${SCHEDULE_DAY_LABELS[dayKey].toLowerCase()} cierras a las ${overnight.close} de madrugada, pero el ${SCHEDULE_DAY_LABELS[nextKey].toLowerCase()} abres antes.`
     }
   }
 

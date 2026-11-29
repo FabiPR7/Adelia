@@ -29,7 +29,7 @@ function websiteLabel(url: string): string {
 }
 import { toGeoCoordinates } from '../../utils/mapCoordinates'
 import { getDaySchedule } from '../../utils/reservationSlots'
-import { getDaySchedulePeriods } from '../../utils/schedule'
+import { getDaySchedulePeriods, isOvernightPeriod } from '../../utils/schedule'
 import { resolvePromotionDetail, resolvePromotionHighlight } from '../../utils/promotionOffer'
 import {
   getAmenityIcon,
@@ -75,7 +75,8 @@ function formatTodaySchedule(company: PublicBookingCompany): string | null {
 
   const periods = getDaySchedulePeriods(today)
     .filter((period) => period.open && period.close)
-    .map((period) => `${period.open}–${period.close}`)
+    // «20:00–03:00 (de madrugada)»: cierra al día siguiente.
+    .map((period) => `${period.open}–${period.close}${isOvernightPeriod(period) ? ' (de madrugada)' : ''}`)
 
   return periods.length > 0 ? `Hoy de ${periods.join(' y ')}` : null
 }

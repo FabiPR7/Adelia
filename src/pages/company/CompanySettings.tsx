@@ -336,10 +336,12 @@ function timeToDayMinutes(time: string): number | null {
 /** Posición de un tramo en la barra de 24 h (en %), o null si está incompleto. */
 function periodRange(period: SchedulePeriod): { left: number; width: number } | null {
   const open = timeToDayMinutes(period.open)
-  const close = period.close === '00:00' ? 1440 : timeToDayMinutes(period.close)
-  if (open === null || close === null || close <= open) {
+  const rawClose = timeToDayMinutes(period.close)
+  if (open === null || rawClose === null || rawClose === open) {
     return null
   }
+  // Medianoche o de madrugada: en la barra del día llega hasta el final.
+  const close = period.close === '00:00' || rawClose < open ? 1440 : rawClose
   return { left: (open / 1440) * 100, width: ((close - open) / 1440) * 100 }
 }
 
@@ -372,7 +374,10 @@ function computeScheduleSummary(schedule: CompanySchedule) {
     openDays += 1
     for (const period of getDaySchedulePeriods(day)) {
       const open = timeToDayMinutes(period.open)
-      const close = period.close === '00:00' ? 1440 : timeToDayMinutes(period.close)
+      const rawClose = timeToDayMinutes(period.close)
+      // De madrugada cuenta hasta la hora del día siguiente.
+      const close = rawClose === null || open === null ? null
+        : period.close === '00:00' ? 1440 : rawClose < open ? rawClose + 1440 : rawClose
       if (open !== null && close !== null && close > open) {
         weeklyMinutes += close - open
       }
@@ -2269,7 +2274,7 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={`${styles.settingsCardHead} ${styles.settingsCardHeadRow}`}>
             <div>
               <h3>Horario semanal</h3>
-              <p>Hasta {MAX_SCHEDULE_PERIODS} tramos por día. Para cerrar a medianoche, pon 00:00.</p>
+              <p>Hasta {MAX_SCHEDULE_PERIODS} tramos por día. Si cierras de madrugada, pon la hora (20:00–03:00).</p>
             </div>
             <div className={styles.scheduleLegend} aria-hidden="true">
               <span><i className={styles.scheduleLegendOpen} /> Abierto</span>

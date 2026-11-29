@@ -21,18 +21,30 @@ function madridMinuteOfDay(date: Date): number {
   return read('hour') * 60 + read('minute')
 }
 
-/** ¿Empieza esta reserva dentro del horario (día abierto y algún tramo)? «00:00» de cierre es medianoche. */
+function periodsOf(day: Day | undefined): Period[] {
+  if (!day?.active) return []
+  return Array.isArray(day.periods) && day.periods.length > 0 ? day.periods : [{ open: day.open, close: day.close }]
+}
+
+/**
+ * ¿Empieza esta reserva dentro del horario? «00:00» de cierre es medianoche, y un tramo
+ * de madrugada («20:00–03:00») cubre también hasta las 03:00 del día siguiente.
+ */
 export function startsWithinSchedule(start: Date, schedule: Record<string, Day> | undefined): boolean {
-  const day = schedule?.[DAY_KEYS[madridWeekday(start)]]
-  if (!day?.active) return false
-  const periods = Array.isArray(day.periods) && day.periods.length > 0
-    ? day.periods
-    : [{ open: day.open, close: day.close }]
+  const weekday = madridWeekday(start)
   const minute = madridMinuteOfDay(start)
-  return periods.some((period) => {
+  const today = periodsOf(schedule?.[DAY_KEYS[weekday]]).some((period) => {
     if (!period.open || !period.close) return false
-    const close = period.close === '00:00' ? 1440 : toMinutes(period.close)
-    return minute >= toMinutes(period.open) && minute < close
+    const open = toMinutes(period.open)
+    const close = period.close === '00:00' || toMinutes(period.close) < open ? 1440 : toMinutes(period.close)
+    return minute >= open && minute < close
+  })
+  if (today) return true
+  // Madrugada: el tramo de ayer que cierra hoy.
+  return periodsOf(schedule?.[DAY_KEYS[(weekday + 6) % 7]]).some((period) => {
+    if (!period.open || !period.close || period.close === '00:00') return false
+    const close = toMinutes(period.close)
+    return close < toMinutes(period.open) && minute < close
   })
 }
 

@@ -1,6 +1,6 @@
 import type { CompanySchedule, DaySchedule, Reservation } from '../types'
 import { addMinutes, combineDateAndTime, assertReservationStartInFuture, isReservationStartInPast } from './helpers'
-import { getDaySchedulePeriods, scheduleCloseMinutes } from './schedule'
+import { getDaySchedulePeriods, reservationCloseMinutes } from './schedule'
 
 const WEEKDAY_TO_SCHEDULE: Record<number, keyof CompanySchedule> = {
   0: 'sunday',
@@ -52,7 +52,8 @@ export function generateSlotTimes(
     }
 
     const openMinutes = timeToMinutes(period.open)
-    const closeMinutes = scheduleCloseMinutes(period.close)
+    // De madrugada («20:00–03:00») se puede reservar hasta medianoche.
+    const closeMinutes = reservationCloseMinutes(period)
 
     for (
       let cursor = openMinutes;
