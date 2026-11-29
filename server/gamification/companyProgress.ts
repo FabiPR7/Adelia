@@ -10,7 +10,7 @@ import {
   getCompanyLevelForXp,
   type CompanyMissionDef,
 } from './companyCatalog.ts'
-import { madridHour, madridWeekday } from '../utils/madridDateTime.ts'
+import { madridDateTime, madridHour, madridWeekday, madridYmd } from '../utils/madridDateTime.ts'
 
 export interface CompanyVisit {
   id: string
@@ -70,31 +70,55 @@ export function defaultCompanyGamificationState(): CompanyGamificationState {
   }
 }
 
+/**
+ * Semana y mes se cuentan con la hora de España. Antes se usaba la del servidor (la de
+ * Londres): una visita del lunes a las 00:30 caía en la semana anterior y los retos
+ * cambiaban una o dos horas tarde.
+ */
+function madridDay(date: Date): Date {
+  const [year, month, day] = madridYmd(date).split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day))
+}
+
+function ymdOf(day: Date): string {
+  return day.toISOString().slice(0, 10)
+}
+
 export function getWeekKey(date = new Date()): string {
-  const start = new Date(date)
-  start.setHours(0, 0, 0, 0)
-  start.setDate(start.getDate() + 4 - (start.getDay() || 7))
-  const yearStart = new Date(start.getFullYear(), 0, 1)
+  const start = madridDay(date)
+  start.setUTCDate(start.getUTCDate() + 4 - (start.getUTCDay() || 7))
+  const yearStart = new Date(Date.UTC(start.getUTCFullYear(), 0, 1))
   const week = Math.ceil((((start.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
-  return `${start.getFullYear()}-W${String(week).padStart(2, '0')}`
+  return `${start.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
 }
 
 function getMonthKey(date = new Date()): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+  return madridYmd(date).slice(0, 7)
+}
+
+/** Lunes a las 00:00 (España) de la semana de `date`, y el lunes siguiente. */
+function madridWeekRange(date: Date): { start: Date; end: Date } {
+  const monday = madridDay(date)
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() || 7) - 1))
+  const next = new Date(monday)
+  next.setUTCDate(next.getUTCDate() + 7)
+  return { start: madridDateTime(ymdOf(monday), '00:00'), end: madridDateTime(ymdOf(next), '00:00') }
+}
+
+/** Día 1 a las 00:00 (España) del mes de `date`, y el del mes siguiente. */
+function madridMonthRange(date: Date): { start: Date; end: Date } {
+  const [year, month] = madridYmd(date).split('-').map(Number)
+  const next = new Date(Date.UTC(year, month, 1))
+  return {
+    start: madridDateTime(`${year}-${String(month).padStart(2, '0')}-01`, '00:00'),
+    end: madridDateTime(ymdOf(next), '00:00'),
+  }
 }
 
 export { getMonthKey }
 
 function hashKey(key: string): number {
   return key.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0)
-}
-
-function startOfIsoWeek(date: Date): Date {
-  const start = new Date(date)
-  start.setHours(0, 0, 0, 0)
-  const day = start.getDay() || 7
-  start.setDate(start.getDate() - day + 1)
-  return start
 }
 
 function inRange(date: Date, start: Date, end: Date): boolean {
@@ -154,11 +178,8 @@ export function rotateMonthly(date = new Date()): CompanyMissionDef[] {
 
 function missionCurrent(mission: CompanyMissionDef, context: CompanyMissionContext, level: number): number {
   const now = context.now ?? new Date()
-  const weekStart = startOfIsoWeek(now)
-  const weekEnd = new Date(weekStart)
-  weekEnd.setDate(weekEnd.getDate() + 7)
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+  const { start: weekStart, end: weekEnd } = madridWeekRange(now)
+  const { start: monthStart, end: monthEnd } = madridMonthRange(now)
   const visits = confirmed(context.reservations)
   const weekVisits = visits.filter((item) => inRange(item.startTime, weekStart, weekEnd))
   const monthVisits = visits.filter((item) => inRange(item.startTime, monthStart, monthEnd))
@@ -193,7 +214,7 @@ function missionCurrent(mission: CompanyMissionDef, context: CompanyMissionConte
     case 'grupo_semana':
       return weekVisits.filter((item) => item.pax >= 8).length
     case 'dias_semana':
-      return new Set(weekVisits.map((item) => item.startTime.toDateString())).size
+      return new Set(weekVisits.map((item) => madridYmd(item.startTime))).size
     case 'bienvenida_semana':
       return weekVisits.filter((item) => firstIds.has(item.id)).length
     case 'volumen_mes':
@@ -382,3 +403,62 @@ export function processCompanyGamification(
 }
 
 export { readState as readCompanyGamificationState }
+
+export interface CompanyMissionProgressRow {
+  mission: CompanyMissionDef
+  current: number
+  completed: boolean
+  progress: number
+}
+
+export interface CompanyMissionProgressView {
+  weekly: CompanyMissionProgressRow[]
+  monthly: CompanyMissionProgressRow[]
+  historical: CompanyMissionProgressRow[]
+  weeklyBonus: { completedCount: number; bonusEarned: boolean; bonusXp: number; target: number }
+  weekKey: string
+  monthKey: string
+}
+
+/**
+ * Cómo va cada reto, con los mismos datos y reglas que dan los XP (sin las reservas
+ * del dueño ni las que no cuentan). Antes la pantalla lo calculaba aparte con todas las
+ * reservas y la hora del móvil, y un reto podía salir «hecho» sin haberlo dado.
+ */
+export function companyMissionProgress(
+  state: CompanyGamificationState,
+  context: CompanyMissionContext,
+): CompanyMissionProgressView {
+  const now = context.now ?? new Date()
+  const level = getCompanyLevelForXp(state.xp).level
+  const row = (mission: CompanyMissionDef, done: Set<string>): CompanyMissionProgressRow => {
+    const current = missionCurrent(mission, context, level)
+    const completed = done.has(mission.id) || missionCompleted(mission, current, context, level)
+    const shown = Math.round(Math.min(current, mission.target) * 10) / 10
+    return {
+      mission,
+      current: completed ? mission.target : shown,
+      completed,
+      progress: completed ? 1 : mission.target > 0 ? Math.min(1, current / mission.target) : 0,
+    }
+  }
+  const weekly = rotateWeekly(now).map((mission) => row(mission, new Set(state.weeklyCompleted)))
+  const monthly = rotateMonthly(now).map((mission) => row(mission, new Set(state.monthlyCompleted)))
+  const historical = companyMissions()
+    .filter((item) => item.cadence === 'historical')
+    .map((mission) => row(mission, new Set(state.completedMissions)))
+  const completedCount = weekly.filter((item) => item.completed).length
+  return {
+    weekly,
+    monthly,
+    historical,
+    weeklyBonus: {
+      completedCount,
+      bonusEarned: state.weeklyCompleted.includes('weekly_bonus') || completedCount >= companyWeeklyBonusTarget(),
+      bonusXp: companyWeeklyBonusXp(),
+      target: companyWeeklyBonusTarget(),
+    },
+    weekKey: getWeekKey(now),
+    monthKey: getMonthKey(now),
+  }
+}

@@ -4,7 +4,7 @@ import MissionIcon from '../../../components/MissionIcon'
 import type { CompanyLeagueView, LeagueBoardView, LeagueId } from '../../../services/companyGamification'
 import type { CompanyNotification } from '../../../types/companyNotifications'
 import type { CompanyTab } from '../../../types/company'
-import { COMPANY_WEEKLY_BONUS_TARGET, getCompanyLevelForXp } from '../../../data/companyGamificationCatalog'
+import { getCompanyLevelForXp } from '../../../data/companyGamificationCatalog'
 import type { useCompanyGamification } from '../../../hooks/useCompanyGamification'
 import {
   LEAGUE_SHORT,
@@ -430,11 +430,11 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
               {chest.bonusEarned ? (
                 <><strong>¡Cofre abierto!</strong> Ya tienes el bonus de esta semana.</>
               ) : (
-                <>Completa <strong>{COMPANY_WEEKLY_BONUS_TARGET} retos</strong> y abre el cofre semanal</>
+                <>Completa <strong>{chest.target} retos</strong> y abre el cofre semanal</>
               )}
             </span>
-            <span className={styles.chestDots} aria-label={`${chest.completedCount} de ${COMPANY_WEEKLY_BONUS_TARGET}`}>
-              {Array.from({ length: COMPANY_WEEKLY_BONUS_TARGET }, (_, index) => (
+            <span className={styles.chestDots} aria-label={`${chest.completedCount} de ${chest.target}`}>
+              {Array.from({ length: chest.target }, (_, index) => (
                 <span key={index} className={`${styles.chestDot} ${index < chest.completedCount ? styles.chestDotOn : ''}`} />
               ))}
             </span>

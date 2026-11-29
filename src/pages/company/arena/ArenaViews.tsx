@@ -3,7 +3,7 @@ import { ShieldCheck } from 'lucide-react'
 import BadgeMedal from '../../../components/BadgeMedal'
 import { LeaguePodium, TrophyTag, rewardStyles } from './ArenaRewards'
 import MissionIcon from '../../../components/MissionIcon'
-import { COMPANY_LEVELS, COMPANY_WEEKLY_BONUS_TARGET, getCompanyLevelForXp } from '../../../data/companyGamificationCatalog'
+import { COMPANY_LEVELS, getCompanyLevelForXp } from '../../../data/companyGamificationCatalog'
 import type { useCompanyGamification } from '../../../hooks/useCompanyGamification'
 import { fetchCompanyLeague, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
 import type { MissionProgress } from '../../../types/gamification'
@@ -226,11 +226,11 @@ export function ArenaChallenges({ gamification }: { gamification: Gamification }
           {chest.bonusEarned ? (
             <><strong>¡Cofre semanal abierto!</strong> El lunes empieza otro.</>
           ) : (
-            <>Completa <strong>{COMPANY_WEEKLY_BONUS_TARGET} retos de la semana</strong> y abre el cofre. Se renueva cada lunes.</>
+            <>Completa <strong>{chest.target} retos de la semana</strong> y abre el cofre. Se renueva cada lunes.</>
           )}
         </span>
-        <span className={styles.chestDots} aria-label={`${chest.completedCount} de ${COMPANY_WEEKLY_BONUS_TARGET}`}>
-          {Array.from({ length: COMPANY_WEEKLY_BONUS_TARGET }, (_, index) => (
+        <span className={styles.chestDots} aria-label={`${chest.completedCount} de ${chest.target}`}>
+          {Array.from({ length: chest.target }, (_, index) => (
             <span key={index} className={`${styles.chestDot} ${index < chest.completedCount ? styles.chestDotOn : ''}`} />
           ))}
         </span>
@@ -240,7 +240,7 @@ export function ArenaChallenges({ gamification }: { gamification: Gamification }
       <div className={styles.card}>
         <div className={styles.cardHead}>
           <span className={styles.kicker}>Tus retos</span>
-          <div className={styles.seg} role="tablist" aria-label="Tipo de retos">
+          <div className={`${styles.seg} ${styles.segFour}`} role="tablist" aria-label="Tipo de retos">
             {tabs.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? styles.segBtnOn : styles.segBtn} onClick={() => setTab(id)}>
                 {label}

@@ -4,8 +4,12 @@ import { adminDb } from '../firebase-admin.ts'
 import { createCustomerNotification } from '../notifications/service.ts'
 import { COLLECTIONS } from '../data/collections.ts'
 import {
+  companyMissionProgress,
+  getMonthKey,
+  getWeekKey,
   processCompanyGamification,
   readCompanyGamificationState,
+  type CompanyMissionProgressView,
   type CompanyReviewRow,
   type CompanyVisit,
 } from './companyProgress.ts'
@@ -48,10 +52,24 @@ const COMPANY_LEVEL_COLORS: Record<number, [string, string]> = {
   10: ['#E879F9', '#BE185D'],
 }
 
-export function companyGamificationPayload(state: ReturnType<typeof processCompanyGamification>) {
+/** El progreso guardado vale mientras sea de esta semana y este mes. */
+function savedProgress(value: unknown): CompanyMissionProgressView | null {
+  if (!value || typeof value !== 'object') return null
+  const progress = value as CompanyMissionProgressView
+  const now = new Date()
+  return progress.weekKey === getWeekKey(now) && progress.monthKey === getMonthKey(now) && Array.isArray(progress.weekly)
+    ? progress
+    : null
+}
+
+export function companyGamificationPayload(
+  state: ReturnType<typeof processCompanyGamification>,
+  missionProgress: CompanyMissionProgressView | null = null,
+) {
   const level = getCompanyLevelForXp(state.xp)
   return {
     state,
+    missionProgress,
     level: {
       ...level,
       colors: (level as { colors?: [string, string] }).colors ?? COMPANY_LEVEL_COLORS[level.level] ?? COMPANY_LEVEL_COLORS[1],
@@ -205,15 +223,17 @@ export async function syncCompanyGamificationDoc(companyId: string, options: { f
   const updatedAt = statsSnap.data()?.updatedAt
   const syncedAt = updatedAt instanceof Timestamp ? updatedAt.toMillis() : 0
   const reuseMs = options.fresh ? SYNC_REUSE_FRESH_MS : SYNC_REUSE_MS
-  if (!firstSync && Date.now() - syncedAt < reuseMs) {
+  const cachedProgress = savedProgress(statsSnap.data()?.missionProgress)
+  if (!firstSync && cachedProgress && Date.now() - syncedAt < reuseMs) {
     return companyGamificationPayload(
       readCompanyGamificationState(statsSnap.data()?.state as Record<string, unknown> | undefined),
+      cachedProgress,
     )
   }
 
   const loaded = await loadCompanyContext(companyId)
   const before = readCompanyGamificationState(statsSnap.data()?.state as Record<string, unknown> | undefined)
-  const next = processCompanyGamification(statsSnap.data()?.state as Record<string, unknown> | undefined, {
+  const context = {
     reservations: loaded.reservations,
     reviews: loaded.reviews,
     activePromotionCount: loaded.activePromotionCount,
@@ -221,7 +241,9 @@ export async function syncCompanyGamificationDoc(companyId: string, options: { f
     reviewCount: loaded.reviewCount,
     reviewRatingSum: loaded.reviewRatingSum,
     lifetimeConfirmedCount: loaded.lifetimeConfirmedCount,
-  })
+  }
+  const next = processCompanyGamification(statsSnap.data()?.state as Record<string, unknown> | undefined, context)
+  const missionProgress = companyMissionProgress(next, context)
   const level = getCompanyLevelForXp(next.xp)
 
   await statsRef.set({
@@ -238,6 +260,7 @@ export async function syncCompanyGamificationDoc(companyId: string, options: { f
     reviewCount: loaded.reviewCount,
     averageRating: loaded.averageRating,
     state: next,
+    missionProgress,
     updatedAt: Timestamp.now(),
   }, { merge: true })
 
@@ -254,5 +277,5 @@ export async function syncCompanyGamificationDoc(companyId: string, options: { f
     )
   }
 
-  return companyGamificationPayload(next)
+  return companyGamificationPayload(next, missionProgress)
 }

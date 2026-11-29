@@ -38,7 +38,7 @@ router.get('/gamification', async (req: Request, res: Response) => {
     const account = await verifyCompanyAccount(req)
     const statsSnap = await companyGamificationRef(account.companyId).get()
     const state = readCompanyGamificationState(statsSnap.data()?.state as Record<string, unknown> | undefined)
-    res.json(companyGamificationPayload(state))
+    res.json(companyGamificationPayload(state, (statsSnap.data()?.missionProgress as never) ?? null))
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo cargar Compite.'
     res.status(message.includes('sesión') ? 401 : 500).json({ error: message })

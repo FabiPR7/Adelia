@@ -4,11 +4,12 @@ import { getCompanyReviews } from '../services/companyReviews'
 import { getCompanyPromotions } from '../services/promotions'
 import { getReservationsByCompany } from '../services/firestore'
 import { GAMIFICATION_RESERVATION_DAYS, recentDaysBounds } from '../services/firestoreQuery'
-import { syncCompanyGamification } from '../services/companyGamification'
+import { syncCompanyGamification, type CompanyMissionProgressPayload } from '../services/companyGamification'
 import { defaultCompanyGamificationState } from '../types/companyGamification'
 import type { CompanyGamificationState } from '../types/companyGamification'
 import type { Reservation } from '../types'
 import type { CompanyReview } from '../types/review'
+import type { MissionProgress } from '../types/gamification'
 import {
   buildCompanyMissionProgress,
   rotateCompanyMonthlyMissions,
@@ -25,10 +26,22 @@ import {
 } from '../data/companyGamificationCatalog'
 import { friendlyErrorMessage } from '../utils/friendlyError'
 
+function toProgress(rows: CompanyMissionProgressPayload['weekly']): MissionProgress[] {
+  return rows.map((row) => ({ mission: row.mission, current: row.current, completed: row.completed, progress: row.progress }))
+}
+
+/**
+ * Retos y nivel del local en Compite. El progreso de cada reto lo calcula el servidor
+ * (el mismo que da los XP, sin las reservas que no cuentan y con la hora de España).
+ * Antes la pantalla lo recalculaba con todas sus reservas y la hora del móvil, y un reto
+ * podía salir «hecho» sin haberlo dado; además se bajaba reservas y reseñas para ello.
+ * Solo si el servidor no lo manda (panel de demostración) se calcula aquí.
+ */
 export function useCompanyGamification(enabled: boolean) {
   const { company } = useAuth()
   const companyId = company?.id ?? ''
   const [state, setState] = useState<CompanyGamificationState>(defaultCompanyGamificationState)
+  const [serverProgress, setServerProgress] = useState<CompanyMissionProgressPayload | null>(null)
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [reviews, setReviews] = useState<CompanyReview[]>([])
   const [activePromotionCount, setActivePromotionCount] = useState(0)
@@ -44,17 +57,22 @@ export function useCompanyGamification(enabled: boolean) {
     setLoading(true)
     setError(null)
     try {
+      const synced = await syncCompanyGamification()
+      setState(synced.state)
+      if (synced.missionProgress) {
+        setServerProgress(synced.missionProgress)
+        return
+      }
+      setServerProgress(null)
       const range = recentDaysBounds(GAMIFICATION_RESERVATION_DAYS)
-      const [nextReservations, nextReviews, promotions, synced] = await Promise.all([
+      const [nextReservations, nextReviews, promotions] = await Promise.all([
         getReservationsByCompany(companyId, { from: range.start, to: range.end }),
         getCompanyReviews(companyId),
         getCompanyPromotions(companyId).catch(() => []),
-        syncCompanyGamification(),
       ])
       setReservations(nextReservations)
       setReviews(nextReviews)
       setActivePromotionCount(promotions.filter((item) => item.active).length)
-      setState(synced.state)
     } catch (err) {
       setError(friendlyErrorMessage(err, 'No se pudo cargar Compite.'))
     } finally {
@@ -67,6 +85,30 @@ export function useCompanyGamification(enabled: boolean) {
   }, [refresh])
 
   const snapshot = useMemo(() => {
+    const level = getCompanyLevelForXp(state.xp)
+    const levelInfo = {
+      state,
+      level,
+      xpToNext: getCompanyXpToNext(state.xp, level),
+      levelProgress: getCompanyLevelProgress(state.xp, level),
+      nextLevel: COMPANY_LEVELS.find((item) => item.level === level.level + 1) ?? null,
+    }
+
+    if (serverProgress) {
+      return {
+        ...levelInfo,
+        weeklyProgress: toProgress(serverProgress.weekly),
+        monthlyProgress: toProgress(serverProgress.monthly),
+        historicalProgress: toProgress(serverProgress.historical),
+        weeklyBonus: {
+          completedCount: serverProgress.weeklyBonus.completedCount,
+          bonusEarned: serverProgress.weeklyBonus.bonusEarned,
+          bonusXp: serverProgress.weeklyBonus.bonusXp,
+          target: serverProgress.weeklyBonus.target,
+        },
+      }
+    }
+
     const context = {
       reservations,
       reviews,
@@ -94,9 +136,8 @@ export function useCompanyGamification(enabled: boolean) {
       state.xp,
     )
     const completedCount = weeklyProgress.filter((item) => item.completed).length
-    const level = getCompanyLevelForXp(state.xp)
     return {
-      state,
+      ...levelInfo,
       weeklyProgress,
       monthlyProgress,
       historicalProgress,
@@ -104,13 +145,10 @@ export function useCompanyGamification(enabled: boolean) {
         completedCount,
         bonusEarned: completedCount >= COMPANY_WEEKLY_BONUS_TARGET || state.weeklyCompleted.includes('weekly_bonus'),
         bonusXp: COMPANY_WEEKLY_BONUS_XP,
+        target: COMPANY_WEEKLY_BONUS_TARGET,
       },
-      level,
-      xpToNext: getCompanyXpToNext(state.xp, level),
-      levelProgress: getCompanyLevelProgress(state.xp, level),
-      nextLevel: COMPANY_LEVELS.find((item) => item.level === level.level + 1) ?? null,
     }
-  }, [activePromotionCount, company?.reviewAdelinas, company?.reviewCount, company?.reviewRatingSum, reservations, reviews, state])
+  }, [activePromotionCount, company?.reviewAdelinas, company?.reviewCount, company?.reviewRatingSum, reservations, reviews, serverProgress, state])
 
   return {
     ...snapshot,

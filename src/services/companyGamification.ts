@@ -139,10 +139,19 @@ export async function markAllCompanyNotificationsRead(): Promise<void> {
   await companyApi('/notifications/read-all', 'POST')
 }
 
+/** Cómo va cada reto, calculado por el servidor (el mismo que da los XP). */
+export interface CompanyMissionProgressPayload {
+  weekly: Array<{ mission: import('../types/gamification').MissionDefinition; current: number; completed: boolean; progress: number }>
+  monthly: CompanyMissionProgressPayload['weekly']
+  historical: CompanyMissionProgressPayload['weekly']
+  weeklyBonus: { completedCount: number; bonusEarned: boolean; bonusXp: number; target: number }
+}
+
 export async function syncCompanyGamification(options: { fresh?: boolean } = {}): Promise<{
   state: CompanyGamificationState
   level: GamificationLevel
   xpToNext: number | null
+  missionProgress?: CompanyMissionProgressPayload | null
 }> {
   if (isCompanyDemoSession()) {
     return getDemoGamificationSync()
