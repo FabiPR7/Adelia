@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express'
 import { listPublicDiscoveryRestaurants, mapRestaurantIndexDoc, type DiscoveryQuery } from '../data/restaurantIndex.ts'
 import { allowPublicCache } from '../security/httpCache.ts'
 import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
+import { cityKey as normalizeCity } from '../utils/geohash.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, leagueRestaurants, prestigeForLevel, previousMonthKey, trophiesForCompany, type LeagueEntry } from '../league/monthlyLeague.ts'
 import { prestigeSnapshotFor } from '../league/prestigeSnapshot.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
@@ -191,7 +192,9 @@ function dayOfMonthInMadrid(now = new Date()): number {
 
 router.get('/league', async (req: Request, res: Response) => {
   try {
-    const cityKey = typeof req.query.city === 'string' ? req.query.city.trim().toLowerCase().slice(0, 80) : ''
+    // Sin tildes, como se guarda («Logroño» → «logrono»): antes con la tilde nunca coincidía
+    // y siempre salía el podio de toda España.
+    const cityKey = typeof req.query.city === 'string' ? normalizeCity(req.query.city.slice(0, 80)) : ''
     const load = async (key: string) => {
       const cityBoards = cityKey ? await computeLeague(key, cityKey) : null
       if (cityBoards && cityBoards.some((board) => board.entries.length > 0)) return { boards: cityBoards, scope: 'city' as const }

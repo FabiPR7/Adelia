@@ -183,16 +183,15 @@ function NearbyRestaurantsMap({
     map.on('mouseout blur', () => map.scrollWheelZoom.disable())
 
     // Mapa limpio: solo nuestros restaurantes, sin tiendas ni negocios.
-    addCleanBaseMap(map)
+    const redrawBaseMap = addCleanBaseMap(map)
 
     layerGroupRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
     // Al cambiar el zoom cambia la separación en pantalla: se recalcula el tamaño de cada tarjeta.
     map.on('zoomend', () => restyleMarkersRef.current())
 
-    const resize = window.setTimeout(() => {
-      map.invalidateSize()
-    }, 80)
+    // También el dibujo del mapa (si no, puede quedarse en gris como pasaba en «Perfil»).
+    const resize = window.setTimeout(redrawBaseMap, 80)
 
     return () => {
       window.clearTimeout(resize)
@@ -386,7 +385,7 @@ function NearbyRestaurantsMap({
     <section className={styles.section} aria-labelledby="nearby-map-title">
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>Cerca tuyo</p>
+          <p className={styles.eyebrow}>Cerca de ti</p>
           <h2 id="nearby-map-title">Mapa de tu alrededor</h2>
           <p className={styles.lead}>{subtitle}</p>
         </div>

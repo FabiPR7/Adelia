@@ -256,6 +256,23 @@ function CustomerExploreTab() {
     [local.list],
   )
 
+  // Los de tu zona (o todos si no hay ninguno cerca): para la reseña y las promos de abajo.
+  const zoneRestaurants = useMemo(
+    () => (local.count > 0 ? local.list.slice(0, local.count) : filteredRestaurants),
+    [local, filteredRestaurants],
+  )
+  const zoneCompanyIds = useMemo(() => zoneRestaurants.map((restaurant) => restaurant.id), [zoneRestaurants])
+  // El municipio de los locales de tu zona (el que más se repite). En el perfil a veces
+  // pone una provincia («La Rioja») y con eso el podio salía de toda España.
+  const zoneCity = useMemo(() => {
+    if (local.count === 0) return homeCityName
+    const counts = new Map<string, number>()
+    for (const restaurant of zoneRestaurants) {
+      if (restaurant.municipality) counts.set(restaurant.municipality, (counts.get(restaurant.municipality) ?? 0) + 1)
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? homeCityName
+  }, [local.count, zoneRestaurants, homeCityName])
+
   // Con al menos 3 locales cerca, los destacados también son de tu zona.
   const spotlightPool = useMemo(
     () => (local.count >= 3 ? local.list.slice(0, local.count) : local.list),
@@ -276,7 +293,7 @@ function CustomerExploreTab() {
 
   // La ciudad escrita a mano, con mayúscula («logroño» → «Logroño»).
   const typedCity = appliedCity ? appliedCity.charAt(0).toUpperCase() + appliedCity.slice(1) : ''
-  const placeName = nearbyActive ? '' : selectedCity?.name || typedCity || homeCityName
+  const placeName = nearbyActive ? '' : selectedCity?.name || typedCity || zoneCity
   const mainTitle = nearbyActive
     ? 'Cerca de ti'
     : selectedCity || appliedCity
@@ -557,19 +574,19 @@ function CustomerExploreTab() {
               />
             </LazySection>
             <LazySection minHeight={480}>
-              <MonthPodium city={selectedCity?.name || profile?.homeMunicipality || profile?.homeCity || ''} />
+              <MonthPodium city={selectedCity?.name || zoneCity} />
             </LazySection>
             <LazySection minHeight={300}>
               <VisitRows restaurants={local.list} />
             </LazySection>
             <LazySection minHeight={220}>
               <FeaturedReviewHighlight
-                restaurants={filteredRestaurants}
-                onOpenRestaurant={openFrom(filteredRestaurants)}
+                restaurants={zoneRestaurants}
+                onOpenRestaurant={openFrom(zoneRestaurants)}
               />
             </LazySection>
             <LazySection minHeight={320}>
-              <TopPromotionsSection />
+              <TopPromotionsSection preferCompanyIds={zoneCompanyIds} />
             </LazySection>
             <FoodCategoryButtons restaurants={restaurants} />
             <NearbyRestaurantFeed

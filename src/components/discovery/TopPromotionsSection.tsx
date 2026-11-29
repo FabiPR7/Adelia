@@ -8,8 +8,11 @@ import { formatNumber } from '../../utils/formatNumber'
 
 const MAX = 6
 
-/** Las promos que más gente ha reclamado, de más a menos. */
-function TopPromotionsSection() {
+/**
+ * Las promos que más gente ha reclamado, de más a menos. Primero las de tu zona: antes
+ * salían las de toda España y arriba podía haber una de otra ciudad.
+ */
+function TopPromotionsSection({ preferCompanyIds }: { preferCompanyIds?: string[] } = {}) {
   const [promotions, setPromotions] = useState<PublicPromotion[] | null>(null)
 
   useEffect(() => {
@@ -27,8 +30,10 @@ function TopPromotionsSection() {
   }, [])
 
   if (!promotions) return null
-  const top = [...promotions]
-    .filter((promotion) => promotion.currentRedemptions > 0)
+  const claimed = promotions.filter((promotion) => promotion.currentRedemptions > 0)
+  const near = new Set(preferCompanyIds ?? [])
+  const local = claimed.filter((promotion) => near.has(promotion.companyId))
+  const top = [...(local.length > 0 ? local : claimed)]
     .sort((a, b) => b.currentRedemptions - a.currentRedemptions)
     .slice(0, MAX)
   if (top.length === 0) return null

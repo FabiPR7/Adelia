@@ -59,7 +59,7 @@ function FriendsVisitedRow() {
                     <span className={styles.avatars} aria-hidden="true">
                       {item.friends.slice(0, 3).map((friend) =>
                         friend.photoUrl ? (
-                          <img key={friend.id} src={friend.photoUrl} alt="" className={styles.avatar} loading="lazy" />
+                          <img key={friend.id} src={optimizeCloudinaryUrl(friend.photoUrl, CLOUDINARY_DISPLAY.photoThumb)} alt="" className={styles.avatar} loading="lazy" />
                         ) : (
                           <span key={friend.id} className={styles.avatar}>{friend.name.charAt(0).toUpperCase()}</span>
                         ),
