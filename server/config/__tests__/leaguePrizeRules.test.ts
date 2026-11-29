@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../firebase-admin.ts', () => ({ adminDb: {} }))
+vi.mock('../../firebase-admin.ts', () => ({ adminDb: { collection: () => ({ doc: () => ({}) }) } }))
 
 const { parseBusinessRules } = await import('../businessRules.ts')
 
@@ -21,5 +21,17 @@ describe('premios de la liga en la base de datos', () => {
       leaguePrizeXp: [500, 300, 200],
       leaguePrizeMinRestaurants: 3,
     })
+  })
+})
+
+describe('trofeos del podio con rivales de verdad', async () => {
+  const { podiumRowCounts } = await import('../../league/monthlyLeague.ts')
+  it('una liga con menos locales que el mínimo no da trofeo', () => {
+    expect(podiumRowCounts({ companyId: 'a', rank: 1, total: 1 }, 3)).toBe(false)
+    expect(podiumRowCounts({ companyId: 'a', rank: 1, total: 3 }, 3)).toBe(true)
+  })
+  it('los meses guardados sin total se quedan como estaban', () => {
+    expect(podiumRowCounts({ companyId: 'a', rank: 1 }, 3)).toBe(true)
+    expect(podiumRowCounts(null, 3)).toBe(false)
   })
 })

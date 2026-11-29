@@ -426,9 +426,40 @@
   color: #2f251d;
 }
 
-.detailText span:last-child {
+.detailNote {
   font-size: 0.78rem;
   color: #6b5a4c;
+}
+
+.detailActions {
+  display: inline-flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.unequip {
+  min-height: 32px;
+  padding: 0 0.4rem;
+  border: 0;
+  background: none;
+  color: #8a7b6e;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.unequip:hover {
+  color: #2f251d;
+}
+
+.unequip:focus-visible {
+  outline: 2px solid #e0582a;
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .rarityChip {

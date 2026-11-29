@@ -271,7 +271,7 @@ export function ArenaBadges({ data }: { data: CompanyLeagueView }) {
         <div className={styles.cardHead}>
           <span className={styles.kicker}>Insignias</span>
           <span className={styles.muted}>
-            {earned} de {badges.length} conseguidas · las de bronce, plata u oro puedes ponerlas en tu vitrina
+            {earned} de {badges.length} conseguidas · algunas dan marcos nuevos
           </span>
         </div>
         <div className={styles.badgeGrid}>

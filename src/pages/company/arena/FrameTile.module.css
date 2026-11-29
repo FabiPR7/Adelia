@@ -1,0 +1,87 @@
+/* Casilla de un marco (con la foto del local) y el progreso de su reto. */
+
+.goals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.goals li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.goalText {
+  font-size: 0.76rem;
+  color: var(--a-muted);
+}
+
+.goalText b {
+  color: var(--a-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.goalBar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--a-border, #e8dccd);
+}
+
+.goalBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f0a040, #e0662a);
+  transform-origin: left center;
+  transition: transform 0.5s ease-out;
+}
+
+.tileArt {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.tilePhoto {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 12%;
+  background: linear-gradient(150deg, #8a4a34 0%, #4a2a20 100%);
+}
+
+.tilePhoto img,
+.tileCss img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tileFrame {
+  position: absolute;
+  max-width: none;
+  object-fit: fill;
+  filter: drop-shadow(0 3px 4px rgba(40, 25, 10, 0.25));
+}
+
+.tileCss {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 14%;
+  background: linear-gradient(150deg, #8a4a34 0%, #4a2a20 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goalBar span {
+    transition: none;
+  }
+}

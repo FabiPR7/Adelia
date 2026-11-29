@@ -81,7 +81,7 @@ export const CARD_FRAMES: CardFrameDef[] = [
   { id: 'confetti', name: 'Fiesta sin Fin', unlock: 'Consigue la insignia «Imán de clientes»', kind: 'collection', group: 'achievement' },
   { id: 'star', name: 'Estrella Fugaz', unlock: 'Consigue la insignia «Respuesta rápida»', kind: 'collection', group: 'achievement' },
   { id: 'laurel_trophy', name: 'Laurel de Leyenda', unlock: 'Sé 1.º de tu ciudad alguna vez («Leyenda local»)', kind: 'collection', group: 'achievement' },
-  { id: 'champion', name: 'Restaurante Ardiente', unlock: '1.º de tu ciudad en una liga: todo el mes siguiente', kind: 'level', group: 'podium' },
+  { id: 'champion', name: 'Restaurante Ardiente', unlock: '1.º en «Más reservas» de tu ciudad: todo el mes siguiente', kind: 'level', group: 'podium' },
   { id: 'place_1', name: 'Oro del Trono', unlock: 'Queda 1.º en tu ciudad', kind: 'collection', group: 'podium' },
   { id: 'place_2', name: 'Filo de Plata', unlock: 'Queda 2.º en tu ciudad', kind: 'collection', group: 'podium' },
   { id: 'place_3', name: 'Bronce Guerrero', unlock: 'Queda 3.º en tu ciudad', kind: 'collection', group: 'podium' },

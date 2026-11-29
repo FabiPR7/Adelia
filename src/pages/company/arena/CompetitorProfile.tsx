@@ -26,7 +26,7 @@ import { friendlyErrorMessage } from '../../../utils/friendlyError'
 import { formatNumber } from '../../../utils/formatNumber'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../../utils/cloudinaryUrl'
 import { CardPreview } from './ArenaRewards'
-import { TileArt } from './FrameCollection'
+import { GoalBars, TileArt } from './FrameTile'
 import styles from './CompetitorProfile.module.css'
 
 type FrameStatus = FrameStatusView['status'] | 'auto'
@@ -159,6 +159,10 @@ export default function CompetitorProfile({
   const frameStatus = statusOf(frameDef.id)
   const frameView = statusById.get(frameDef.id)
   const frameLocked = frameStatus !== 'owned' && frameStatus !== 'claimable'
+  // De temporada: solo se luce en sus fechas (fuera de ellas la tarjeta lleva el automático).
+  const outOfSeason = Boolean(frameDef.when) && frameView?.inSeason === false
+  // Lleva un marco elegido (no el automático de su nivel): se puede quitar.
+  const hasChosenFrame = Boolean(data.cardFrame)
 
   const claimFrame = async (id: string) => {
     setError(null)
@@ -341,11 +345,13 @@ export default function CompetitorProfile({
           <div className={styles.detailText}>
             <span className={styles.rarityChip}>{FRAME_RARITY_LABEL[frameRarity(frameDef.id)]}</span>
             <strong>{frameDef.name}</strong>
-            <span>
+            <span className={styles.detailNote}>
               {frameStatus === 'claimable'
                 ? frameView?.source === 'gift' ? (frameView.note ?? 'Un regalo de Adelia') : '¡Reto conseguido! Reclámalo y es tuyo.'
                 : frameStatus === 'owned' && frameView?.source === 'gift' ? (frameView.note ?? 'Regalo de Adelia') : frameDef.unlock}
             </span>
+            {frameDef.when ? <span className={styles.detailNote}>Se luce {frameDef.when.charAt(0).toLowerCase() + frameDef.when.slice(1)}</span> : null}
+            {frameLocked && frameView && !outOfSeason && frameView.goals.some((goal) => goal.target > 1) ? <GoalBars goals={frameView.goals} /> : null}
           </div>
           {frameStatus === 'claimable' ? (
             <button type="button" className={styles.equip} disabled={saving !== null} onClick={() => void claimFrame(frameDef.id)}>
@@ -353,7 +359,16 @@ export default function CompetitorProfile({
             </button>
           ) : frameStatus === 'owned' ? (
             frameDef.id === current ? (
-              <span className={styles.equipped}><Check size={15} aria-hidden="true" /> Equipado</span>
+              <span className={styles.detailActions}>
+                <span className={styles.equipped}><Check size={15} aria-hidden="true" /> Equipado</span>
+                {hasChosenFrame ? (
+                  <button type="button" className={styles.unequip} disabled={saving !== null} onClick={() => void wearFrame(null)}>
+                    {saving === 'auto' ? 'Quitando…' : 'Quitar'}
+                  </button>
+                ) : null}
+              </span>
+            ) : outOfSeason ? (
+              <span className={styles.lockedNote}>Fuera de temporada</span>
             ) : (
               <button type="button" className={styles.equip} disabled={saving !== null} onClick={() => void wearFrame(frameDef.id)}>
                 {saving === frameDef.id ? 'Equipando…' : 'Equipar'}

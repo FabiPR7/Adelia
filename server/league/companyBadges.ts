@@ -4,7 +4,7 @@
  */
 import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
-import { currentMonthKey, closedMonthResults } from './monthlyLeague.ts'
+import { currentMonthKey, closedMonthResults, leaguePrizeRules, podiumRowCounts } from './monthlyLeague.ts'
 import { filterTrustedReviews, trustedReservations, type TrustReport } from '../trust/visitTrust.ts'
 import { expandReservations, expandReviews, ledgerReady, loadLedgerParts } from '../stats/companyLedger.ts'
 
@@ -194,6 +194,7 @@ export async function computeCompanyBadges(companyId: string, preloaded?: Compan
   let podiumStreak = 0
   let streakOpen = true
   let wins = 0
+  const { minRestaurants } = await leaguePrizeRules()
   for (let i = 1; i <= 12; i += 1) {
     const result = await closedMonthResults(shiftMonth(current, -i)).catch(() => null)
     const byCity = (result?.byCity ?? {}) as Record<string, Record<string, Array<{ companyId: string; rank: number }>>>
@@ -201,7 +202,7 @@ export async function computeCompanyBadges(companyId: string, preloaded?: Compan
     for (const leagues of Object.values(byCity)) {
       for (const rows of Object.values(leagues)) {
         for (const row of rows) {
-          if (row.companyId !== companyId) continue
+          if (row.companyId !== companyId || !podiumRowCounts(row, minRestaurants)) continue
           onPodium = true
           if (row.rank === 1) wins += 1
         }

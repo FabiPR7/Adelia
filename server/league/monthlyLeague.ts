@@ -451,6 +451,8 @@ export async function closedMonthResults(month: string): Promise<Record<string, 
   const podium = (boards: LeagueBoard[]) => Object.fromEntries(
     boards.map((board) => [board.id, board.entries.slice(0, 3).map((entry) => ({
       companyId: entry.companyId, name: entry.name, rank: entry.rank, display: entry.display,
+      // Cuántos locales había en esa liga: con muy pocos, el podio no da trofeo.
+      total: board.entries.length,
     }))]),
   )
   const byCity: Record<string, unknown> = {}
@@ -476,9 +478,25 @@ export async function closedMonthResults(month: string): Promise<Record<string, 
   return result
 }
 
-/** Trofeos de un local en los últimos meses cerrados (los guardados). */
-export async function trophiesForCompany(companyId: string, months = 6): Promise<Array<{ month: string; league: LeagueId; rank: number; scope: 'city' | 'spain' }>> {
+/**
+ * ¿Cuenta este puesto del podio guardado? Una liga con menos locales que el mínimo de
+ * premios (el mismo que para los XP) no da trofeo: antes un local solo en su ciudad
+ * era 1.º cada mes y se llevaba trofeos, marcos e insignias de podio sin competir.
+ * Los meses guardados antes de apuntar el total se quedan como estaban.
+ */
+export function podiumRowCounts(row: unknown, minRestaurants: number): boolean {
+  if (!row || typeof row !== 'object') return false
+  const total = (row as { total?: unknown }).total
+  return typeof total !== 'number' || total >= minRestaurants
+}
+
+/**
+ * Trofeos de un local en los últimos 12 meses cerrados (los guardados). Antes eran 6:
+ * un trofeo puesto en la vitrina desaparecía solo a los seis meses.
+ */
+export async function trophiesForCompany(companyId: string, months = 12): Promise<Array<{ month: string; league: LeagueId; rank: number; scope: 'city' | 'spain' }>> {
   const current = currentMonthKey()
+  const { minRestaurants } = await leaguePrizeRules()
   const keys = Array.from({ length: months }, (_, index) => shiftMonth(current, -(index + 1)))
   const trophies: Array<{ month: string; league: LeagueId; rank: number; scope: 'city' | 'spain' }> = []
   for (const month of keys) {
@@ -488,7 +506,7 @@ export async function trophiesForCompany(companyId: string, months = 6): Promise
       if (!podium || typeof podium !== 'object') return
       for (const [league, rows] of Object.entries(podium as Record<string, unknown>)) {
         for (const row of Array.isArray(rows) ? rows : []) {
-          if (row && typeof row === 'object' && (row as { companyId?: string }).companyId === companyId) {
+          if (podiumRowCounts(row, minRestaurants) && (row as { companyId?: string }).companyId === companyId) {
             trophies.push({ month, league: league as LeagueId, rank: Number((row as { rank?: number }).rank) || 0, scope })
           }
         }
