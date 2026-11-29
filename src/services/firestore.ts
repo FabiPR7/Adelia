@@ -1526,9 +1526,9 @@ export async function updateCompanyQrBranding(
 export async function replaceCompanyTables(
   companyId: string,
   tables: TableInput[],
-): Promise<void> {
+): Promise<{ warnings: string[] }> {
   rejectIfDemoCompanyWrite(companyId)
-  await callCompanyApi(
+  const data = await callCompanyApi<{ warnings?: unknown }>(
     `/${encodeURIComponent(companyId)}/tables`,
     'PUT',
     {
@@ -1541,6 +1541,7 @@ export async function replaceCompanyTables(
     },
     'No se pudieron guardar las mesas.',
   )
+  return { warnings: Array.isArray(data?.warnings) ? data.warnings.filter((item): item is string => typeof item === 'string') : [] }
 }
 
 function mapCompany(id: string, data: Record<string, unknown>): Company {

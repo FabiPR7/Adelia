@@ -284,12 +284,41 @@ function companyToForm(company: Company): CompanySettingsPayload {
   }
 }
 
-function emptyTable(index: number, floorPlanId = ''): TableInput {
+/**
+ * Id fijo desde que se añade la mesa. Antes una mesa nueva no tenía id hasta guardar: su
+ * sitio en el mapa iba por posición en la lista, y al guardar (o al borrar otra nueva)
+ * saltaba a otro sitio o se cambiaba con otra mesa.
+ */
+function newTableId(): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  const bytes = new Uint8Array(20)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
+}
+
+function emptyTable(existing: TableInput[], floorPlanId = ''): TableInput {
+  // El primer «Mesa N» libre (antes podía repetirse el nombre de otra mesa).
+  const names = new Set(existing.map((table) => table.name.trim().toLowerCase()))
+  let number = existing.length + 1
+  while (names.has(`mesa ${number}`)) number += 1
   return {
-    name: `Mesa ${index + 1}`,
+    id: newTableId(),
+    name: `Mesa ${number}`,
     capacity: 4,
     floorPlanId,
   }
+}
+
+/** Dos mesas con el mismo nombre se confunden en Reservas: se avisa antes de guardar. */
+function duplicatedTableName(tables: TableInput[]): string | null {
+  const seen = new Set<string>()
+  for (const table of tables) {
+    const key = table.name.trim().toLowerCase()
+    if (!key) continue
+    if (seen.has(key)) return table.name.trim()
+    seen.add(key)
+  }
+  return null
 }
 
 const RESERVATION_MODE_META: Record<
@@ -556,7 +585,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                 capacity: table.capacity,
                 floorPlanId: table.floorPlanId || initialForm.floorPlans[0]?.id || '',
               }))
-            : [emptyTable(0, initialForm.floorPlans[0]?.id)]
+            : [emptyTable([], initialForm.floorPlans[0]?.id)]
         const initialTimeSlot = String(company.timeSlotMinutes)
 
         setForm(initialForm)
@@ -919,10 +948,16 @@ const CompanySettings = forwardRef(function CompanySettings(
       return false
     }
 
+    const repeated = duplicatedTableName(validTables)
+    if (repeated) {
+      setError(`Hay dos mesas llamadas «${repeated}». Ponles nombres distintos.`)
+      return false
+    }
+
     setSavingSection('tables')
 
     try {
-      await replaceCompanyTables(company.id, validTables)
+      const { warnings } = await replaceCompanyTables(company.id, validTables)
 
       const tableRows = await getTablesByCompany(company.id)
       const savedTables = tableRows.map((table) => ({
@@ -947,7 +982,7 @@ const CompanySettings = forwardRef(function CompanySettings(
         tables: savedTables,
         timeSlotMinutesInput,
       })
-      setSuccess('Mesas guardadas correctamente.')
+      setSuccess(warnings.length > 0 ? `Guardado. Ojo: ${warnings.join(' ')}` : 'Mesas guardadas correctamente.')
       return true
     } catch (err) {
       setError(getFirestoreErrorMessage(err, 'save'))
@@ -988,7 +1023,7 @@ const CompanySettings = forwardRef(function CompanySettings(
 
     setError(null)
     setTables((current) => {
-      const next = [...current, emptyTable(current.length, selectedMapId || form?.floorPlans[0]?.id)]
+      const next = [...current, emptyTable(current, selectedMapId || form?.floorPlans[0]?.id)]
       syncMapsWithTables(next)
       return next
     })
@@ -2431,7 +2466,7 @@ const CompanySettings = forwardRef(function CompanySettings(
       <section className={`${sectionCardClass('tables', activeSection)} ${styles.tablesSection}`}>
         <SectionHeader
           title="Mesas y mapas"
-          subtitle="Nombre, plazas y mapa de cada mesa. Activa solo los mapas que quieras enseñar al reservar."
+          subtitle="Nombre, plazas y mapa de cada mesa."
         />
 
         <div className={styles.tableKpis}>
@@ -2691,9 +2726,8 @@ const CompanySettings = forwardRef(function CompanySettings(
             </div>
             {!demo && typeof maxTables === 'number' && maxTables > 0 && tables.length > maxTables ? (
               <p className={styles.planOverLimit} role="status">
-                Tu plan permite {maxTables} mesas reservables: los clientes solo pueden reservar las {maxTables} primeras
-                de la lista. Las otras {tables.length - maxTables} (en gris) se guardan, pero no salen al reservar. Pasa
-                a {requiredPlanName('tables', planRequiredForCount('tables', tables.length))} o elimina las que no uses.
+                Tu plan permite {maxTables} mesas: las de gris no salen al reservar. Pasa a{' '}
+                {requiredPlanName('tables', planRequiredForCount('tables', tables.length))} o quita las que sobran.
               </p>
             ) : null}
           </FormCard>

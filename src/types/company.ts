@@ -254,6 +254,16 @@ export function enabledFloorPlans(plans: FloorPlan[]): FloorPlan[] {
   return plans.filter((plan) => plan.enabled)
 }
 
+function safeFloorImageUrl(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) return ''
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'https:' && url.host === 'res.cloudinary.com' ? url.toString() : ''
+  } catch {
+    return ''
+  }
+}
+
 export function getTableMapKey(table: TableInput, index: number): string {
   return table.id ?? `draft-${index}`
 }
@@ -339,8 +349,9 @@ function parseFloorPlanFields(data: Partial<FloorPlan>): Omit<FloorPlan, 'id' | 
     enabled: data.enabled === true,
     backgroundColor:
       typeof data.backgroundColor === 'string' ? data.backgroundColor : '#6b2424',
-    backgroundImageUrl:
-      typeof data.backgroundImageUrl === 'string' ? data.backgroundImageUrl : '',
+    // Solo imágenes de nuestro almacén: el mapa lo ven los clientes al reservar y una
+    // imagen de otra web podría cambiarse o registrar quién lo abre.
+    backgroundImageUrl: safeFloorImageUrl(data.backgroundImageUrl),
     floorStyle,
     canvasWidth,
     canvasHeight,

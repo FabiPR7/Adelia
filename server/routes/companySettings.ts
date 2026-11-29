@@ -39,6 +39,18 @@ const router = Router()
 type Params = Record<string, string>
 
 const COMPANY_TABLE_LIMIT = 80
+const TABLE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/
+
+/** El primer nombre repetido (sin mirar mayúsculas), o null. */
+export function duplicatedName(tables: Array<{ name: string }>): string | null {
+  const seen = new Set<string>()
+  for (const table of tables) {
+    const key = table.name.trim().toLowerCase()
+    if (seen.has(key)) return table.name.trim()
+    seen.add(key)
+  }
+  return null
+}
 const QR_KINDS = new Set<QrBrandingKind>(['booking', 'menu', 'promotion'])
 
 /**
@@ -323,8 +335,10 @@ router.put('/:companyId/tables', async (req: Request<Params>, res: Response) => 
       const row = (item ?? {}) as Record<string, unknown>
       const name = typeof row.name === 'string' ? row.name.trim().slice(0, 60) : ''
       const capacity = Math.trunc(Number(row.capacity))
+      // Las mesas nuevas llegan ya con su id (así no pierden su sitio en el mapa).
+      const id = typeof row.id === 'string' && TABLE_ID_RE.test(row.id.trim()) ? row.id.trim() : null
       return {
-        id: typeof row.id === 'string' && row.id.trim() ? row.id.trim() : null,
+        id,
         name: name || `Mesa ${index + 1}`,
         capacity,
         floorPlanId: typeof row.floorPlanId === 'string' ? row.floorPlanId.trim().slice(0, 80) : '',
@@ -332,6 +346,16 @@ router.put('/:companyId/tables', async (req: Request<Params>, res: Response) => 
     })
     if (tables.some((table) => !Number.isFinite(table.capacity) || table.capacity < 1 || table.capacity > 99)) {
       res.status(400).json({ error: 'Cada mesa necesita entre 1 y 99 plazas.' })
+      return
+    }
+    const repeated = duplicatedName(tables)
+    if (repeated) {
+      res.status(400).json({ error: `Hay dos mesas llamadas «${repeated}». Ponles nombres distintos.` })
+      return
+    }
+    const ids = tables.map((table) => table.id).filter(Boolean)
+    if (new Set(ids).size !== ids.length) {
+      res.status(400).json({ error: 'Lista de mesas no válida.' })
       return
     }
 
@@ -349,12 +373,13 @@ router.put('/:companyId/tables', async (req: Request<Params>, res: Response) => 
     // hueco parecería libre. Primero hay que moverlas o cancelarlas.
     const keptIds = new Set(tables.map((table) => table.id).filter(Boolean))
     const removed = existing.docs.filter((item) => !keptIds.has(item.id))
+    const upcoming = await adminDb.collection('reservations')
+      .where('companyId', '==', companyId)
+      .where('startTime', '>=', Timestamp.now())
+      .select('tableId', 'status', 'pax')
+      .limit(2000)
+      .get()
     if (removed.length > 0) {
-      const upcoming = await adminDb.collection('reservations')
-        .where('companyId', '==', companyId)
-        .where('startTime', '>=', Timestamp.now())
-        .limit(2000)
-        .get()
       const removedIds = new Set(removed.map((item) => item.id))
       const blocked = new Map<string, number>()
       for (const doc of upcoming.docs) {
@@ -386,7 +411,19 @@ router.put('/:companyId/tables', async (req: Request<Params>, res: Response) => 
       })
     })
     await batch.commit()
-    res.json({ ok: true })
+
+    // Mesa con menos plazas que una reserva ya hecha en ella: se guarda, pero se avisa.
+    const capacityById = new Map(tables.filter((table) => table.id).map((table) => [table.id as string, table]))
+    const tooSmall = new Map<string, number>()
+    for (const doc of upcoming.docs) {
+      const data = doc.data()
+      const table = capacityById.get(String(data.tableId ?? ''))
+      const pax = Number(data.pax) || 0
+      if (!table || data.status === 'cancelled' || pax <= table.capacity) continue
+      tooSmall.set(table.name, Math.max(tooSmall.get(table.name) ?? 0, pax))
+    }
+    const warnings = [...tooSmall].map(([name, pax]) => `«${name}» tiene una reserva de ${pax} personas y ahora es más pequeña.`)
+    res.json({ ok: true, warnings })
   } catch (error) {
     console.error('Company tables save error:', error)
     res.status(500).json({ error: 'No se pudieron guardar las mesas.' })
