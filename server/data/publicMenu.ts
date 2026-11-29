@@ -8,7 +8,9 @@ import {
 } from '../company/planLimits.ts'
 
 const BOARD_LIMIT = 12
-const NODE_LIMIT = 200
+// Antes 200: en una carta grande se perdían productos (y no siempre los mismos).
+// Es el mismo tope que deja guardar el panel.
+const NODE_LIMIT = 1000
 
 export interface PublicMenuBoardPayload {
   id: string

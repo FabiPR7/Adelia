@@ -109,8 +109,9 @@ export async function getCompanyMenuNodes(companyId: string, boardId?: string): 
   const nodesRef = collection(db, 'companies', companyId, 'menuNodes')
   const snapshot = await getDocs(
     boardId
-      ? query(nodesRef, where('boardId', '==', boardId), limit(400))
-      : query(nodesRef, limit(400)),
+      // Hasta 1000, lo mismo que deja guardar el servidor (antes 400: con más, faltaban productos).
+      ? query(nodesRef, where('boardId', '==', boardId), limit(1000))
+      : query(nodesRef, limit(1000)),
   )
 
   return snapshot.docs

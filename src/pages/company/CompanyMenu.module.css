@@ -932,9 +932,10 @@
   opacity: 1;
 }
 
+/* Con el dedo no se puede arrastrar: se ordena con las flechas y el asa se quita. */
 @media (hover: none) {
   .dragHandle {
-    opacity: 1;
+    display: none;
   }
 }
 
@@ -2078,12 +2079,22 @@
     -webkit-box-orient: vertical;
   }
 
+  /* En el móvil los botones van en una segunda línea: en una sola, el nombre se
+     aplastaba, el precio se montaba encima y la papelera se salía de la fila. */
+  .treeRow {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
   .treeActions {
-    gap: 0;
+    flex-basis: 100%;
+    justify-content: flex-end;
+    gap: 0.25rem;
   }
 
   .treeIconBtn {
-    width: 1.75rem;
+    width: 2.25rem;
+    height: 2.25rem;
   }
 
   .designCanvasViewport {
@@ -2134,4 +2145,18 @@
 /* El aviso del formulario de la carta, pegado a los botones. */
 .formErrorBar {
   margin: 0 1.25rem 0.5rem;
+}
+
+/* Subir / bajar un producto: en el móvil no se puede arrastrar. */
+.treeMoveBtn:disabled {
+  opacity: 0.4;
+}
+
+.unsavedNote {
+  display: block;
+  margin: 0 0 0.5rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #9a5b12;
 }

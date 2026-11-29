@@ -24,8 +24,12 @@ router.use('/:companyId/menu', (req: Request<Params>, res: Response, next) => {
   next()
 })
 
-const MAX_BOARDS = 40
+// Igual que lo que lee el panel: una carta de más no se vería para poder borrarla.
+const MAX_BOARDS = 12
 const MAX_NODES_PER_REQUEST = 2000
+/** Productos y apartados por local (antes sin tope; el panel y la carta pública leen hasta aquí). */
+export const MAX_MENU_NODES = 1000
+const TOO_MANY_NODES = `La carta ya tiene el máximo de ${MAX_MENU_NODES} productos y apartados. Borra los que no uses.`
 const idOk = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value)
 
 const boards = (companyId: string) => adminDb.collection('companies').doc(companyId).collection('menuBoards')
@@ -152,6 +156,10 @@ router.post('/:companyId/menu/nodes', async (req: Request<Params>, res: Response
       res.status(400).json({ error: 'Falta el nombre o la carta.' })
       return
     }
+    if ((await nodes(companyId).count().get()).data().count >= MAX_MENU_NODES) {
+      res.status(409).json({ error: TOO_MANY_NODES })
+      return
+    }
     const ref = await nodes(companyId).add({
       ...data,
       createdAt: FieldValue.serverTimestamp(),
@@ -176,6 +184,10 @@ router.post('/:companyId/menu/nodes/batch', async (req: Request<Params>, res: Re
     const rows = inputs.map((item) => item as MenuNodeInput & { id?: unknown })
     if (!rows.every((row) => idOk(row.id))) {
       res.status(400).json({ error: 'Lista de productos no válida.' })
+      return
+    }
+    if ((await nodes(companyId).count().get()).data().count + rows.length > MAX_MENU_NODES) {
+      res.status(409).json({ error: TOO_MANY_NODES })
       return
     }
     await commitInChunks(

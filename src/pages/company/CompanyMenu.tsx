@@ -62,6 +62,7 @@ import {
 import { DEFAULT_MENU_CURRENCY, MENU_CURRENCY_OPTIONS } from '../../data/menuCurrencies'
 import { getMenuAllergenIcon, getMenuAllergenLabel, MENU_ALLERGEN_OPTIONS } from '../../data/menuAllergens'
 import { getFirestoreErrorMessage } from '../../services/firestore'
+import { getCompanyPromotions } from '../../services/promotions'
 import { copyTextToClipboard, getPublicMenuBoardUrl, slugify, withQrMark } from '../../utils/helpers'
 import { downloadBookingQrCode } from '../../utils/bookingQr'
 import { resolveBrandedQrOptions } from '../../utils/qrBranding'
@@ -246,6 +247,10 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
   const [isDownloadingMenuQr, setIsDownloadingMenuQr] = useState(false)
   const qrScanCounts = useQrScanCounts(companyId)
   const [menuQrCustomizerOpen, setMenuQrCustomizerOpen] = useState(false)
+  // Promociones activas que enseñan el producto que se va a borrar (siguen enseñándolo).
+  const [deletePromoNames, setDeletePromoNames] = useState<string[]>([])
+  // Cambiar de carta con el diseño sin guardar: se pregunta antes (antes se perdía sin avisar).
+  const [pendingBoardId, setPendingBoardId] = useState<string | null>(null)
 
   const selectedBoard = useMemo(
     () => boards.find((board) => board.id === selectedBoardId) ?? null,
@@ -277,6 +282,8 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
   )
 
   const boardTree = useMemo(() => buildMenuTree(boardNodes), [boardNodes])
+  const templateDirty = Boolean(selectedBoard)
+    && JSON.stringify(templateDraft) !== JSON.stringify(clampMenuTemplateForPlan(selectedBoard!.template, planId))
   const flatTree = useMemo(() => flattenMenuTree(boardTree), [boardTree])
 
   const loadMenu = useCallback(async () => {
@@ -707,20 +714,67 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
     setNodeFormError(null)
 
     try {
+      // Se actualiza la lista aquí mismo: antes se volvía a leer la carta entera (una
+      // lectura por producto) cada vez que se guardaba uno.
+      const now = new Date()
       if (nodeForm.mode === 'edit' && nodeForm.nodeId) {
-        await updateCompanyMenuNode(companyId, nodeForm.nodeId, input)
+        const nodeId = nodeForm.nodeId
+        await updateCompanyMenuNode(companyId, nodeId, input)
+        setNodes((current) => current.map((node) => (node.id === nodeId
+          ? { ...node, ...input, name: input.name.trim(), description: input.description.trim(), updatedAt: now }
+          : node)))
       } else {
-        await createCompanyMenuNode(companyId, input)
+        const id = await createCompanyMenuNode(companyId, input)
+        setNodes((current) => [...current, {
+          ...input,
+          id,
+          companyId,
+          name: input.name.trim(),
+          description: input.description.trim(),
+          createdAt: now,
+          updatedAt: now,
+        } as MenuNode])
       }
-
-      const nodeData = await getCompanyMenuNodes(companyId)
-      setNodes(nodeData)
       setNodeForm(null)
     } catch (err) {
       setNodeFormError(getFirestoreErrorMessage(err))
     } finally {
       setSaving(false)
     }
+  }
+
+  const askDeleteNode = (node: MenuNode) => {
+    setDeleteNodeTarget(node)
+    setDeletePromoNames([])
+    const ids = new Set(collectDescendantIds(nodes, node.id))
+    void getCompanyPromotions(companyId)
+      .then((promotions) => {
+        setDeletePromoNames(promotions
+          .filter((promo) => promo.active && promo.productRefs.some((ref) => ids.has(ref.nodeId)))
+          .map((promo) => promo.title))
+      })
+      .catch(() => undefined)
+  }
+
+  /** Subir o bajar un producto o apartado entre sus hermanos (en el móvil no se puede arrastrar). */
+  const moveNodeStep = (node: MenuNode, direction: -1 | 1) => {
+    const siblings = boardNodes
+      .filter((entry) => entry.parentId === node.parentId)
+      .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name))
+    const index = siblings.findIndex((entry) => entry.id === node.id)
+    const target = siblings[index + direction]
+    if (index < 0 || !target) return
+    const nextNodes = moveNode(nodes, node.id, target.id, direction < 0 ? 'before' : 'after')
+    void persistNodeOrder(nextNodes)
+  }
+
+  const selectBoard = (boardId: string) => {
+    if (boardId === selectedBoardId) return
+    if (templateDirty) {
+      setPendingBoardId(boardId)
+      return
+    }
+    setSelectedBoardId(boardId)
   }
 
   const confirmDeleteNode = async () => {
@@ -979,6 +1033,26 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
 
           {demo ? null : (
             <div className={styles.treeActions}>
+              <button
+                type="button"
+                className={`${styles.treeIconBtn} ${styles.treeMoveBtn}`}
+                onClick={() => moveNodeStep(node, -1)}
+                disabled={saving}
+                title="Subir"
+                aria-label={`Subir ${node.name}`}
+              >
+                <ChevronUp size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.treeIconBtn} ${styles.treeMoveBtn}`}
+                onClick={() => moveNodeStep(node, 1)}
+                disabled={saving}
+                title="Bajar"
+                aria-label={`Bajar ${node.name}`}
+              >
+                <ChevronDown size={15} aria-hidden="true" />
+              </button>
               {isFamily ? (
                 <>
                   <button
@@ -1023,7 +1097,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
               <button
                 type="button"
                 className={`${styles.treeIconBtn} ${styles.dangerBtn}`}
-                onClick={() => setDeleteNodeTarget(node)}
+                onClick={() => askDeleteNode(node)}
                 title="Eliminar"
                 aria-label={`Eliminar ${node.name}`}
               >
@@ -1080,7 +1154,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
         <div className={styles.headerText}>
           <h2 className={styles.title}>Carta</h2>
           <p className={styles.subtitle}>
-            Crea cartas (desayuno, cena, vinos…), organiza familias y productos, elige el diseño o sube un PDF.
+            Tus cartas, sus productos, el diseño y el PDF.
           </p>
         </div>
         <div className={styles.headerActions}>
@@ -1180,7 +1254,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                   <button
                     type="button"
                     className={`${styles.boardItem} ${selectedBoardId === board.id ? styles.boardItemActive : ''}`}
-                    onClick={() => setSelectedBoardId(board.id)}
+                    onClick={() => selectBoard(board.id)}
                     aria-current={selectedBoardId === board.id ? 'true' : undefined}
                   >
                     <span className={styles.boardItemIcon} aria-hidden="true">
@@ -1423,8 +1497,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                   {hasMenuPdf(selectedBoard) ? (
                     <p className={styles.infoNote}>
                       <Info size={14} aria-hidden="true" />
-                      Esta carta muestra un PDF a los clientes. Estos productos siguen sirviendo para reseñas,
-                      promociones y la vista previa.
+                      Los clientes ven el PDF. Estos productos sirven para reseñas y promociones.
                     </p>
                   ) : null}
 
@@ -1477,7 +1550,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                   {flatTree.length > 0 && !demo ? (
                     <p className={styles.treeFootnote}>
                       <GripVertical size={13} aria-hidden="true" />
-                      Arrastra las filas para reordenar o cambiar de familia. Doble clic para editar.
+                      Ordena con las flechas o arrastrando la fila.
                     </p>
                   ) : null}
                 </div>
@@ -1781,6 +1854,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
 
                     {demo ? null : (
                       <div className={styles.designToolsFooter}>
+                        {templateDirty ? <span className={styles.unsavedNote} role="status">Cambios sin guardar</span> : null}
                         <button type="button" className={styles.primaryBtn} onClick={() => void handleSaveTemplate()} disabled={saving}>
                           {saving ? 'Guardando…' : 'Guardar diseño'}
                         </button>
@@ -1976,7 +2050,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       ) : null}
 
       {nodeForm ? (
-        <div className={styles.modalBackdrop} role="presentation" onClick={() => setNodeForm(null)}>
+        <div className={styles.modalBackdrop} role="presentation">
           <div
             className={styles.modal}
             role="dialog"
@@ -2202,6 +2276,19 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       />
 
       <ConfirmDialog
+        isOpen={Boolean(pendingBoardId)}
+        title="Diseño sin guardar"
+        message="Has cambiado el diseño de esta carta y no lo has guardado. ¿Cambiar de carta y perder esos cambios?"
+        confirmLabel="Cambiar sin guardar"
+        cancelLabel="Seguir aquí"
+        onConfirm={() => {
+          setSelectedBoardId(pendingBoardId)
+          setPendingBoardId(null)
+        }}
+        onCancel={() => setPendingBoardId(null)}
+      />
+
+      <ConfirmDialog
         isOpen={Boolean(deleteBoardTarget)}
         title="Eliminar carta"
         message={`¿Eliminar «${deleteBoardTarget?.name ?? ''}» y todos sus productos?`}
@@ -2213,7 +2300,13 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       <ConfirmDialog
         isOpen={Boolean(deleteNodeTarget)}
         title="Eliminar elemento"
-        message={`¿Eliminar «${deleteNodeTarget?.name ?? ''}»${deleteNodeTarget?.nodeType === 'family' ? ' y su contenido' : ''}?`}
+        message={`¿Eliminar «${deleteNodeTarget?.name ?? ''}»${deleteNodeTarget?.nodeType === 'family' ? ' y su contenido' : ''}?${
+          deletePromoNames.length > 0
+            ? (deletePromoNames.length === 1
+              ? ` Sale en la promoción «${deletePromoNames[0]}», que lo seguirá enseñando: cámbiala en «Promociones».`
+              : ` Sale en las promociones «${deletePromoNames.join('», «')}», que lo seguirán enseñando: cámbialas en «Promociones».`)
+            : ''
+        }`}
         confirmLabel="Eliminar"
         onConfirm={() => void confirmDeleteNode()}
         onCancel={() => setDeleteNodeTarget(null)}

@@ -6,6 +6,21 @@ import type { MenuBoardInput, MenuNodeInput, MenuTemplateConfig } from '../types
 
 const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '')
 
+/**
+ * Fotos, fondo y PDF de la carta: solo lo subido a nuestro almacén. Los ven los clientes
+ * y un archivo de otra web podría cambiarse después o registrar quién abre la carta.
+ */
+export function ownMediaUrl(value: unknown, max = 600): string {
+  const raw = text(value, max)
+  if (!raw) return ''
+  try {
+    const url = new URL(raw)
+    return url.protocol === 'https:' && url.host === 'res.cloudinary.com' ? raw : ''
+  } catch {
+    return ''
+  }
+}
+
 export function normalizeMenuTemplate(data: Record<string, unknown>): MenuTemplateConfig {
   const fallback = defaultMenuTemplate()
   const color = (value: unknown, fallbackValue: string) => (typeof value === 'string' && value.length <= 40 ? value : fallbackValue)
@@ -13,7 +28,7 @@ export function normalizeMenuTemplate(data: Record<string, unknown>): MenuTempla
   return {
     templateId: typeof data.templateId === 'string' ? data.templateId.slice(0, 40) : fallback.templateId,
     backgroundColor: color(data.backgroundColor, fallback.backgroundColor),
-    backgroundImageUrl: typeof data.backgroundImageUrl === 'string' ? data.backgroundImageUrl.slice(0, 600) : '',
+    backgroundImageUrl: ownMediaUrl(data.backgroundImageUrl),
     backgroundImageOpacity: normalizeMenuBackgroundImageOpacity(
       data.backgroundImageOpacity ?? fallback.backgroundImageOpacity,
     ),
@@ -46,7 +61,7 @@ export function serializeMenuBoard(companyId: string, input: MenuBoardInput) {
     active: input.active !== false,
     sortOrder: Number.isFinite(input.sortOrder) ? Math.trunc(input.sortOrder) : 0,
     template: normalizeMenuTemplate((input.template ?? {}) as unknown as Record<string, unknown>),
-    pdfUrl: text(input.pdfUrl, 600),
+    pdfUrl: ownMediaUrl(input.pdfUrl),
     pdfFileName: text(input.pdfFileName, 160),
     pdfPages: typeof input.pdfPages === 'number' && input.pdfPages > 0 ? Math.min(200, Math.trunc(input.pdfPages)) : 0,
   }
@@ -73,7 +88,7 @@ export function serializeMenuNode(companyId: string, input: MenuNodeInput) {
     priceCurrency: isProduct && typeof input.priceCurrency === 'string' && input.priceCurrency.trim()
       ? input.priceCurrency.trim().toUpperCase().slice(0, 3)
       : 'EUR',
-    photoUrl: isProduct ? text(input.photoUrl, 600) : '',
+    photoUrl: isProduct ? ownMediaUrl(input.photoUrl) : '',
     active: input.active !== false,
     availability: isProduct
       ? { enabled: false, start: '', end: '' }
