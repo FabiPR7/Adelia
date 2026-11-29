@@ -6,7 +6,7 @@ import { ADELIA_LOGO_URL } from '../constants/brand'
 import { registerCustomerAndSignOut, signInCustomerWithGoogle, updateCustomerPhone } from '../services/customerAuth'
 import { getUserProfile } from '../services/firestore'
 import { getAuthErrorMessage } from '../services/auth'
-import { getPostLoginPath, resolveSafeRedirect } from '../utils/authProfile'
+import { getPostLoginPath, rememberAfterLogin, resolveSafeRedirect } from '../utils/authProfile'
 import { isValidSpanishPhone } from '../utils/helpers'
 import {
   getPasswordChecks,
@@ -164,7 +164,9 @@ function UserRegisterPage() {
       } catch {
         // Nada que limpiar.
       }
-      navigate(`/cuenta/verificar-email?email=${encodeURIComponent(email.trim().toLowerCase())}`, {
+      // Tras confirmar el correo, «Entrar» te devuelve a donde estabas.
+      rememberAfterLogin(redirectTo)
+      navigate(`/cuenta/verificar-email?email=${encodeURIComponent(email.trim().toLowerCase())}${redirectTo ? `&redirect=${encodeURIComponent(redirectTo)}` : ''}`, {
         replace: true,
       })
     } catch (err) {
@@ -179,7 +181,7 @@ function UserRegisterPage() {
   return (
     <CustomerAuthShell variant="register">
       <main className={`${styles.card} ${styles.cardCompact} ${styles.cardRegister}`}>
-        <Link to="/" className={styles.backLink}>
+        <Link to={redirectTo ?? '/'} className={styles.backLink}>
           ← Volver
         </Link>
 
@@ -290,10 +292,16 @@ function UserRegisterPage() {
             </span>
           </label>
 
+          {error && (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+
           <button
             type="submit"
             className={styles.submitButton}
-            disabled={isLoading || !passwordReady || !isValidSpanishPhone(phone) || !acceptedLegal}
+            disabled={isLoading}
           >
             {isLoading ? 'Creando cuenta…' : 'Registrarme'}
           </button>
@@ -307,12 +315,6 @@ function UserRegisterPage() {
           disabled={isLoading}
           onClick={() => void handleGoogle()}
         />
-
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
 
         <p className={styles.switchText}>
           ¿Ya tienes cuenta?{' '}

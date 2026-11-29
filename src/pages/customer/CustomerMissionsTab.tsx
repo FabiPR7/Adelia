@@ -31,6 +31,7 @@ import { getLevelRankingStripTheme } from '../../utils/levelRankingStripThemes'
 import styles from './CustomerMissionsTab.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 import { formatNumber } from '../../utils/formatNumber'
+import { profileTownName } from '../../utils/profileTown'
 
 /**
  * Cuánto falta para que se renueven (semana: lunes a las 00:00; mes: día 1), con la hora
@@ -545,7 +546,7 @@ function CustomerMissionsTab() {
       </button>
 
       <CollectionProgress
-        city={profile?.homeMunicipality || profile?.homeCity || ''}
+        city={profileTownName(profile)}
         kicker="Misión única"
         title="Completa tu mapa gastronómico"
         flush

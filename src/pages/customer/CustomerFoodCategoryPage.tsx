@@ -10,6 +10,7 @@ import { fetchPublicDiscoveryRestaurants, mergeDiscoveryRestaurants } from '../.
 import type { PublicDiscoveryRestaurant } from '../../utils/publicDiscovery'
 import styles from './CustomerFoodCategoryPage.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
+import { profileTownName } from '../../utils/profileTown'
 
 function normalizePlace(value: string | undefined | null): string {
   return (value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
@@ -21,7 +22,7 @@ function CustomerFoodCategoryPage() {
   const navigate = useNavigate()
   const { profile } = useAuth()
   const category = findFoodCategory(categoryId)
-  const homeCity = profile?.homeMunicipality || profile?.homeCity || ''
+  const homeCity = profileTownName(profile)
   const [restaurants, setRestaurants] = useState<PublicDiscoveryRestaurant[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

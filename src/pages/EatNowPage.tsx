@@ -7,6 +7,7 @@ import { toGeoCoordinates } from '../utils/mapCoordinates'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../utils/cloudinaryUrl'
 import { fetchNowPage, NOW_SECTIONS, nowBookingHref, nowStatus, splitNow, type NowRestaurant, type NowWhere } from '../services/nowAvailability'
 import styles from './EatNowPage.module.css'
+import { profileTownName } from '../utils/profileTown'
 
 const PAX_OPTIONS: Array<number | null> = [null, 1, 2, 3, 4, 5, 6, 7, 8]
 
@@ -41,7 +42,7 @@ function EatNowPage() {
   // Con prisa no se espera al GPS: si tarda más de 5 s se busca cerca de su casa (o en
   // su municipio) y, cuando llega, se busca con él. Antes solo se miraba «homeCity», que
   // muchos perfiles no tienen (guardan el municipio y el punto de su casa).
-  const homeCity = (profile?.homeMunicipality || profile?.homeCity || '').trim()
+  const homeCity = profileTownName(profile)
   const home = toGeoCoordinates(profile?.homeLatitude, profile?.homeLongitude)
   const homeLat = home?.lat ?? null
   const homeLng = home?.lng ?? null

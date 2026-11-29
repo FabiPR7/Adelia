@@ -6,7 +6,8 @@ import { ADELIA_LOGO_URL } from '../constants/brand'
 import { EmailNotVerifiedError, loginCustomer, signInCustomerWithGoogle } from '../services/customerAuth'
 import { getUserProfile } from '../services/firestore'
 import { getAuthErrorMessage } from '../services/auth'
-import { getPostLoginPath, resolveSafeRedirect } from '../utils/authProfile'
+import { forgetAfterLogin, getPostLoginPath, rememberedAfterLogin, resolveSafeRedirect } from '../utils/authProfile'
+import { LEGAL_CONTACT_EMAIL } from '../content/publicLegal'
 import { executeRecaptcha, loadRecaptchaScript } from '../services/recaptcha'
 import RecaptchaNotice from '../components/RecaptchaNotice'
 import { LEGAL_ACCEPTANCE_VERSION } from '../content/publicLegal'
@@ -21,7 +22,7 @@ function UserLoginPage() {
   const [searchParams] = useSearchParams()
   const emailVerified = searchParams.get('verified') === '1'
   const passwordResetSuccess = (location.state as { passwordReset?: boolean } | null)?.passwordReset === true
-  const redirectTo = resolveSafeRedirect(searchParams.get('redirect'))
+  const redirectTo = resolveSafeRedirect(searchParams.get('redirect')) ?? rememberedAfterLogin()
   const { user, profile, refreshProfile } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,7 +32,7 @@ function UserLoginPage() {
     try {
       if (sessionStorage.getItem('adelia:blocked-notice') === '1') {
         sessionStorage.removeItem('adelia:blocked-notice')
-        return 'Tu cuenta está bloqueada. Si crees que es un error, escríbenos a contacto@adeliareservas.com.'
+        return `Tu cuenta está bloqueada. Si crees que es un error, escríbenos a ${LEGAL_CONTACT_EMAIL}.`
       }
     } catch {
       // sin almacenamiento
@@ -65,6 +66,7 @@ function UserLoginPage() {
       return
     }
 
+    forgetAfterLogin()
     navigate(redirectTo ?? getPostLoginPath(nextProfile, currentUser), { replace: true })
   }
 
@@ -78,7 +80,7 @@ function UserLoginPage() {
       await finishLogin()
     } catch (err) {
       if (err instanceof EmailNotVerifiedError) {
-        navigate(`/cuenta/verificar-email?email=${encodeURIComponent(err.email)}`)
+        navigate(`/cuenta/verificar-email?email=${encodeURIComponent(err.email)}${redirectTo ? `&redirect=${encodeURIComponent(redirectTo)}` : ''}`)
         return
       }
       setError(getAuthErrorMessage(err))
@@ -116,7 +118,8 @@ function UserLoginPage() {
   return (
     <CustomerAuthShell variant="login">
       <main className={styles.card}>
-        <Link to="/" className={styles.backLink}>
+        {/* Volver a donde estabas (p. ej. la ficha), no siempre a la portada. */}
+        <Link to={redirectTo ?? '/'} className={styles.backLink}>
           ← Volver
         </Link>
 

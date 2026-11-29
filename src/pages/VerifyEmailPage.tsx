@@ -5,12 +5,15 @@ import CustomerAuthShell from '../components/CustomerAuthShell'
 import { resendCustomerVerificationByEmail } from '../services/customerAuthApi'
 import styles from './UserCustomerAuth.module.css'
 import { friendlyErrorMessage } from '../utils/friendlyError'
+import { resolveSafeRedirect } from '../utils/authProfile'
 
 const RESEND_WAIT_SECONDS = 60
 
 function VerifyEmailPage() {
   const [params] = useSearchParams()
   const initialEmail = params.get('email')?.trim().toLowerCase() ?? ''
+  const redirect = resolveSafeRedirect(params.get('redirect'))
+  const loginHref = `/cuenta/entrar${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`
   const [email, setEmail] = useState(initialEmail)
   const [sending, setSending] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
@@ -45,7 +48,7 @@ function VerifyEmailPage() {
   return (
     <CustomerAuthShell variant="verify">
       <main className={styles.card}>
-        <Link to="/cuenta/entrar" className={styles.backLink}>
+        <Link to={loginHref} className={styles.backLink}>
           ← Volver al login
         </Link>
 
@@ -112,7 +115,7 @@ function VerifyEmailPage() {
               : 'Reenviar correo'}
         </button>
 
-        <Link to="/cuenta/entrar" className={styles.submitButton}>
+        <Link to={loginHref} className={styles.submitButton}>
           Ya confirmé · Iniciar sesión
         </Link>
       </main>

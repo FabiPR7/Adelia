@@ -43,6 +43,7 @@ import { arrangeDiscovery } from '../../utils/discoveryRotation'
 import styles from './CustomerExploreTab.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 import EatNowButton from '../../components/EatNowButton'
+import { profileTownName } from '../../utils/profileTown'
 
 type NearbyState = 'idle' | 'locating' | 'geocoding' | 'ready' | 'error'
 
@@ -226,7 +227,7 @@ function CustomerExploreTab() {
 
   // Primero lo de tu zona (tu ubicación, tu casa o tu ciudad del perfil); si no
   // hay nada cerca, el orden del servidor: los mejores de Adelia.
-  const homeCityName = profile?.homeMunicipality || profile?.homeCity || ''
+  const homeCityName = profileTownName(profile)
   // Patrocinados arriba, en un orden que rota (y alguno sin patrocinar entre ellos):
   // antes, al ordenar por cercanía, los patrocinados de tu zona no salían primero.
   const local = useMemo(() => {
@@ -568,7 +569,7 @@ function CustomerExploreTab() {
             </LazySection>
             <LazySection minHeight={280}>
               <CollectionProgress
-                city={selectedCity?.name || profile?.homeMunicipality || profile?.homeCity || ''}
+                city={selectedCity?.name || profileTownName(profile)}
                 restaurants={restaurants}
                 onOpenRestaurant={openFrom(restaurants)}
               />

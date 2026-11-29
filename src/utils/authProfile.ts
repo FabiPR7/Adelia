@@ -30,6 +30,37 @@ export async function resolveMustChangePassword(
   }
 }
 
+const AFTER_LOGIN_KEY = 'adelia:after-login'
+
+/**
+ * Adónde volver tras registrarse y confirmar el correo. El enlace del correo lleva a
+ * «Entrar» sin la página de la que venías (p. ej. la ficha de un restaurante): se
+ * guarda aquí y «Entrar» la usa si no trae otra.
+ */
+export function rememberAfterLogin(path: string | null): void {
+  try {
+    if (path && resolveSafeRedirect(path)) sessionStorage.setItem(AFTER_LOGIN_KEY, path)
+  } catch {
+    // Sin almacenamiento: se entra a la página de siempre.
+  }
+}
+
+export function rememberedAfterLogin(): string | null {
+  try {
+    return resolveSafeRedirect(sessionStorage.getItem(AFTER_LOGIN_KEY))
+  } catch {
+    return null
+  }
+}
+
+export function forgetAfterLogin(): void {
+  try {
+    sessionStorage.removeItem(AFTER_LOGIN_KEY)
+  } catch {
+    // Nada que borrar.
+  }
+}
+
 export function resolveSafeRedirect(redirect: string | null | undefined): string | null {
   if (!redirect || !redirect.startsWith('/') || redirect.startsWith('//') || redirect.includes('\\')) {
     return null
