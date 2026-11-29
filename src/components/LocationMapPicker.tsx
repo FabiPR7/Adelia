@@ -71,7 +71,7 @@ function LocationMapPicker({
     })
 
     // Mapa limpio: solo nuestros restaurantes, sin tiendas ni negocios.
-    addCleanBaseMap(map)
+    const redrawBaseMap = addCleanBaseMap(map)
 
     const placeMarker = (coords: GeoCoordinates, draggable: boolean) => {
       if (markerRef.current) {
@@ -121,7 +121,7 @@ function LocationMapPicker({
     const container = mapContainerRef.current
     const resizeObserver = typeof ResizeObserver === 'undefined'
       ? null
-      : new ResizeObserver(() => map.invalidateSize())
+      : new ResizeObserver(() => redrawBaseMap())
     resizeObserver?.observe(container)
 
     return () => {

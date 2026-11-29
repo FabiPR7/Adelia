@@ -9,10 +9,23 @@ import { CLEAN_MAP_ATTRIBUTION, CLEAN_MAP_STYLE_URL } from '../constants/mapConf
 
 setWorkerUrl(maplibreWorkerUrl)
 
-/** Pone el mapa base limpio (sin negocios) en un mapa de Leaflet. */
-export function addCleanBaseMap(map: L.Map): void {
+type CleanBaseLayer = L.Layer & { getMaplibreMap?: () => { resize: () => void } | undefined }
+
+/**
+ * Pone el mapa base limpio (sin negocios) en un mapa de Leaflet. Devuelve una función
+ * para redibujarlo cuando cambia de tamaño o aparece: si el mapa nace escondido (p. ej.
+ * «Perfil» se monta mientras ves «Contacto»), el dibujo se queda en gris hasta entonces.
+ */
+export function addCleanBaseMap(map: L.Map): () => void {
   const layer = (L as unknown as {
-    maplibreGL: (options: { style: string; attribution: string }) => L.Layer
+    maplibreGL: (options: { style: string; attribution: string }) => CleanBaseLayer
   }).maplibreGL({ style: CLEAN_MAP_STYLE_URL, attribution: CLEAN_MAP_ATTRIBUTION })
   layer.addTo(map)
+  return () => {
+    map.invalidateSize()
+    // La capa ajusta su caja en el siguiente fotograma; después se redibuja el mapa.
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => layer.getMaplibreMap?.()?.resize())
+    })
+  }
 }
