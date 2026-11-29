@@ -21,10 +21,12 @@ function CustomerConsumptionCard({ consumption }: CustomerConsumptionCardProps) 
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    timeZone: 'Europe/Madrid',
   })
   const timeLabel = visitDate.toLocaleTimeString('es-ES', {
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Europe/Madrid',
   })
   const productSummary = consumptionProductSummary(consumption.lineItems)
   const amountLabel = consumptionAmountLabel(consumption.totalCents, consumption.mode)

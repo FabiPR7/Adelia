@@ -127,9 +127,16 @@ export function parseCompanyReviewStats(data: Record<string, unknown>): CompanyR
   }
 }
 
+/**
+ * Lo mismo que acepta el servidor: una reserva ya pasada, confirmada o aún sin pasar
+ * lista, y sin «no vino». Antes aquí solo valían las confirmadas y desde la ficha sí
+ * se podía reseñar la misma visita.
+ */
 export function canCustomerReviewReservation(
-  reservation: { status: string },
+  reservation: { status: string; noShow?: boolean },
   bucket: 'upcoming' | 'past',
 ): boolean {
-  return bucket === 'past' && reservation.status === 'confirmed'
+  return bucket === 'past'
+    && reservation.noShow !== true
+    && (reservation.status === 'confirmed' || reservation.status === 'completed')
 }

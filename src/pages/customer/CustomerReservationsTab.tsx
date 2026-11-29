@@ -92,6 +92,17 @@ function restaurantFromInvite(
   }
 }
 
+/** Invitaciones: no traen la hora de fin; se cuenta como la duración habitual. */
+const INVITE_ASSUMED_MINUTES = 120
+
+function normalizeSearch(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
+/**
+ * «Por ir» hasta que la reserva acaba (antes, en cuanto empezaba pasaba a «Pasadas»
+ * aunque estuvieras sentado a la mesa).
+ */
 function splitPlanItems(owned: Reservation[], accepted: ReservationInvite[]) {
   const now = Date.now()
   const upcoming: PlanItem[] = []
@@ -99,7 +110,8 @@ function splitPlanItems(owned: Reservation[], accepted: ReservationInvite[]) {
 
   for (const reservation of owned) {
     const item: PlanItem = { kind: 'owned', reservation, startTime: reservation.startTime }
-    if (reservation.status !== 'cancelled' && reservation.startTime.getTime() >= now) {
+    const endsAt = Math.max(reservation.endTime?.getTime?.() ?? 0, reservation.startTime.getTime())
+    if (reservation.status !== 'cancelled' && reservation.noShow !== true && endsAt > now) {
       upcoming.push(item)
     } else {
       past.push(item)
@@ -109,7 +121,7 @@ function splitPlanItems(owned: Reservation[], accepted: ReservationInvite[]) {
   for (const invite of accepted) {
     const reservation = reservationFromInvite(invite)
     const item: PlanItem = { kind: 'guest', invite, reservation, startTime: reservation.startTime }
-    if (invite.reservationStatus !== 'cancelled' && reservation.startTime.getTime() >= now) {
+    if (invite.reservationStatus !== 'cancelled' && reservation.startTime.getTime() + INVITE_ASSUMED_MINUTES * 60_000 > now) {
       upcoming.push(item)
     } else {
       past.push(item)
@@ -227,8 +239,20 @@ function CustomerReservationsTab() {
           return
         }
 
+        // Promos que no están en la lista general: se piden las de su local.
+        const knownIds = new Set(promotionGroups.map((promotion) => promotion.id))
+        const missingSlugs = [...new Set(
+          loadedReservations
+            .filter((row) => row.promotionId && !knownIds.has(row.promotionId))
+            .map((row) => latestRowsRef.current.loadedRestaurants.find((item) => item.id === row.companyId)?.slug)
+            .filter((slug): slug is string => Boolean(slug)),
+        )].slice(0, 6)
+        const extra = (await Promise.all(
+          missingSlugs.map((slug) => fetchPublicPromotionsBySlug(slug).catch(() => [] as PublicPromotion[])),
+        )).flat()
+        if (cancelled) return
         setPromotionsById(Object.fromEntries(
-          promotionGroups.map((promotion) => [promotion.id, promotion]),
+          [...promotionGroups, ...extra].map((promotion) => [promotion.id, promotion]),
         ))
         setPendingInvites(inviteData.pending)
         setAcceptedInvites(inviteData.accepted)
@@ -298,14 +322,15 @@ function CustomerReservationsTab() {
     for (const restaurant of [...loadedRestaurants, ...catalogRestaurants]) {
       byId.set(restaurant.id, restaurant)
     }
-    const query = pickerQuery.trim().toLowerCase()
+    // Sin tildes: «logrono» encuentra «Logroño».
+    const query = normalizeSearch(pickerQuery.trim())
     return [...byId.values()]
       .filter((restaurant) => {
         if (!query) {
           return true
         }
-        return restaurant.name.toLowerCase().includes(query)
-          || restaurant.searchText.toLowerCase().includes(query)
+        return normalizeSearch(restaurant.name).includes(query)
+          || normalizeSearch(restaurant.searchText).includes(query)
       })
       .sort((left, right) => left.name.localeCompare(right.name, 'es'))
   }, [catalogRestaurants, loadedRestaurants, pickerQuery])
@@ -654,6 +679,7 @@ function CustomerReservationsTab() {
                       month: 'short',
                       hour: '2-digit',
                       minute: '2-digit',
+                      timeZone: 'Europe/Madrid',
                     })}
                   </span>
                 </div>

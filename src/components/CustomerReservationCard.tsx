@@ -91,18 +91,23 @@ function CustomerReservationCard({
   const pendingInvites = invites.filter((invite) => invite.status === 'pending').length
   const showInvitesButton = !isGuest && invites.length > 0 && onOpenInvites
 
+  // Hora de España (la del local), no la del móvil.
   const dateLabel = reservation.startTime.toLocaleDateString('es-ES', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    timeZone: 'Europe/Madrid',
   })
 
   const timeLabel = reservation.startTime.toLocaleTimeString('es-ES', {
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Europe/Madrid',
   })
 
-  const countdown = isUpcoming ? formatCountdown(reservation.startTime) : null
+  // Ya empezó (sigue en «Por ir» hasta que acaba): ni cuenta atrás ni cancelar.
+  const started = reservation.startTime.getTime() <= Date.now()
+  const countdown = isUpcoming ? (started ? 'Ahora' : formatCountdown(reservation.startTime)) : null
 
   const cancelHref =
     restaurant && reservation.cancelToken
@@ -236,7 +241,9 @@ function CustomerReservationCard({
                 {isUpcoming ? 'Ver restaurante' : 'Reservar otra vez'}
               </Link>
             ) : null}
-            {!isUpcoming && !isGuest && onReport ? (
+            {/* Reportar al local: no en las que cancelaste tú (no hay nada que reclamar). */}
+            {!isUpcoming && !isGuest && onReport
+            && (reservation.status !== 'cancelled' || reservation.cancelledBy === 'restaurant' || reservation.noShow) ? (
               <button type="button" className={styles.secondaryAction} onClick={() => onReport(reservation)}>
                 Reportar
               </button>
@@ -247,7 +254,7 @@ function CustomerReservationCard({
                 Invitar y competir
               </button>
             ) : null}
-            {isUpcoming && !isGuest && cancelHref && reservation.status !== 'cancelled' && (
+            {isUpcoming && !started && !isGuest && cancelHref && reservation.status !== 'cancelled' && (
               <Link to={cancelHref} className={styles.secondaryAction}>
                 Cancelar
               </Link>
