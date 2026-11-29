@@ -21,8 +21,9 @@ async function readGpsLocation(): Promise<GeoCoordinates | null> {
   }
 
   const attempts: PositionOptions[] = [
-    { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 },
-    { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 },
+    // Antes 20 s + 25 s: «Cerca» podía quedarse casi un minuto en «Ubicando…».
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
   ]
 
   for (const options of attempts) {
@@ -33,8 +34,10 @@ async function readGpsLocation(): Promise<GeoCoordinates | null> {
         lat: position.coords.latitude,
         lng: position.coords.longitude,
       }
-    } catch {
-      // Siguiente intento con otra precisión.
+    } catch (error) {
+      // Si no hay permiso, otro intento no sirve de nada.
+      if ((error as GeolocationPositionError)?.code === 1) return null
+      // Si no, siguiente intento con otra precisión.
     }
   }
 

@@ -291,58 +291,6 @@ export function restaurantsForCarouselRows(restaurants: PublicDiscoveryRestauran
   }
 }
 
-export function collectPopularCharacteristics(
-  restaurants: PublicDiscoveryRestaurant[],
-  limit = 10,
-): string[] {
-  const fallback = [
-    'Tapas',
-    'Terraza',
-    'Italiana',
-    'Mediterránea',
-    'Brunch',
-    'Mariscos',
-    'Gastronómico',
-    'Vegano',
-    'Romántico',
-    'Grupos',
-    'Pizza',
-    'Cocina de mercado',
-  ]
-
-  const counts = new Map<string, number>()
-
-  for (const restaurant of restaurants) {
-    for (const characteristic of restaurant.characteristics) {
-      const trimmed = characteristic.trim()
-
-      if (!trimmed) {
-        continue
-      }
-
-      counts.set(trimmed, (counts.get(trimmed) ?? 0) + 1)
-    }
-  }
-
-  const ranked = [...counts.entries()]
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'es'))
-    .map(([name]) => name)
-
-  const merged = [...ranked]
-
-  for (const option of fallback) {
-    if (merged.length >= limit) {
-      break
-    }
-
-    if (!merged.includes(option)) {
-      merged.push(option)
-    }
-  }
-
-  return merged.slice(0, limit)
-}
-
 export function buildRestaurantGeocodeQuery(restaurant: PublicDiscoveryRestaurant): string {
   const parts = [restaurant.location, restaurant.municipality, restaurant.country]
     .map((value) => value.trim())

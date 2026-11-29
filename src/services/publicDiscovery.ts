@@ -10,6 +10,8 @@ const API_BASE = import.meta.env.VITE_API_URL ?? ''
 const DISCOVERY_CACHE_MS = 120_000
 
 export interface DiscoveryOptions {
+  /** Buscar por nombre, tipo, ciudad o plato (lo busca el servidor entre todos los locales). */
+  q?: string
   /** Restaurantes cerca de este punto (radio en km; por defecto 25). */
   near?: { lat: number; lng: number; radiusKm?: number }
   /** Restaurantes de esta ciudad. */
@@ -30,7 +32,9 @@ const inflight = new Map<string, Promise<DiscoveryResult>>()
 
 function discoveryQueryString(options: DiscoveryOptions): string {
   const params = new URLSearchParams()
-  if (options.near) {
+  if (options.q?.trim()) {
+    params.set('q', options.q.trim().toLowerCase())
+  } else if (options.near) {
     // ~1 km de precisión: misma URL para vecinos cercanos (caché del CDN).
     params.set('lat', options.near.lat.toFixed(2))
     params.set('lng', options.near.lng.toFixed(2))

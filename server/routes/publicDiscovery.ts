@@ -29,6 +29,9 @@ function finite(value: unknown): number | null {
  * guardada de dónde está el visitante.
  */
 export function parseDiscoveryQuery(query: Request['query']): DiscoveryQuery {
+  if (typeof query.q === 'string' && query.q.trim()) {
+    return { q: query.q.trim().slice(0, 80) }
+  }
   const lat = finite(query.lat)
   const lng = finite(query.lng)
   if (lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {

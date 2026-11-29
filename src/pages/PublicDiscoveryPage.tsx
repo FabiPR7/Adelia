@@ -5,8 +5,7 @@ import CityAutocomplete from '../components/CityAutocomplete'
 import DiscoverySkeleton from '../components/DiscoverySkeleton'
 import DiscoveryTraitsFilter from '../components/DiscoveryTraitsFilter'
 import DiscoveryVenueKindFilter from '../components/DiscoveryVenueKindFilter'
-import { usePromotionCounts } from '../hooks/usePromotionCounts'
-import { applyQuickFilters, type QuickFilterId } from '../utils/discoveryQuickFilters'
+import { findFoodCategory, MAIN_FOOD_CATEGORIES, restaurantMatchesFoodCategory } from '../data/foodCategories'
 import LandingBusinessBand from '../components/LandingBusinessBand'
 import LandingFaq from '../components/LandingFaq'
 import LandingFriends from '../components/LandingFriends'
@@ -25,7 +24,6 @@ import type { CitySuggestion } from '../services/citySearch'
 import { haversineDistanceKm, type GeoCoordinates } from '../utils/geo'
 import { getPostLoginPath } from '../utils/authProfile'
 import {
-  collectPopularCharacteristics,
   filterDiscoveryRestaurants,
   restaurantHasMapPin,
   restaurantMatchesVenueKind,
@@ -67,8 +65,24 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   const [nearbyState, setNearbyState] = useState<NearbyState>('idle')
   const [nearbyMessage, setNearbyMessage] = useState<string | null>(null)
   const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null)
-  const promoCounts = usePromotionCounts()
-  const [quickFilters, setQuickFilters] = useState<ReadonlySet<QuickFilterId>>(new Set())
+
+  // Lo que buscas (nombre o ciudad escrita) también se pide al servidor: antes solo se
+  // buscaba entre los locales ya cargados y uno que no estuviera no salía.
+  useEffect(() => {
+    const requests: Array<Promise<PublicDiscoveryRestaurant[]>> = []
+    if (appliedSearch.trim().length >= 3) requests.push(fetchPublicDiscoveryRestaurants({ q: appliedSearch }))
+    if (appliedCity.trim().length >= 2) requests.push(fetchPublicDiscoveryRestaurants({ city: appliedCity }))
+    if (requests.length === 0) return
+    let cancelled = false
+    void Promise.all(requests.map((request) => request.catch(() => [] as PublicDiscoveryRestaurant[])))
+      .then((lists) => {
+        const found = lists.flat()
+        if (!cancelled && found.length > 0) setRestaurants((previous) => mergeDiscoveryRestaurants(previous, found))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [appliedSearch, appliedCity])
 
   // La portada trae los más valorados; los de tu zona o tu ciudad se piden aparte
   // para que salgan aunque haya miles de restaurantes en Adelia.
@@ -101,7 +115,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     void fetchPublicDiscoveryRestaurants()
       .then((data) => {
         if (!cancelled) {
-          setRestaurants(data)
+          setRestaurants((previous) => mergeDiscoveryRestaurants(data, previous))
         }
       })
       .catch((err) => {
@@ -134,12 +148,10 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   const openNearestIn = (list: readonly PublicDiscoveryRestaurant[]) => (restaurant: PublicDiscoveryRestaurant) =>
     openRestaurant(restaurant, nearestBrowseList(list, restaurant))
 
-  const traitOptions = useMemo(
-    () => collectPopularCharacteristics(restaurants),
-    [restaurants],
-  )
+  const traitOptions = useMemo(() => MAIN_FOOD_CATEGORIES.map((category) => category.label), [])
+  const activeFoodCategory = useMemo(() => findFoodCategory(activeTrait), [activeTrait])
 
-  const effectiveQuery = activeTrait || appliedSearch
+  const effectiveQuery = activeFoodCategory ? appliedSearch : activeTrait || appliedSearch
 
   const distancesKm = useMemo(() => {
     if (!userCoords) {
@@ -163,20 +175,16 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   }, [restaurants, userCoords])
 
   const filteredRestaurants = useMemo(() => {
-    const results = applyQuickFilters(
-      filterDiscoveryRestaurants(restaurants, effectiveQuery, selectedCity?.name ?? appliedCity)
-        .filter((restaurant) => restaurantMatchesVenueKind(restaurant, venueKind)),
-      quickFilters,
-      { promoCounts },
-      { keepOrder: nearbyActive && Boolean(userCoords) },
-    )
+    const results = filterDiscoveryRestaurants(restaurants, effectiveQuery, selectedCity?.name ?? appliedCity)
+      .filter((restaurant) => restaurantMatchesVenueKind(restaurant, venueKind))
+      .filter((restaurant) => !activeFoodCategory || restaurantMatchesFoodCategory(restaurant, activeFoodCategory))
 
     if (nearbyActive && userCoords) {
       return sortRestaurantsByDistance(results, distancesKm)
     }
 
     return results
-  }, [restaurants, effectiveQuery, selectedCity, appliedCity, venueKind, nearbyActive, userCoords, distancesKm, quickFilters, promoCounts])
+  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, nearbyActive, userCoords, distancesKm])
 
   const { primary, secondary } = useMemo(
     () => restaurantsForCarouselRows(filteredRestaurants),
@@ -201,7 +209,6 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     setCityDraft('')
     setAppliedCity('')
     setVenueKind('')
-    setQuickFilters(new Set())
     setCityResetKey((value) => value + 1)
   }
 

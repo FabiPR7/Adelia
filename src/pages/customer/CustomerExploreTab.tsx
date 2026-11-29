@@ -3,8 +3,6 @@ import { browseListFrom, nearestBrowseList } from '../../utils/restaurantBrowse'
 import { useNavigate } from 'react-router-dom'
 import DiscoverySearchBar from '../../components/DiscoverySearchBar'
 import MissionNudgeCard from '../../components/MissionNudgeCard'
-import { useMissionNudge } from '../../hooks/useMissionNudge'
-import { applyQuickFilters, type QuickFilterId } from '../../utils/discoveryQuickFilters'
 import DiscoveryVenueKindFilter from '../../components/DiscoveryVenueKindFilter'
 import DiscoverySkeleton from '../../components/DiscoverySkeleton'
 import NearbyRestaurantsMap from '../../components/NearbyRestaurantsMap'
@@ -16,7 +14,7 @@ import AdelinaCoin from '../../components/AdelinaCoin'
 import { useAuth } from '../../context/AuthContext'
 import { useFavoriteRestaurants } from '../../hooks/useFavoriteRestaurants'
 import { usePromotionCounts } from '../../hooks/usePromotionCounts'
-import { fetchPublicDiscoveryPage, fetchPublicDiscoveryRestaurants, mergeDiscoveryRestaurants } from '../../services/publicDiscovery'
+import { fetchDiscoveryRestaurantsBySlugs, fetchPublicDiscoveryPage, fetchPublicDiscoveryRestaurants, mergeDiscoveryRestaurants } from '../../services/publicDiscovery'
 import type { CitySuggestion } from '../../services/citySearch'
 import { haversineDistanceKm, type GeoCoordinates } from '../../utils/geo'
 import { toGeoCoordinates } from '../../utils/mapCoordinates'
@@ -77,8 +75,6 @@ function CustomerExploreTab() {
   const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null)
   const [favoritesActive, setFavoritesActive] = useState(false)
   const promoCounts = usePromotionCounts()
-  const [quickFilters, setQuickFilters] = useState<ReadonlySet<QuickFilterId>>(new Set())
-  const nudge = useMissionNudge()
 
   useEffect(() => {
     let cancelled = false
@@ -105,6 +101,28 @@ function CustomerExploreTab() {
       cancelled = true
     }
   }, [])
+
+
+  // Texto fijo (no la lista): así el efecto no se repite en cada pintado.
+  const favoriteKey = favoriteSlugs.join(',')
+  // Lo que buscas (nombre, ciudad escrita o favoritos) también se pide al servidor: antes
+  // solo se buscaba entre los locales ya cargados y uno que no estuviera no salía.
+  useEffect(() => {
+    const requests: Array<Promise<PublicDiscoveryRestaurant[]>> = []
+    if (appliedSearch.trim().length >= 3) requests.push(fetchPublicDiscoveryRestaurants({ q: appliedSearch }))
+    if (appliedCity.trim().length >= 2) requests.push(fetchPublicDiscoveryRestaurants({ city: appliedCity }))
+    if (favoritesActive && favoriteKey) requests.push(fetchDiscoveryRestaurantsBySlugs(favoriteKey.split(',')))
+    if (requests.length === 0) return
+    let cancelled = false
+    void Promise.all(requests.map((request) => request.catch(() => [] as PublicDiscoveryRestaurant[])))
+      .then((lists) => {
+        const found = lists.flat()
+        if (!cancelled && found.length > 0) setRestaurants((previous) => mergeDiscoveryRestaurants(previous, found))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [appliedSearch, appliedCity, favoritesActive, favoriteKey])
 
   // Filtro del buscador: los tipos de comida principales.
   const traitOptions = useMemo(() => MAIN_FOOD_CATEGORIES.map((category) => category.label), [])
@@ -144,19 +162,12 @@ function CustomerExploreTab() {
       )
     }
 
-    results = applyQuickFilters(
-      results,
-      quickFilters,
-      { promoCounts, visitedCompanyIds: nudge.visitedCompanyIds, mission: nudge.closest },
-      { keepOrder: nearbyActive && Boolean(userCoords) },
-    )
-
     if (nearbyActive && userCoords) {
       return sortRestaurantsByDistance(results, distancesKm)
     }
 
     return results
-  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, favoritesActive, favoriteSlugs, nearbyActive, userCoords, distancesKm, quickFilters, promoCounts, nudge.visitedCompanyIds, nudge.closest])
+  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, favoritesActive, favoriteSlugs, nearbyActive, userCoords, distancesKm])
 
   const homeCoords = useMemo(
     () => toGeoCoordinates(profile?.homeLatitude, profile?.homeLongitude),
@@ -253,7 +264,9 @@ function CustomerExploreTab() {
     [spotlightPool],
   )
 
-  const placeName = nearbyActive ? '' : selectedCity?.name || appliedCity || homeCityName
+  // La ciudad escrita a mano, con mayúscula («logroño» → «Logroño»).
+  const typedCity = appliedCity ? appliedCity.charAt(0).toUpperCase() + appliedCity.slice(1) : ''
+  const placeName = nearbyActive ? '' : selectedCity?.name || typedCity || homeCityName
   const mainTitle = nearbyActive
     ? 'Cerca de ti'
     : selectedCity || appliedCity
@@ -273,7 +286,6 @@ function CustomerExploreTab() {
     setCityDraft('')
     setAppliedCity('')
     setVenueKind('')
-    setQuickFilters(new Set())
     setFavoritesActive(false)
     setCityResetKey((value) => value + 1)
   }
@@ -424,9 +436,7 @@ function CustomerExploreTab() {
               ? 'Aún no tienes favoritos. Toca el corazón en un local para guardarlo.'
               : restaurants.length === 0
                 ? 'Aún no hay restaurantes publicados. Vuelve pronto para descubrir nuevos locales.'
-                : quickFilters.size > 0
-                  ? 'Ningún restaurante cumple todos los filtros rápidos. Quita alguno para ver más.'
-                  : 'No encontramos restaurantes con esa búsqueda. Prueba otra ciudad o quita filtros.'}
+                : 'No encontramos restaurantes con esa búsqueda. Prueba otra ciudad o quita filtros.'}
             {restaurants.length > 0 ? (
               <button type="button" className={styles.stateAction} onClick={resetSearch}>
                 Ver todos los restaurantes
@@ -442,7 +452,7 @@ function CustomerExploreTab() {
               <div className={styles.carouselHeader}>
                 <h2>{mainTitle}</h2>
                 <DiscoveryVenueKindFilter value={venueKind} onChange={setVenueKind} compact />
-                <span>{filteredRestaurants.length} locales</span>
+                <span>{filteredRestaurants.length === 1 ? '1 local' : `${filteredRestaurants.length} locales`}</span>
               </div>
               <RestaurantInfiniteCarousel
                 key={"primary-" + (venueKind || "all")}

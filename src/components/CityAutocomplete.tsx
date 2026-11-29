@@ -59,12 +59,8 @@ function CityAutocomplete({
       if (!rootRef.current?.contains(event.target as Node)) {
         setIsOpen(false)
         setActiveIndex(-1)
-
-        if (!value) {
-          setInputValue('')
-        } else {
-          setInputValue(value.label)
-        }
+        // Lo escrito se queda (antes se borraba al pulsar «Buscar», aunque se buscaba por ello).
+        if (value) setInputValue(value.label)
       }
     }
 

@@ -30,6 +30,8 @@ export interface RestaurantIndexDoc {
   amenities: string[]
   priceRange: string
   searchText: string
+  /** Palabras para buscar por nombre en el servidor (array-contains): ver searchWordsFor. */
+  searchWords?: string[]
   /** Para "cerca de ti": consultas por rango sin leer toda la colección. */
   geohash?: string
   /** Ciudad normalizada (sin tildes ni mayúsculas) para buscar por igualdad. */
@@ -166,7 +168,48 @@ async function loadCompanyIdsWithFeaturedPlan(): Promise<Set<string>> {
   }
 }
 
+/** Minúsculas, sin tildes y solo letras y números («Logroño» → «logrono»). */
+export function normalizeSearchWords(value: string): string[] {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
+
+const SEARCH_MIN = 3
+const SEARCH_MAX = 20
+const SEARCH_WORDS_MAX = 400
+
+/**
+ * Palabras con las que se encuentra un local al buscar (una consulta array-contains, sin
+ * leer la colección): del nombre, el municipio y el tipo de local también el principio de
+ * cada palabra («sus», «sush», «sushi»), para que valga lo que vas escribiendo; de la
+ * carta y las características, las palabras enteras. Antes solo se buscaba entre los
+ * locales que ya tenía cargados la página: con muchos locales, uno lejano no salía.
+ */
+export function searchWordsFor(input: { prefixed: string[]; whole: string[] }): string[] {
+  const out = new Set<string>()
+  for (const word of input.prefixed.flatMap(normalizeSearchWords)) {
+    for (let size = SEARCH_MIN; size <= Math.min(word.length, SEARCH_MAX); size += 1) out.add(word.slice(0, size))
+  }
+  for (const word of input.whole.flatMap(normalizeSearchWords)) {
+    if (word.length >= SEARCH_MIN) out.add(word.slice(0, SEARCH_MAX))
+  }
+  return [...out].slice(0, SEARCH_WORDS_MAX)
+}
+
+/** La palabra más larga de la búsqueda, para pedirla al servidor (o null si son muy cortas). */
+export function searchKeyFor(query: string): string | null {
+  const words = normalizeSearchWords(query).filter((word) => word.length >= SEARCH_MIN)
+  if (words.length === 0) return null
+  return words.sort((a, b) => b.length - a.length)[0].slice(0, SEARCH_MAX)
+}
+
 export interface DiscoveryQuery {
+  /** Por nombre, tipo, ciudad o plato (todas las palabras). */
+  q?: string
   /** Cerca de este punto (radio en km). */
   near?: { lat: number; lng: number; radiusKm: number }
   /** Solo esta ciudad. */
@@ -256,6 +299,19 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     return { restaurants: sortDiscovery(inRadius, { lat, lng }).slice(0, capped), nextCursor: null }
   }
 
+  if (query.q) {
+    const key = searchKeyFor(query.q)
+    if (!key) return { restaurants: [], nextCursor: null }
+    const words = normalizeSearchWords(query.q)
+    const snapshot = await indexed.where('searchWords', 'array-contains', key).limit(capped).get()
+    // Las demás palabras, en cualquier orden y sin tildes, como en la pantalla.
+    const matches = toPayload(snapshot.docs).filter((item) => {
+      const haystack = normalizeSearchWords(`${item.name} ${item.municipality} ${item.location} ${item.searchText}`).join(' ')
+      return words.every((word) => haystack.includes(word))
+    })
+    return { restaurants: sortDiscovery(matches), nextCursor: null }
+  }
+
   if (query.city) {
     const snapshot = await indexed.where('municipalityKey', '==', cityKey(query.city)).limit(capped).get()
     return { restaurants: sortDiscovery(toPayload(snapshot.docs)), nextCursor: null }
@@ -326,6 +382,10 @@ export function buildRestaurantIndexPayload(
       .join(' ')
       .toLowerCase()
       .slice(0, 20000),
+    searchWords: searchWordsFor({
+      prefixed: [name, municipality, ...venueTypes],
+      whole: [location, ...characteristics, ...amenities, ...(extras?.dishNames ?? [])],
+    }),
     ...(extras ? { canReserve: buildBookingRules(data, extras.bookableTables).canReserve } : {}),
     reviewCount: typeof data.reviewCount === 'number' ? data.reviewCount : 0,
     reviewRatingSum: typeof data.reviewRatingSum === 'number' ? data.reviewRatingSum : 0,
