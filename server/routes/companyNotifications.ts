@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express'
-import { FieldValue, Timestamp } from 'firebase-admin/firestore'
+import { Timestamp } from 'firebase-admin/firestore'
 import { verifyCompanyAccount } from '../auth/verifyRequest.ts'
 import { adminDb } from '../firebase-admin.ts'
 import {
@@ -60,19 +60,21 @@ router.post('/notifications/:id/read', async (req: Request, res: Response) => {
   try {
     const account = await verifyCompanyAccount(req)
     const notificationRef = companyNotificationsRef(account.companyId).doc(String(req.params.id))
-    const snap = await notificationRef.get()
-    if (!snap.exists) {
+    const statsRef = companyGamificationRef(account.companyId)
+    // En una transacción: dos toques seguidos ya no restan dos veces del contador.
+    const found = await adminDb.runTransaction(async (transaction) => {
+      const [snap, statsSnap] = await Promise.all([transaction.get(notificationRef), transaction.get(statsRef)])
+      if (!snap.exists) return false
+      if (snap.data()?.read !== true) {
+        transaction.update(notificationRef, { read: true, readAt: Timestamp.now() })
+        const unread = Number(statsSnap.data()?.unreadCount) || 0
+        transaction.set(statsRef, { unreadCount: Math.max(0, unread - 1) }, { merge: true })
+      }
+      return true
+    })
+    if (!found) {
       res.status(404).json({ error: 'Notificación no encontrada.' })
       return
-    }
-    if (snap.data()?.read !== true) {
-      await notificationRef.update({
-        read: true,
-        readAt: Timestamp.now(),
-      })
-      await companyGamificationRef(account.companyId).set({
-        unreadCount: FieldValue.increment(-1),
-      }, { merge: true })
     }
     res.json({ success: true })
   } catch (error) {
@@ -84,21 +86,23 @@ router.post('/notifications/:id/read', async (req: Request, res: Response) => {
 router.post('/notifications/read-all', async (req: Request, res: Response) => {
   try {
     const account = await verifyCompanyAccount(req)
-    const snapshot = await companyNotificationsRef(account.companyId)
-      .where('read', '==', false)
-      .limit(100)
-      .get()
+    // De 400 en 400 hasta que no quede ninguno (antes solo los 100 primeros y el
+    // contador se ponía a 0 aunque quedaran avisos sin leer).
     const now = Timestamp.now()
-    const batch = snapshot.docs.length > 0 ? adminDb.batch() : null
-    if (batch) {
+    for (let round = 0; round < 25; round += 1) {
+      const snapshot = await companyNotificationsRef(account.companyId)
+        .where('read', '==', false)
+        .limit(400)
+        .get()
+      if (snapshot.empty) break
+      const batch = adminDb.batch()
       for (const docSnap of snapshot.docs) {
         batch.update(docSnap.ref, { read: true, readAt: now })
       }
-      batch.set(companyGamificationRef(account.companyId), { unreadCount: 0 }, { merge: true })
       await batch.commit()
-    } else {
-      await companyGamificationRef(account.companyId).set({ unreadCount: 0 }, { merge: true })
+      if (snapshot.size < 400) break
     }
+    await companyGamificationRef(account.companyId).set({ unreadCount: 0 }, { merge: true })
     res.json({ success: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudieron marcar como leídas.'

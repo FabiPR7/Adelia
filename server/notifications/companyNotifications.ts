@@ -1,4 +1,5 @@
-import { Timestamp } from 'firebase-admin/firestore'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
+import { madridYmd } from '../utils/madridDateTime.ts'
 import { adminDb } from '../firebase-admin.ts'
 import { COLLECTIONS } from '../data/collections.ts'
 
@@ -49,13 +50,11 @@ export async function createCompanyNotification(
 
   const notificationId = sanitizeDocId(payload.dedupeKey)
   const notificationRef = companyNotificationsRef(companyId).doc(notificationId)
-  const existing = await notificationRef.get()
-  if (existing.exists) {
-    return false
-  }
-
   const now = Timestamp.now()
-  await notificationRef.set({
+  // create() falla si ya existe: dos avisos iguales a la vez ya no salen dos veces
+  // (antes se miraba y luego se guardaba, y el contador sumaba de más).
+  try {
+    await notificationRef.create({
     type: payload.type,
     title: payload.title,
     body: payload.body,
@@ -67,15 +66,14 @@ export async function createCompanyNotification(
     actionLabel: payload.actionLabel ?? 'Ver Compite',
     data: payload.data ?? {},
     dedupeKey: payload.dedupeKey,
-  })
+    })
+  } catch (error) {
+    if ((error as { code?: unknown })?.code === 6 || /already exists/i.test(String((error as Error)?.message))) return false
+    throw error
+  }
 
-  const statsRef = companyGamificationRef(companyId)
-  const statsSnap = await statsRef.get()
-  const currentUnread = typeof statsSnap.data()?.unreadCount === 'number'
-    ? statsSnap.data()?.unreadCount as number
-    : 0
-  await statsRef.set({
-    unreadCount: currentUnread + 1,
+  await companyGamificationRef(companyId).set({
+    unreadCount: FieldValue.increment(1),
     updatedAt: now,
   }, { merge: true })
 
@@ -98,7 +96,7 @@ export async function notifyCompanyGamificationChanges(
       title: `Nivel ${afterLevel.level}: ${afterLevel.title}`,
       body: `Tu restaurante ha subido de nivel. Sigue confirmando reservas y cuidando las reseñas.`,
       icon: '🚀',
-      actionTab: 'compite-missions',
+      actionTab: 'compite-profile',
       actionLabel: 'Ver nivel',
       dedupeKey: `level_up:${afterLevel.level}`,
       data: { fromLevel: beforeLevel, toLevel: afterLevel.level },
@@ -145,13 +143,13 @@ export async function notifyCompanyGamificationChanges(
     const isBadge = cadence === 'historical'
     await createCompanyNotification(companyId, {
       type: isBadge ? 'badge_unlocked' : 'mission_completed',
-      title: isBadge ? 'Insignia desbloqueada' : 'Misión completada',
+      title: isBadge ? 'Logro conseguido' : 'Reto completado',
       body: isBadge
-        ? `Has conseguido la insignia «${mission?.name ?? missionId}».`
+        ? `Has conseguido el logro «${mission?.name ?? missionId}».`
         : `Has completado «${mission?.name ?? missionId}».`,
       icon: mission?.icon ?? '🏅',
       actionTab: 'compite-missions',
-      actionLabel: isBadge ? 'Ver insignias' : 'Ver misiones',
+      actionLabel: isBadge ? 'Ver logros' : 'Ver retos',
       dedupeKey: isBadge
         ? `badge_unlocked:${missionId}`
         : `mission_completed:${periodKey}:${missionId}`,
@@ -185,11 +183,11 @@ export async function notifyCompanyGamificationChanges(
   if (!beforeWeekly.has('weekly_bonus') && afterWeekly.includes('weekly_bonus')) {
     await createCompanyNotification(companyId, {
       type: 'mission_completed',
-      title: 'Bonus de la semana',
-      body: 'Has completado el cupo de misiones semanales. Suma extra de XP para tu casa.',
+      title: '¡Cofre semanal abierto!',
+      body: 'Has completado los retos de la semana: XP extra para tu casa.',
       icon: '🎁',
       actionTab: 'compite-missions',
-      actionLabel: 'Ver misiones',
+      actionLabel: 'Ver retos',
       dedupeKey: `weekly_bonus:${afterWeekKey || 'now'}`,
     })
   }
@@ -210,7 +208,7 @@ export async function notifyCompanyReviewScoreChange(input: {
   previous: { reviewCount: number; reviewRatingSum: number; reviewAdelinas: number }
   next: { reviewCount: number; reviewRatingSum: number; reviewAdelinas: number }
 }): Promise<void> {
-  const dayKey = new Date().toISOString().slice(0, 10)
+  const dayKey = madridYmd(new Date())
   const prevAvg = input.previous.reviewCount > 0
     ? input.previous.reviewRatingSum / input.previous.reviewCount
     : 0

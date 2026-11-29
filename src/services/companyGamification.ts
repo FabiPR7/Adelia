@@ -58,7 +58,9 @@ function mapNotification(id: string, data: Record<string, unknown>): CompanyNoti
     readAt,
     createdAt,
     actionTab: typeof data.actionTab === 'string' ? data.actionTab : 'compite-missions',
-    actionLabel: typeof data.actionLabel === 'string' ? data.actionLabel : null,
+    actionLabel: typeof data.actionLabel === 'string'
+      ? data.actionLabel.replace('Ver misiones', 'Ver retos').replace('Ver insignias', 'Ver logros')
+      : null,
     data: extra,
     dedupeKey: String(data.dedupeKey ?? id),
   }
@@ -74,6 +76,17 @@ function frameNoticeText(
   title: string,
   body: string,
 ): { title: string; body: string } {
+  if (type === 'mission_completed' || type === 'badge_unlocked') {
+    return {
+      title: title
+        .replace('Misión completada', 'Reto completado')
+        .replace('Insignia desbloqueada', 'Logro conseguido')
+        .replace('Bonus de la semana', '¡Cofre semanal abierto!'),
+      body: body
+        .replace('la insignia «', 'el logro «')
+        .replace('Has completado el cupo de misiones semanales. Suma extra de XP para tu casa.', 'Has completado los retos de la semana: XP extra para tu casa.'),
+    }
+  }
   if (type !== 'frame_earned' && type !== 'frame_gift') return { title, body }
   const frameId = typeof extra.frameId === 'string' ? extra.frameId : ''
   const known = CARD_FRAMES.some((frame) => frame.id === frameId)

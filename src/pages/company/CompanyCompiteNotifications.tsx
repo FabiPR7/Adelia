@@ -57,8 +57,9 @@ function formatRelativeTime(iso: string): string {
 export default function CompanyCompiteNotifications({ onOpenTab }: CompanyCompiteNotificationsProps) {
   const { notifications, unreadCount, loading, markRead, markAllRead } = useCompanyNotifications()
 
-  const handleOpen = async (notificationId: string, actionTab: string) => {
-    await markRead(notificationId)
+  // Se abre la sección aunque falle marcarlo como leído (antes se quedaba sin abrir).
+  const handleOpen = (notificationId: string, actionTab: string) => {
+    void markRead(notificationId).catch(() => undefined)
     onOpenTab(resolveArenaTab(actionTab))
   }
 
@@ -66,10 +67,10 @@ export default function CompanyCompiteNotifications({ onOpenTab }: CompanyCompit
     <div className={styles.page}>
       <ReportHeader
         title="Notificaciones"
-        subtitle="Reservas, reseñas, misiones, niveles y resultados de la Liga Adelia."
+        subtitle="Reservas, reseñas, retos y resultados de la liga."
         actions={
           unreadCount > 0 ? (
-            <button type="button" className={styles.secondaryButton} onClick={() => void markAllRead()}>
+            <button type="button" className={styles.secondaryButton} onClick={() => void markAllRead().catch(() => undefined)}>
               Marcar todo como leído
             </button>
           ) : null
@@ -87,7 +88,7 @@ export default function CompanyCompiteNotifications({ onOpenTab }: CompanyCompit
           <EmptyState
             icon={Bell}
             title="Aún no hay avisos"
-            text="Te avisaremos de reservas nuevas, reseñas, misiones completadas, subidas de nivel y resultados de la Liga."
+            text="Aquí verás reservas, reseñas, retos y resultados de la liga."
           />
         ) : (
           <ul className={styles.list}>
@@ -98,7 +99,7 @@ export default function CompanyCompiteNotifications({ onOpenTab }: CompanyCompit
                   <button
                     type="button"
                     className={`${styles.item} ${notification.read ? '' : styles.unread}`}
-                    onClick={() => void handleOpen(notification.id, notification.actionTab)}
+                    onClick={() => handleOpen(notification.id, notification.actionTab)}
                   >
                     <span className={styles.icon}>
                       <Icon size={16} aria-hidden="true" />
