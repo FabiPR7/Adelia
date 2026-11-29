@@ -1,5 +1,6 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { processDueNotificationJobs } from '../server/notifications/service.ts'
+import { sendTodaysBirthdayGreetings } from '../server/notifications/birthdays.ts'
 
 async function runDueNotificationJobs() {
   try {
@@ -9,6 +10,15 @@ async function runDueNotificationJobs() {
     }
   } catch (error) {
     console.error('Scheduled notification processor failed:', error)
+  }
+  // Felicitaciones de cumpleaños: una vez al día, desde las 10:00 de España.
+  try {
+    const greeted = await sendTodaysBirthdayGreetings()
+    if (greeted > 0) {
+      console.log(`Sent ${greeted} birthday greetings`)
+    }
+  } catch (error) {
+    console.error('Birthday greetings failed:', error)
   }
 }
 

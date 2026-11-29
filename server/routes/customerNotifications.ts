@@ -3,7 +3,6 @@ import { Timestamp } from 'firebase-admin/firestore'
 import { adminAuth, adminDb, canUseAdminSdk } from '../firebase-admin.ts'
 import { getUserRoleWithRest, verifyIdTokenWithRest } from '../rest-firebase.ts'
 import { notifyGamificationChanges } from '../notifications/gamificationEvents.ts'
-import { createCustomerNotification } from '../notifications/service.ts'
 
 const router = Router()
 
@@ -65,26 +64,8 @@ router.get('/', async (req: Request, res: Response) => {
       return
     }
 
-    // Felicitación de cumpleaños: el día que toca (hora de España), una vez al año.
-    const birthdaySnap = await adminDb.collection('users').doc(uid).get()
-    const birthday = birthdaySnap.data()?.birthday
-    if (typeof birthday === 'string' && /^\d{2}-\d{2}$/.test(birthday)) {
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', month: '2-digit', day: '2-digit', year: 'numeric' })
-        .format(new Date())
-      if (today.slice(5) === birthday) {
-        const name = String(birthdaySnap.data()?.displayName ?? '').trim().split(' ')[0]
-        await createCustomerNotification(uid, {
-          type: 'birthday',
-          title: `¡Feliz cumpleaños${name ? `, ${name}` : ''}! 🎂`,
-          body: 'Todo el equipo de Adelia te desea un gran día. ¿Lo celebras con una buena mesa?',
-          icon: '🎂',
-          actionUrl: '/app/explorar',
-          actionLabel: 'Buscar sitio',
-          dedupeKey: `birthday-${today.slice(0, 4)}`,
-        }).catch(() => undefined)
-      }
-    }
-
+    // La felicitación de cumpleaños la manda ahora el proceso programado (cada día a
+    // partir de las 10:00): aquí solo se creaba si se pedía esta lista, casi nunca.
     const limit = Math.max(1, Math.min(Math.trunc(Number(req.query.limit)) || 40, 100))
     const snapshot = await adminDb.collection('users').doc(uid)
       .collection('notifications')
@@ -192,26 +173,29 @@ router.post('/read-all', async (req: Request, res: Response) => {
       return
     }
 
-    const snapshot = await adminDb.collection('users').doc(uid)
+    const unreadQuery = adminDb.collection('users').doc(uid)
       .collection('notifications')
       .where('read', '==', false)
-      .limit(200)
-      .get()
-
-    const batch = adminDb.batch()
-    snapshot.docs.forEach((docSnap) => {
-      batch.update(docSnap.ref, {
-        read: true,
-        readAt: Timestamp.now(),
+      .limit(400)
+    let marked = 0
+    for (let round = 0; round < 25; round += 1) {
+      const snapshot = await unreadQuery.get()
+      if (snapshot.empty) break
+      const batch = adminDb.batch()
+      const readAt = Timestamp.now()
+      snapshot.docs.forEach((docSnap) => {
+        batch.update(docSnap.ref, { read: true, readAt })
       })
-    })
-    await batch.commit()
+      await batch.commit()
+      marked += snapshot.size
+      if (snapshot.size < 400) break
+    }
 
     await adminDb.collection('users').doc(uid).set({
       notificationUnreadCount: 0,
     }, { merge: true })
 
-    res.json({ ok: true, marked: snapshot.size })
+    res.json({ ok: true, marked })
   } catch (error) {
     console.error('Mark all notifications read error:', error)
     res.status(500).json({ error: 'No se pudieron marcar las notificaciones.' })

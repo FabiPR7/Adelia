@@ -33,6 +33,7 @@ function formatRelativeTime(iso: string): string {
   return date.toLocaleDateString('es-ES', {
     day: 'numeric',
     month: 'short',
+    timeZone: 'Europe/Madrid',
   })
 }
 
@@ -49,10 +50,18 @@ function CustomerNotificationsTab() {
   const [resolvedInviteIds, setResolvedInviteIds] = useState<string[]>([])
   const [inviteError, setInviteError] = useState<string | null>(null)
 
+  // Se abre aunque falle marcarla como leída (antes, si fallaba, no pasaba nada).
   const handleOpen = async (notificationId: string, actionUrl: string | null) => {
-    await markRead(notificationId)
-    if (actionUrl) {
+    try {
+      await markRead(notificationId)
+    } catch {
+      // Se queda sin leer; no impide abrirla.
+    }
+    if (!actionUrl) return
+    if (actionUrl.startsWith('/')) {
       navigate(actionUrl)
+    } else if (/^https:\/\//.test(actionUrl)) {
+      window.open(actionUrl, '_blank', 'noopener,noreferrer')
     }
   }
 
