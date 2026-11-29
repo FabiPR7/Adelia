@@ -39,11 +39,12 @@ function RestaurantDiscoveryCard({
   const imageUrl = restaurant.photoUrl
     ? optimizeCloudinaryUrl(restaurant.photoUrl, CLOUDINARY_DISPLAY.photoThumb)
     : ''
-  const visibleTags = [
+  // Sin repetir (un tipo y una característica iguales salían dos veces).
+  const visibleTags = [...new Set([
     ...restaurant.venueTypes.slice(0, 1).map(getVenueTypeLabel),
     ...restaurant.amenities.slice(0, 2).map(getAmenityLabel),
     ...restaurant.characteristics,
-  ].slice(0, 3)
+  ].filter(Boolean))].slice(0, 3)
   const ratingBadge = formatDiscoveryRatingBadge(restaurant)
   const prestige = cardPrestige(restaurant.prestigeLevel)
   const frame = cardFrameFor(restaurant)

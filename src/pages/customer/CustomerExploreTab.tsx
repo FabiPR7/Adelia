@@ -38,6 +38,7 @@ import FriendsVisitedRow from '../../components/discovery/FriendsVisitedRow'
 import FoodCategoryButtons from '../../components/discovery/FoodCategoryButtons'
 import LazySection from '../../components/LazySection'
 import { findFoodCategory, MAIN_FOOD_CATEGORIES, restaurantMatchesFoodCategory } from '../../data/foodCategories'
+import { arrangeDiscovery } from '../../utils/discoveryRotation'
 import styles from './CustomerExploreTab.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 import EatNowButton from '../../components/EatNowButton'
@@ -225,12 +226,14 @@ function CustomerExploreTab() {
   // Primero lo de tu zona (tu ubicación, tu casa o tu ciudad del perfil); si no
   // hay nada cerca, el orden del servidor: los mejores de Adelia.
   const homeCityName = profile?.homeMunicipality || profile?.homeCity || ''
+  // Patrocinados arriba, en un orden que rota (y alguno sin patrocinar entre ellos):
+  // antes, al ordenar por cercanía, los patrocinados de tu zona no salían primero.
   const local = useMemo(() => {
     if (nearbyActive && userCoords) {
-      return { list: filteredRestaurants, count: filteredRestaurants.length }
+      return { list: arrangeDiscovery(filteredRestaurants), count: filteredRestaurants.length }
     }
     if (selectedCity || appliedCity) {
-      return { list: filteredRestaurants, count: filteredRestaurants.length }
+      return { list: arrangeDiscovery(filteredRestaurants), count: filteredRestaurants.length }
     }
     const city = normalizePlace(homeCityName)
     const isLocal = (restaurant: PublicDiscoveryRestaurant) => {
@@ -241,7 +244,10 @@ function CustomerExploreTab() {
     const near = filteredRestaurants.filter(isLocal)
     const sortedNear = feedOrigin ? sortRestaurantsByDistance(near, feedDistancesKm) : near
     const rest = filteredRestaurants.filter((restaurant) => !isLocal(restaurant))
-    return { list: [...sortedNear, ...rest], count: near.length }
+    // Solo los patrocinados de tu zona suben arriba (uno de otra ciudad, no).
+    return near.length > 0
+      ? { list: [...arrangeDiscovery(sortedNear), ...rest], count: near.length }
+      : { list: arrangeDiscovery(rest), count: 0 }
   }, [filteredRestaurants, nearbyActive, userCoords, selectedCity, appliedCity, homeCityName, feedDistancesKm, feedOrigin])
 
   const { primary, secondary } = useMemo(

@@ -1,4 +1,5 @@
 import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
+import { applyDiscoveryRotation } from '../utils/discoveryRotation'
 import { parseCompanyReservationMode } from '../data/companyReservationMode'
 import {
   parseCompanyProfileFacilities,
@@ -97,7 +98,9 @@ export function mapApiRestaurant(raw: Record<string, unknown>): PublicDiscoveryR
  */
 const OFFLINE_PREFIX = 'adelia-offline:discovery:'
 
-function toResult(payload: { restaurants?: unknown; nextCursor?: unknown }, offlineAt?: number): DiscoveryResult {
+function toResult(payload: { restaurants?: unknown; nextCursor?: unknown; rotation?: unknown }, offlineAt?: number): DiscoveryResult {
+  // Cómo se ordenan los patrocinados arriba (lo manda el servidor, de la base de datos).
+  applyDiscoveryRotation(payload.rotation)
   const rawList = Array.isArray(payload.restaurants) ? payload.restaurants : []
   return {
     restaurants: rawList

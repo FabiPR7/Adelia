@@ -63,6 +63,12 @@ export interface BusinessRules {
   leagueTop10Xp: number
   /** Locales que tiene que haber en una liga de la ciudad para que dé XP (sin rivales no hay premio). */
   leaguePrizeMinRestaurants: number
+  /** Buscar: cuántos patrocinados van arriba (en orden que rota). */
+  discoverySponsoredTop: number
+  /** Buscar: cada cuántas tarjetas de arriba va una sin patrocinar (0 = ninguna). */
+  discoveryOpenSlotEvery: number
+  /** Buscar: cada cuántos minutos cambia el orden. */
+  discoveryRotationMinutes: number
 }
 
 export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
@@ -104,6 +110,9 @@ export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
   leaguePrizeXp: [500, 300, 200],
   leagueTop10Xp: 50,
   leaguePrizeMinRestaurants: 3,
+  discoverySponsoredTop: 6,
+  discoveryOpenSlotEvery: 3,
+  discoveryRotationMinutes: 30,
 }
 
 const CACHE_MS = 5 * 60 * 1000
@@ -180,6 +189,9 @@ export function parseBusinessRules(data: Record<string, unknown> | undefined): B
       : base.leaguePrizeXp,
     leagueTop10Xp: Math.min(10_000, nonNegativeInt(d.leagueTop10Xp) ?? base.leagueTop10Xp),
     leaguePrizeMinRestaurants: Math.min(100, positiveInt(d.leaguePrizeMinRestaurants) ?? base.leaguePrizeMinRestaurants),
+    discoverySponsoredTop: Math.min(30, nonNegativeInt(d.discoverySponsoredTop) ?? base.discoverySponsoredTop),
+    discoveryOpenSlotEvery: Math.min(20, nonNegativeInt(d.discoveryOpenSlotEvery) ?? base.discoveryOpenSlotEvery),
+    discoveryRotationMinutes: Math.min(24 * 60, positiveInt(d.discoveryRotationMinutes) ?? base.discoveryRotationMinutes),
   }
 }
 

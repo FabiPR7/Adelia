@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express'
 import { listPublicDiscoveryRestaurants, mapRestaurantIndexDoc, type DiscoveryQuery } from '../data/restaurantIndex.ts'
 import { allowPublicCache } from '../security/httpCache.ts'
+import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, leagueRestaurants, prestigeForLevel, previousMonthKey, trophiesForCompany, type LeagueEntry } from '../league/monthlyLeague.ts'
 import { prestigeSnapshotFor } from '../league/prestigeSnapshot.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
@@ -157,9 +158,20 @@ function cachedDiscoveryPage(query: DiscoveryQuery) {
 
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const page = await cachedDiscoveryPage(parseDiscoveryQuery(req.query))
+    const [page] = await Promise.all([cachedDiscoveryPage(parseDiscoveryQuery(req.query)), ensureBusinessRules()])
+    const rules = getBusinessRules()
     allowPublicCache(res, 60, 120)
-    res.json(page)
+    // Cómo se ordena arriba (de la base de datos): patrocinados primero, en un orden que
+    // cambia cada «minutes» minutos, y cada «openSlotEvery» tarjetas una sin patrocinar.
+    res.json({
+      ...page,
+      rotation: {
+        sponsoredTop: rules.discoverySponsoredTop,
+        openSlotEvery: rules.discoveryOpenSlotEvery,
+        minutes: rules.discoveryRotationMinutes,
+        window: Math.floor(Date.now() / (rules.discoveryRotationMinutes * 60_000)),
+      },
+    })
   } catch (error) {
     console.error('Public discovery error:', error)
     res.status(500).json({ error: 'No se pudo cargar el listado de restaurantes.' })

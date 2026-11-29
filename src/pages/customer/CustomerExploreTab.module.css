@@ -326,3 +326,21 @@
 .eatNow {
   padding: 0.5rem 1rem 0.25rem;
 }
+
+/* Móvil: título y número arriba; «Bares / Restaurantes» debajo, en una línea (antes se apilaban). */
+@media (max-width: 520px) {
+  .carouselHeader {
+    flex-wrap: wrap;
+  }
+
+  .carouselHeader h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .carouselHeader > div {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
+}

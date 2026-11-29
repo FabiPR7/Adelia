@@ -6,6 +6,7 @@ import DiscoverySkeleton from '../components/DiscoverySkeleton'
 import DiscoveryTraitsFilter from '../components/DiscoveryTraitsFilter'
 import DiscoveryVenueKindFilter from '../components/DiscoveryVenueKindFilter'
 import { findFoodCategory, MAIN_FOOD_CATEGORIES, restaurantMatchesFoodCategory } from '../data/foodCategories'
+import { arrangeDiscovery } from '../utils/discoveryRotation'
 import LandingBusinessBand from '../components/LandingBusinessBand'
 import LandingFaq from '../components/LandingFaq'
 import LandingFriends from '../components/LandingFriends'
@@ -179,11 +180,12 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
       .filter((restaurant) => restaurantMatchesVenueKind(restaurant, venueKind))
       .filter((restaurant) => !activeFoodCategory || restaurantMatchesFoodCategory(restaurant, activeFoodCategory))
 
+    // Patrocinados arriba, en un orden que rota (y alguno sin patrocinar entre ellos).
     if (nearbyActive && userCoords) {
-      return sortRestaurantsByDistance(results, distancesKm)
+      return arrangeDiscovery(sortRestaurantsByDistance(results, distancesKm))
     }
 
-    return results
+    return arrangeDiscovery(results)
   }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, nearbyActive, userCoords, distancesKm])
 
   const { primary, secondary } = useMemo(

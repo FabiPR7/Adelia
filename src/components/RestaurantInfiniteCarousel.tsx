@@ -258,10 +258,11 @@ function RestaurantInfiniteCarousel({
         <div className={styles.group} ref={groupRef}>
           {renderGroup('a')}
         </div>
-        <div className={styles.group} aria-hidden="true">
+        {/* Copias para dar la vuelta: ni el lector de pantalla ni el tabulador entran en ellas. */}
+        <div className={styles.group} aria-hidden="true" inert>
           {renderGroup('b')}
         </div>
-        <div className={styles.group} aria-hidden="true">
+        <div className={styles.group} aria-hidden="true" inert>
           {renderGroup('c')}
         </div>
       </div>
