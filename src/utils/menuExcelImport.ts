@@ -433,7 +433,13 @@ export function parseMenuExcelBuffer(buffer: ArrayBuffer): MenuExcelParseResult 
   }
 }
 
+/** Una carta en Excel ocupa muy poco: un archivo mayor dejaba el navegador colgado al leerlo. */
+export const MAX_MENU_EXCEL_BYTES = 5 * 1024 * 1024
+
 export async function readMenuExcelFile(file: File): Promise<MenuExcelParseResult> {
+  if (file.size > MAX_MENU_EXCEL_BYTES) {
+    return { rows: [], validRows: [], errors: ['El archivo pesa demasiado (máximo 5 MB). Deja solo la hoja de la carta.'] }
+  }
   const buffer = await file.arrayBuffer()
   return parseMenuExcelBuffer(buffer)
 }

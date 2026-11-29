@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { DEFAULT_MENU_CURRENCY } from '../../data/menuCurrencies'
 import { getMenuAllergenIcon, getMenuAllergenLabel } from '../../data/menuAllergens'
 import { defaultMenuTemplate } from '../../data/menuTemplates'
-import { createCompanyMenuBoard, createCompanyMenuNodesBatch } from '../../services/companyMenu'
+import { createCompanyMenuBoard, createCompanyMenuNodesBatch, deleteCompanyMenuBoard } from '../../services/companyMenu'
 import { getFirestoreErrorMessage } from '../../services/firestore'
 import type { MenuNode } from '../../types'
 import {
@@ -129,6 +129,7 @@ function MenuExcelImportModal({
     setSaving(true)
     setError(null)
 
+    let createdBoardId: string | null = null
     try {
       let targetBoardId = boardId ?? null
 
@@ -139,6 +140,7 @@ function MenuExcelImportModal({
           sortOrder: existingBoardCount,
           template: defaultMenuTemplate(),
         })
+        createdBoardId = targetBoardId
       }
 
       if (!targetBoardId) {
@@ -157,6 +159,10 @@ function MenuExcelImportModal({
       resetFileState()
       onSuccess(targetBoardId)
     } catch (err) {
+      // Si los productos no entran, la carta nueva no se queda vacía colgada.
+      if (createdBoardId) {
+        await deleteCompanyMenuBoard(companyId, createdBoardId).catch(() => undefined)
+      }
       setError(getFirestoreErrorMessage(err))
     } finally {
       setSaving(false)

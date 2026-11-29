@@ -11,6 +11,23 @@ function timeToMinutes(time: string): number {
   return hours * 60 + minutes
 }
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/**
+ * Minuto del día en España: los horarios de la carta son los del local. Antes se usaba
+ * la hora del móvil del cliente (alguien de viaje veía «fuera de horario» sin serlo).
+ */
+function madridMinutes(at: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at)
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0)
+  return read('hour') * 60 + read('minute')
+}
+
 export function normalizeMenuCategoryAvailability(raw: unknown): MenuCategoryAvailability {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_MENU_CATEGORY_AVAILABILITY }
@@ -18,10 +35,11 @@ export function normalizeMenuCategoryAvailability(raw: unknown): MenuCategoryAva
 
   const value = raw as Partial<MenuCategoryAvailability>
 
+  // Solo horas «HH:MM» (antes se guardaba cualquier texto).
   return {
     enabled: Boolean(value.enabled),
-    start: typeof value.start === 'string' ? value.start : DEFAULT_MENU_CATEGORY_AVAILABILITY.start,
-    end: typeof value.end === 'string' ? value.end : DEFAULT_MENU_CATEGORY_AVAILABILITY.end,
+    start: typeof value.start === 'string' && HHMM.test(value.start) ? value.start : DEFAULT_MENU_CATEGORY_AVAILABILITY.start,
+    end: typeof value.end === 'string' && HHMM.test(value.end) ? value.end : DEFAULT_MENU_CATEGORY_AVAILABILITY.end,
   }
 }
 
@@ -33,7 +51,7 @@ export function isMenuCategoryAvailable(
     return true
   }
 
-  const nowMinutes = at.getHours() * 60 + at.getMinutes()
+  const nowMinutes = madridMinutes(at)
   const startMinutes = timeToMinutes(availability.start)
   const endMinutes = timeToMinutes(availability.end)
 
