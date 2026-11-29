@@ -61,8 +61,13 @@ function subscribe(listener: () => void) {
   }
 }
 
-export async function loadRestaurantCollection(city = '', force = false): Promise<RestaurantCollection | null> {
-  const wanted = city.trim()
+/**
+ * Sin ciudad se queda con la que ya había: la ficha lo pide solo para saber tus visitas
+ * y antes lo pedía «sin ciudad», con lo que al volver a Buscar «Tu mapa gastronómico»
+ * pasaba de tu ciudad a toda España.
+ */
+export async function loadRestaurantCollection(city?: string, force = false): Promise<RestaurantCollection | null> {
+  const wanted = city === undefined ? currentCity : city.trim()
   if (!force && current && currentCity === wanted && Date.now() - loadedAt < FRESH_MS) return current
   if (inFlight && currentCity === wanted && !force) return inFlight
 
