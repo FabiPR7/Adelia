@@ -16,6 +16,8 @@ interface RotatingRestaurantSpotlightProps {
   restaurants: PublicDiscoveryRestaurant[]
   metric?: SpotlightMetric
   intervalMs?: number
+  /** Por cuál empezar (para no enseñar el mismo que el destacado de al lado). */
+  startAt?: number
   onOpenRestaurant?: (restaurant: PublicDiscoveryRestaurant) => void
 }
 
@@ -23,14 +25,15 @@ function RotatingRestaurantSpotlight({
   title,
   restaurants,
   intervalMs = 3000,
+  startAt = 0,
   onOpenRestaurant,
 }: RotatingRestaurantSpotlightProps) {
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(startAt)
   const [fading, setFading] = useState(false)
 
   useEffect(() => {
-    setIndex(0)
-  }, [restaurants])
+    setIndex(startAt)
+  }, [restaurants, startAt])
 
   useEffect(() => {
     if (restaurants.length <= 1) {

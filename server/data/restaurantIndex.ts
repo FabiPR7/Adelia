@@ -75,6 +75,8 @@ export interface PublicDiscoveryRestaurantPayload {
   leagueChampion?: boolean
   /** Marco de la tarjeta que eligió el local en Compite. */
   cardFrame?: string
+  /** Asistencias de este mes y el anterior (para «Lo más pedido»). */
+  monthBookings?: number
   reservationMode: 'required' | 'optional' | 'none'
   /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
@@ -227,7 +229,7 @@ export interface DiscoveryPage {
 const BOOST_KM = 1
 
 function boostTier(item: PublicDiscoveryRestaurantPayload): number {
-  return discoveryBoostTier(item.prestigeLevel ? { level: item.prestigeLevel, top10: item.leagueTop10 === true, champion: item.leagueChampion === true, cardFrame: null } : undefined)
+  return discoveryBoostTier(item.prestigeLevel ? { level: item.prestigeLevel, top10: item.leagueTop10 === true, champion: item.leagueChampion === true, cardFrame: null, bookings: 0 } : undefined)
 }
 
 function sortDiscovery(
@@ -273,7 +275,7 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
       return {
         ...item,
         ...(featuredByPlan.has(item.id) ? { discoveryFeatured: true } : {}),
-        ...(boost ? { prestigeLevel: boost.level, leagueTop10: boost.top10, ...(boost.champion ? { leagueChampion: true } : {}), ...(boost.cardFrame ? { cardFrame: boost.cardFrame } : {}) } : {}),
+        ...(boost ? { prestigeLevel: boost.level, leagueTop10: boost.top10, ...(boost.champion ? { leagueChampion: true } : {}), ...(boost.cardFrame ? { cardFrame: boost.cardFrame } : {}), ...(boost.bookings > 0 ? { monthBookings: boost.bookings } : {}) } : {}),
       }
     })
 

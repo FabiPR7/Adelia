@@ -82,6 +82,7 @@ export function mapApiRestaurant(raw: Record<string, unknown>): PublicDiscoveryR
     reviewCount: typeof raw.reviewCount === 'number' ? raw.reviewCount : 0,
     reviewRatingSum: typeof raw.reviewRatingSum === 'number' ? raw.reviewRatingSum : 0,
     reviewAdelinas: typeof raw.reviewAdelinas === 'number' ? raw.reviewAdelinas : 0,
+    ...(typeof raw.monthBookings === 'number' && raw.monthBookings > 0 ? { monthBookings: raw.monthBookings } : {}),
     discoveryFeatured: raw.discoveryFeatured === true,
     ...(typeof raw.prestigeLevel === 'number' ? { prestigeLevel: raw.prestigeLevel } : {}),
     ...(raw.leagueTop10 === true ? { leagueTop10: true } : {}),

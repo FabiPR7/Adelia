@@ -609,6 +609,8 @@ export interface DiscoveryBoost {
   champion: boolean
   /** Marco que eligió el local (ya validado: el de campeón solo si lo es). */
   cardFrame: CardFrameId | null
+  /** Asistencias que cuentan (las de la liga «Más reservas») este mes y el anterior: para «Lo más pedido». */
+  bookings: number
 }
 
 let boostCache: { at: number; promise: Promise<Map<string, DiscoveryBoost>> } | null = null
@@ -619,7 +621,7 @@ async function loadDiscoveryBoosts(): Promise<Map<string, DiscoveryBoost>> {
   const boosts = new Map<string, DiscoveryBoost>()
   const cities = new Set<string>()
   for (const restaurant of data.restaurants.values()) {
-    boosts.set(restaurant.companyId, { level: restaurant.level, top10: false, champion: false, cardFrame: null })
+    boosts.set(restaurant.companyId, { level: restaurant.level, top10: false, champion: false, cardFrame: null, bookings: 0 })
     if (restaurant.municipalityKey) cities.add(restaurant.municipalityKey)
   }
   const previous = previousMonthKey(month)
@@ -632,6 +634,12 @@ async function loadDiscoveryBoosts(): Promise<Map<string, DiscoveryBoost>> {
         if (key === previous && board.id === 'reservations' && board.entries.length >= CHAMPION_MIN_RESTAURANTS) {
           const boost = boosts.get(board.entries[0].companyId)
           if (boost) boost.champion = true
+        }
+        if (board.id === 'reservations') {
+          for (const entry of board.entries) {
+            const boost = boosts.get(entry.companyId)
+            if (boost) boost.bookings += entry.score
+          }
         }
         for (const entry of board.entries) {
           if (entry.rank > 10) break

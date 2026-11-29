@@ -38,6 +38,8 @@ export interface PublicDiscoveryRestaurant {
   leagueChampion?: boolean
   /** Marco de la tarjeta que eligió el local en Compite. */
   cardFrame?: string
+  /** Asistencias de este mes y el anterior (para «Lo más pedido»). */
+  monthBookings?: number
   reservationMode: import('../data/companyReservationMode').CompanyReservationMode
   /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
@@ -335,14 +337,22 @@ export function collectDiscoveryZones(restaurants: PublicDiscoveryRestaurant[]):
   return [...zones].sort((left, right) => left.localeCompare(right, 'es'))
 }
 
-export function sortRestaurantsByReviewAdelinas(
+/**
+ * «Lo más pedido»: los que más asistencias tienen este mes y el anterior (las que cuentan
+ * en la liga). Antes se ordenaba por Adelinas de reseñas y solía salir lo mismo que en
+ * «Mejor valorados». Solo los que tienen alguna.
+ */
+export function sortRestaurantsByBookings(
   restaurants: PublicDiscoveryRestaurant[],
 ): PublicDiscoveryRestaurant[] {
-  return [...restaurants].sort(
-    (left, right) => getDiscoveryReviewAdelinas(right) - getDiscoveryReviewAdelinas(left)
-      || getDiscoveryAverageRating(right) - getDiscoveryAverageRating(left),
-  )
+  return restaurants
+    .filter((restaurant) => (restaurant.monthBookings ?? 0) > 0)
+    .sort((left, right) => (right.monthBookings ?? 0) - (left.monthBookings ?? 0)
+      || getDiscoveryAverageRating(right) - getDiscoveryAverageRating(left))
 }
+
+/** «Mejor valorados»: con al menos 3 reseñas (un 5 con una sola reseña no es «el mejor»). */
+export const TOP_RATED_MIN_REVIEWS = 3
 
 export function sortRestaurantsByReviewRating(
   restaurants: PublicDiscoveryRestaurant[],

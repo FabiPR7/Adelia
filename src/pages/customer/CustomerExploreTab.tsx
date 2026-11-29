@@ -22,9 +22,10 @@ import {
   filterDiscoveryRestaurants,
   restaurantHasMapPin,
   restaurantMatchesVenueKind,
+  sortRestaurantsByBookings,
   sortRestaurantsByDistance,
-  sortRestaurantsByReviewAdelinas,
   sortRestaurantsByReviewRating,
+  TOP_RATED_MIN_REVIEWS,
   splitRestaurantsForCarousels,
   type PublicDiscoveryRestaurant,
 } from '../../utils/publicDiscovery'
@@ -261,14 +262,17 @@ function CustomerExploreTab() {
     [local],
   )
   const mostReserved = useMemo(
-    () => sortRestaurantsByReviewAdelinas(spotlightPool).slice(0, 8),
+    () => sortRestaurantsByBookings(spotlightPool).slice(0, 8),
     [spotlightPool],
   )
 
-  const topRated = useMemo(
-    () => sortRestaurantsByReviewRating(spotlightPool).slice(0, 8),
-    [spotlightPool],
-  )
+  const topRated = useMemo(() => {
+    const list = sortRestaurantsByReviewRating(spotlightPool.filter((restaurant) => restaurant.reviewCount >= TOP_RATED_MIN_REVIEWS)).slice(0, 8)
+    // Si el único es el mismo que en «Lo más pedido», un solo destacado (no el mismo dos veces).
+    return list.length === 1 && mostReserved.length === 1 && list[0].id === mostReserved[0].id ? [] : list
+  }, [spotlightPool, mostReserved])
+  // Si los dos empiezan por el mismo local, el segundo empieza por el siguiente.
+  const topRatedStart = topRated.length > 1 && topRated[0]?.id === mostReserved[0]?.id ? 1 : 0
 
   // La ciudad escrita a mano, con mayúscula («logroño» → «Logroño»).
   const typedCity = appliedCity ? appliedCity.charAt(0).toUpperCase() + appliedCity.slice(1) : ''
@@ -469,7 +473,8 @@ function CustomerExploreTab() {
               />
             </section>
 
-            <section className={styles.spotlightSection} aria-label="Trending y top valorados">
+            {mostReserved.length > 0 && topRated.length > 0 ? (
+            <section className={styles.spotlightSection} aria-label="Lo más pedido y mejor valorados">
               <div className={styles.spotlightEnd}>
                 <RotatingRestaurantSpotlight
                   title="Lo más pedido"
@@ -491,10 +496,22 @@ function CustomerExploreTab() {
                 <RotatingRestaurantSpotlight
                   title="Mejor valorados"
                   restaurants={topRated}
+                  startAt={topRatedStart}
+                  intervalMs={3400}
                   onOpenRestaurant={openFrom(topRated)}
                 />
               </div>
             </section>
+            ) : mostReserved.length > 0 || topRated.length > 0 ? (
+              // Solo hay uno de los dos (pocos locales con reservas o reseñas): sin el puente.
+              <section className={styles.spotlightSingle}>
+                <RotatingRestaurantSpotlight
+                  title={mostReserved.length > 0 ? 'Lo más pedido' : 'Mejor valorados'}
+                  restaurants={mostReserved.length > 0 ? mostReserved : topRated}
+                  onOpenRestaurant={openFrom(mostReserved.length > 0 ? mostReserved : topRated)}
+                />
+              </section>
+            ) : null}
 
             {secondary.length > 0 ? (
               <section className={styles.carouselSection}>
