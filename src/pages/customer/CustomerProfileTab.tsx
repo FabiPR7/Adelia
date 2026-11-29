@@ -238,7 +238,7 @@ function CustomerProfileTab() {
           </div>
           {claimedPromotions.length === 0 && reviews.length === 0 && productClaims.length === 0 ? (
             <div className={styles.emptyFavorites}>
-              <p>Tus canjes y reseñas aparecen aquí, fuera del documento de perfil.</p>
+              <p>Aquí verás tus premios canjeados, tus reseñas y tus consumos.</p>
               <Link to="/app/promociones">Ver promociones</Link>
             </div>
           ) : (
@@ -251,24 +251,35 @@ function CustomerProfileTab() {
               ))}
               {reviews.slice(0, 4).map((review) => (
                 <li key={review.id} className={styles.activityItem}>
-                  <strong>{review.companyName}</strong>
+                  {/* La reseña lleva a su restaurante (antes no se podía tocar). */}
+                  {review.companySlug ? (
+                    <Link to={`/reservar/${review.companySlug}`} className={styles.activityLink}>
+                      <strong>{review.companyName}</strong>
+                    </Link>
+                  ) : (
+                    <strong>{review.companyName}</strong>
+                  )}
                   <span>
-                    {review.rating} Adelinas
+                    {review.rating} {review.rating === 1 ? 'Adelina' : 'Adelinas'}
                     {review.commentExcerpt ? ` · ${cleanReviewExcerpt(review.commentExcerpt)}` : ''}
                   </span>
                 </li>
               ))}
-              {productClaims.slice(0, 4).map((claim) => (
-                <li key={claim.id} className={styles.activityItem}>
-                  <strong>Consumo verificado</strong>
-                  <span>
-                    {(claim.totalCents / 100).toLocaleString('es-ES', {
-                      style: 'currency',
-                      currency: 'EUR',
-                    })}
-                  </span>
-                </li>
-              ))}
+              {productClaims.slice(0, 4).map((claim) => {
+                // Dónde fue (antes solo «Consumo verificado» y el importe).
+                const place = restaurants.find((restaurant) => restaurant.id === claim.companyId)?.name
+                return (
+                  <li key={claim.id} className={styles.activityItem}>
+                    <strong>{place ? `Consumo en ${place}` : 'Consumo verificado'}</strong>
+                    <span>
+                      {(claim.totalCents / 100).toLocaleString('es-ES', {
+                        style: 'currency',
+                        currency: 'EUR',
+                      })}
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>

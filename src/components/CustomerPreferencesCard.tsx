@@ -71,7 +71,7 @@ function CustomerPreferencesCard({ birthday, hideFromRanking, hideVisitsFromFrie
       <div className={styles.row}>
         <div>
           <p className={styles.label}>🎂 Tu cumpleaños</p>
-          <p className={styles.hint}>Solo el día y el mes, para felicitarte ese día. No se enseña a nadie.</p>
+          <p className={styles.hint}>Solo día y mes, para felicitarte. No lo ve nadie.</p>
         </div>
         <div className={styles.birthday}>
           <select
@@ -105,10 +105,7 @@ function CustomerPreferencesCard({ birthday, hideFromRanking, hideVisitsFromFrie
       <label className={styles.row}>
         <div>
           <p className={styles.label}>🏆 Salir en los rankings</p>
-          <p className={styles.hint}>
-            Si lo quitas, los demás no te verán en los rankings. Tú sigues sumando XP y viendo tu puesto, y tus
-            amigos te siguen viendo.
-          </p>
+          <p className={styles.hint}>Si lo quitas, solo tus amigos te verán en ellos.</p>
         </div>
         <input
           type="checkbox"
@@ -122,10 +119,7 @@ function CustomerPreferencesCard({ birthday, hideFromRanking, hideVisitsFromFrie
       <label className={styles.row}>
         <div>
           <p className={styles.label}>👥 Que tus amigos vean dónde has ido</p>
-          <p className={styles.hint}>
-            Tus amigos de Adelia ven en Buscar los restaurantes donde has estado («Tus amigos han ido»). Si lo
-            quitas, dejas de salir ahí.
-          </p>
+          <p className={styles.hint}>Sales en «Tus amigos han ido» de Buscar.</p>
         </div>
         <input
           type="checkbox"

@@ -322,6 +322,16 @@
   color: var(--color-brown);
 }
 
+.activityLink {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+.activityLink:hover strong,
+.activityLink:focus-visible strong {
+  text-decoration: underline;
+}
+
 .activityItem span {
   font-size: 0.72rem;
   color: var(--color-text-muted);
