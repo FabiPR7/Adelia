@@ -38,7 +38,7 @@ import { getGamificationLevelByNumber } from '../data/gamificationLevels'
 import type { Reservation } from '../types'
 import type { ClaimedPromotionRecord } from '../types/gamification'
 import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
-import { buildVerifiedReservationCounts, getWeekKey } from '../utils/gamificationProgress'
+import { buildVerifiedReservationCounts, getMonthKey, getWeekKey } from '../utils/gamificationProgress'
 import { mergeTokenCredits, seasonPackGrantKey, type InventoryGrant } from '../data/inventoryItems'
 import { buildPendingReservationCounts } from '../utils/promotionReservationProgress'
 import { resolvePromotionHighlight } from '../utils/promotionOffer'
@@ -196,7 +196,7 @@ export function CustomerGamificationProvider({ children }: { children: ReactNode
 
   const hydrated = Boolean(isCustomer && inCustomerApp && user?.uid && profile)
   const weekKey = gamification.state.weekKey || getWeekKey()
-  const monthKey = gamification.state.monthKey || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+  const monthKey = gamification.state.monthKey || getMonthKey()
 
   useEffect(() => {
     if (!hydrated || !user?.uid || !profile) {
@@ -620,7 +620,7 @@ export function CustomerGamificationProvider({ children }: { children: ReactNode
     const grantKey = seasonPackGrantKey(
       pack,
       gamification.state.weekKey || getWeekKey(),
-      gamification.state.monthKey || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
+      gamification.state.monthKey || getMonthKey(),
     )
     itemReceiveCelebration.enqueueGrants(result.grants, grantKey)
     await refreshProfile()

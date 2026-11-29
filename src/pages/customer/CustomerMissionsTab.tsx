@@ -24,22 +24,28 @@ import {
 import SeasonPackModal from '../../components/SeasonPackModal'
 import InventoryItemCard from '../../components/InventoryItemCard'
 import type { SeasonPackKind } from '../../data/inventoryItems'
-import { isAlmostDone, missionAction, remainingLabel } from '../../utils/missionNudges'
+import { isAlmostDone, missionAction, nextWeekStart, remainingLabel } from '../../utils/missionNudges'
+import { madridDateTime, madridYmd } from '../../utils/madridDateTime'
 import { achievementGlyphFor } from '../../data/achievementGlyphs'
 import { getLevelRankingStripTheme } from '../../utils/levelRankingStripThemes'
 import styles from './CustomerMissionsTab.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 import { formatNumber } from '../../utils/formatNumber'
 
-/** Cuánto falta para que se renueven (semana: domingo a medianoche; mes: fin de mes). */
+/**
+ * Cuánto falta para que se renueven (semana: lunes a las 00:00; mes: día 1), con la hora
+ * de España, que es la que usa el servidor (antes la del móvil).
+ */
 function resetLabel(cadence: 'weekly' | 'monthly', now = new Date()): string {
-  const end = new Date(now)
+  let end: Date
   if (cadence === 'weekly') {
-    end.setDate(end.getDate() + (7 - (end.getDay() || 7)) + 1)
+    end = nextWeekStart(now)
   } else {
-    end.setMonth(end.getMonth() + 1, 1)
+    const [year, month] = madridYmd(now).split('-').map(Number)
+    const nextYear = month === 12 ? year + 1 : year
+    const nextMonth = month === 12 ? 1 : month + 1
+    end = madridDateTime(`${nextYear}-${String(nextMonth).padStart(2, '0')}-01`, '00:00')
   }
-  end.setHours(0, 0, 0, 0)
   const minutes = Math.max(0, Math.round((end.getTime() - now.getTime()) / 60_000))
   const days = Math.floor(minutes / 1440)
   const hours = Math.floor((minutes % 1440) / 60)
@@ -523,9 +529,7 @@ function CustomerMissionsTab() {
         <div>
           <h2>Bonus de temporada</h2>
           <p>
-            Pulsa para ver las cartas de esta semana y este mes.
-            Completa {WEEKLY_BONUS_TARGET} de {WEEKLY_MISSION_SLOT_COUNT} y suma +{WEEKLY_MISSION_BONUS_XP} XP;
-            las cartas se reclaman aquí.
+            Completa {WEEKLY_BONUS_TARGET} de {WEEKLY_MISSION_SLOT_COUNT} misiones de la semana: +{WEEKLY_MISSION_BONUS_XP} XP y cartas.
           </p>
         </div>
         <div className={styles.bonusMeter}>

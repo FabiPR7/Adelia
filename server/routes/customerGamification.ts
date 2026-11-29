@@ -451,8 +451,9 @@ function stableJson(value: unknown): string {
 }
 
 function evaluationKey(clientKey: string, storedState: unknown): string {
+  // Semana y mes de España (antes el mes era el del servidor, en UTC).
   const now = new Date()
-  const period = `${getWeekKey(now)}|${now.getFullYear()}-${now.getMonth() + 1}`
+  const period = `${getWeekKey(now)}|${getMonthKey(now)}`
   return createHash('sha1').update(`${clientKey}|${period}|${stableJson(storedState ?? {})}`).digest('hex')
 }
 

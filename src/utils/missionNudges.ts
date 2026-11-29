@@ -1,4 +1,5 @@
 import type { MissionProgress } from '../types/gamification'
+import { madridDateTime, madridWeekday, madridYmd } from './madridDateTime'
 
 export interface MissionAction {
   label: string
@@ -60,12 +61,17 @@ export function missionsFedByReservation(pending: MissionProgress[]): MissionPro
   return pending.filter((item) => /reserva|mesa_/.test(item.mission.id))
 }
 
-/** El lunes a las 00:00 (hora local) en que empieza la semana de misiones. */
+/**
+ * El lunes a las 00:00 de España en que empieza la próxima semana de misiones (la que
+ * cuenta el servidor). Antes con la hora del móvil: fuera de España, el «Termina en»
+ * no cuadraba.
+ */
 export function nextWeekStart(now = new Date()): Date {
-  const next = new Date(now)
-  next.setHours(0, 0, 0, 0)
-  next.setDate(next.getDate() + (8 - (next.getDay() || 7)))
-  return next
+  const [year, month, day] = madridYmd(now).split('-').map(Number)
+  const daysToMonday = 8 - (madridWeekday(now) || 7)
+  const monday = new Date(Date.UTC(year, month - 1, day + daysToMonday))
+  const ymd = `${monday.getUTCFullYear()}-${String(monday.getUTCMonth() + 1).padStart(2, '0')}-${String(monday.getUTCDate()).padStart(2, '0')}`
+  return madridDateTime(ymd, '00:00')
 }
 
 export function weekTimeLeftLabel(now = new Date()): string {

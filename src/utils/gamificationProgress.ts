@@ -4,14 +4,21 @@ import { GAMIFICATION_LEVELS } from '../data/gamificationLevels'
 import type { GamificationLevel } from '../types/gamification'
 import type { Reservation } from '../types'
 import { countsForPromotionProgress } from './reservationPromotionEligibility'
+import { madridYmd } from './madridDateTime'
 
+/** Semana ISO del día de España (igual que el servidor; antes con el día del móvil). */
 export function getWeekKey(date = new Date()): string {
-  const start = new Date(date)
-  start.setHours(0, 0, 0, 0)
-  start.setDate(start.getDate() + 4 - (start.getDay() || 7))
-  const yearStart = new Date(start.getFullYear(), 0, 1)
+  const [year, month, day] = madridYmd(date).split('-').map(Number)
+  const start = new Date(Date.UTC(year, month - 1, day))
+  start.setUTCDate(start.getUTCDate() + 4 - (start.getUTCDay() || 7))
+  const yearStart = new Date(Date.UTC(start.getUTCFullYear(), 0, 1))
   const week = Math.ceil((((start.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
-  return `${start.getFullYear()}-W${String(week).padStart(2, '0')}`
+  return `${start.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
+}
+
+/** Mes de España, «2026-11». */
+export function getMonthKey(date = new Date()): string {
+  return madridYmd(date).slice(0, 7)
 }
 
 /** Visitas que cuentan por local (reservas confirmadas que valen para promos). */
