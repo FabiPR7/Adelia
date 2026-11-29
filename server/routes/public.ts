@@ -14,6 +14,7 @@ import {
 import { defaultSchedule, companyAcceptsReservations, parseCompanyReservationMode } from '../utils.ts'
 import {
   createDepositPaymentIntent,
+  releaseUnusedDepositPaymentIntent,
   verifyDepositPaymentIntent,
   previewDepositCancellation,
   processReservationDepositOnCancel,
@@ -741,9 +742,10 @@ router.get('/:slug/availability', async (req: Request<Record<string, string>>, r
     // reserva final está protegida por transacción (devuelve 409 si el hueco
     // se ocupó mientras tanto), así que unos segundos de desfase son seguros.
     allowPublicCache(res, 15)
+    // Solo las horas y mesas libres: antes también iba la lista de reservas del día
+    // (con sus ids), que nadie usa y no tiene por qué ser pública.
     res.json({
       date: dateParam,
-      reservations,
       slots: slots.map((slot) => ({
         ...slot,
         promoReason: promotion && slot.freeTableIds.length > 0
@@ -766,6 +768,25 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
     if (!record) {
       res.status(404).json({ error: 'Restaurante no encontrado.' })
       return
+    }
+
+    // Si la reserva no sale (cualquier error de aquí abajo), la fianza ya autorizada en
+    // la tarjeta se anula antes de contestar: antes se quedaba retenida hasta 7 días.
+    const heldDepositId = typeof req.body?.depositPaymentIntentId === 'string' ? req.body.depositPaymentIntentId.trim() : ''
+    const heldDepositAccount = typeof record.data.stripeAccountId === 'string' ? record.data.stripeAccountId : ''
+    if (heldDepositId && heldDepositAccount) {
+      const sendJson = res.json.bind(res)
+      res.json = ((body: unknown) => {
+        if (res.statusCode < 400) return sendJson(body)
+        void releaseUnusedDepositPaymentIntent({
+          paymentIntentId: heldDepositId,
+          connectedAccountId: heldDepositAccount,
+          companyId: record.id,
+        })
+          .catch((releaseError) => console.error('Release unused deposit error:', releaseError))
+          .finally(() => sendJson(body))
+        return res
+      }) as typeof res.json
     }
 
     if (!companyAcceptsReservations(record.data.reservationMode ?? record.public.reservationMode)) {

@@ -1015,3 +1015,14 @@
   font-weight: 600;
   color: var(--color-error);
 }
+
+.inlineRetry {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

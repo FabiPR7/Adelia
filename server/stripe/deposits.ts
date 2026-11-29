@@ -196,6 +196,36 @@ export async function createDepositPaymentIntent(input: {
   }
 }
 
+/**
+ * La web autoriza la fianza en la tarjeta ANTES de pedir la reserva. Si la reserva no
+ * se crea (la mesa se ocupó, la promo ya no vale, un dato mal…), la retención se
+ * quedaba en la tarjeta hasta 7 días. Se anula, salvo que ya respalde una reserva.
+ */
+export async function releaseUnusedDepositPaymentIntent(input: {
+  paymentIntentId: string
+  connectedAccountId: string
+  companyId: string
+}): Promise<boolean> {
+  if (!/^pi_[A-Za-z0-9]{6,}$/.test(input.paymentIntentId)) return false
+  const used = await adminDb
+    .collection('reservations')
+    .where('depositPaymentIntentId', '==', input.paymentIntentId)
+    .limit(1)
+    .get()
+  if (!used.empty) return false
+  const stripe = createStripeClient()
+  const paymentIntent = await stripe.paymentIntents.retrieve(
+    input.paymentIntentId,
+    {},
+    { stripeAccount: input.connectedAccountId },
+  )
+  if (paymentIntent.metadata.companyId !== input.companyId || paymentIntent.status !== 'requires_capture') {
+    return false
+  }
+  await stripe.paymentIntents.cancel(input.paymentIntentId, {}, { stripeAccount: input.connectedAccountId })
+  return true
+}
+
 export async function verifyDepositPaymentIntent(input: {
   paymentIntentId: string
   connectedAccountId: string

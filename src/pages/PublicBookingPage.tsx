@@ -140,6 +140,8 @@ function PublicBookingPage() {
     cancellationHours: number | null
   } | null>(null)
   const depositPaymentRef = useRef<ReservationDepositPaymentHandle>(null)
+  // Si la reserva falla, el servidor anula la fianza ya autorizada: hay que pedir otra.
+  const [depositAttempt, setDepositAttempt] = useState(0)
 
   const promoId = searchParams.get('promo')
   // «Comer ahora»: llega con ?ahora=HH:MM&pax=N&mesas=a,b (hoy, mesa libre ya elegida).
@@ -232,7 +234,7 @@ function PublicBookingPage() {
     // Solo lo que afecta a la fianza: con el objeto company entero se pedía dos veces
     // (al recargar sus datos) y el formulario se quedaba con un pago ya anulado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, company?.id, depositCents, bookingRules.depositsReady, slug, pax, useDepositPass, selectedDate, selectedTime])
+  }, [step, company?.id, depositCents, bookingRules.depositsReady, slug, pax, useDepositPass, selectedDate, selectedTime, depositAttempt])
 
   useEffect(() => {
     let cancelled = false
@@ -670,6 +672,7 @@ function PublicBookingPage() {
 
     setIsSubmitting(true)
     setError(null)
+    let depositAuthorized = false
 
     try {
       if (depositRequired) {
@@ -689,6 +692,7 @@ function PublicBookingPage() {
         }
 
         await depositPaymentRef.current?.confirmDeposit()
+        depositAuthorized = true
       }
 
       const booking = await createPublicReservation(slug, {
@@ -756,6 +760,8 @@ function PublicBookingPage() {
       await loadAvailability()
     } catch (err) {
       setError(friendlyErrorMessage(err, 'No se pudo crear la reserva.'))
+      // Solo si la tarjeta ya se autorizó (si falló la tarjeta, se reintenta con la misma).
+      if (depositAuthorized) setDepositAttempt((attempt) => attempt + 1)
     } finally {
       setIsSubmitting(false)
     }
@@ -1218,7 +1224,18 @@ function PublicBookingPage() {
                     ) : null}
 
                     {depositPaymentError ? (
-                      <p className={styles.error}>{depositPaymentError}</p>
+                      <p className={styles.error}>
+                        {depositPaymentError}
+                        {/* No se pudo preparar: antes no había forma de volver a intentarlo. */}
+                        {!depositIntent && !depositLoading ? (
+                          <>
+                            {' '}
+                            <button type="button" className={styles.inlineRetry} onClick={() => setDepositAttempt((attempt) => attempt + 1)}>
+                              Reintentar
+                            </button>
+                          </>
+                        ) : null}
+                      </p>
                     ) : null}
 
                     {depositRequired
@@ -1252,7 +1269,7 @@ function PublicBookingPage() {
                     <button
                       type="submit"
                       className={styles.primaryButton}
-                      disabled={isSubmitting || depositUnavailable || depositLoading}
+                      disabled={isSubmitting || depositUnavailable || depositLoading || (depositRequired && !depositIntent?.clientSecret)}
                     >
                       {isSubmitting ? (
                         <span className={styles.submittingLabel}>
