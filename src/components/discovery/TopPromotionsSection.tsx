@@ -5,6 +5,8 @@ import { fetchPublicPromotions, type PublicPromotion } from '../../services/publ
 import { getPromotionHeroUrl, promotionTypeLabel } from '../promotions/promoAppDisplay'
 import styles from './TopPromotionsSection.module.css'
 import { formatNumber } from '../../utils/formatNumber'
+import { buildPromotionOpenHref } from '../../utils/promotionBooking'
+import { useAuth } from '../../context/AuthContext'
 
 const MAX = 6
 
@@ -13,6 +15,8 @@ const MAX = 6
  * salían las de toda España y arriba podía haber una de otra ciudad.
  */
 function TopPromotionsSection({ preferCompanyIds }: { preferCompanyIds?: string[] } = {}) {
+  const { profile } = useAuth()
+  const isCustomer = profile?.role === 'customer'
   const [promotions, setPromotions] = useState<PublicPromotion[] | null>(null)
 
   useEffect(() => {
@@ -54,7 +58,7 @@ function TopPromotionsSection({ preferCompanyIds }: { preferCompanyIds?: string[
           return (
             <li key={promotion.id}>
               <Link
-                to={`/reservar/${promotion.companySlug}/promo/${promotion.id}`}
+                to={buildPromotionOpenHref(promotion, isCustomer)}
                 className={`${styles.card} ${index === 0 ? styles.cardTop : ''}`}
               >
                 <span className={styles.media}>
