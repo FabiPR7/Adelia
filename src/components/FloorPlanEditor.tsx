@@ -106,7 +106,7 @@ const FLOOR_STYLE_CLASSES: Record<FloorStyleId, string> = {
 
 type PaletteTab = FloorPlanPaletteCategoryId | 'floors'
 
-const FLOOR_TAB_HINT = 'Elige el suelo del salón. Si subes una foto de fondo, el suelo se oculta.'
+const FLOOR_TAB_HINT = 'Elige el suelo del salón.'
 
 function clampPercent(value: number, min = 0, max = 98) {
   return Math.min(max, Math.max(min, value))
@@ -667,9 +667,13 @@ function FloorPlanEditor({ tables, floorPlan, onChange, embedded = false, readOn
     }
 
     if (drag.type === 'element') {
+      // Que no se salga del lienzo por la derecha ni por abajo (antes un objeto grande podía).
+      const element = syncedPlan.elements.find((item) => item.id === drag.elementId)
+      const maxX = Math.max(0, 100 - (element?.width ?? 5))
+      const maxY = Math.max(0, 100 - (element?.height ?? 5))
       updateElement(drag.elementId, {
-        x: clampPercent(pointer.x - drag.offsetX, 0, 95),
-        y: clampPercent(pointer.y - drag.offsetY, 0, 95),
+        x: clampPercent(pointer.x - drag.offsetX, 0, maxX),
+        y: clampPercent(pointer.y - drag.offsetY, 0, maxY),
       })
       return
     }

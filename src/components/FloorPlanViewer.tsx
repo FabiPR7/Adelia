@@ -226,12 +226,16 @@ function FloorPlanViewer({
       }
     }
 
+    const blockSafariGesture = (event: Event) => event.preventDefault()
+
     container.addEventListener('touchmove', blockBrowserGestures, { passive: false })
-    container.addEventListener('gesturestart', (event) => event.preventDefault())
-    container.addEventListener('gesturechange', (event) => event.preventDefault())
+    container.addEventListener('gesturestart', blockSafariGesture)
+    container.addEventListener('gesturechange', blockSafariGesture)
 
     return () => {
       container.removeEventListener('touchmove', blockBrowserGestures)
+      container.removeEventListener('gesturestart', blockSafariGesture)
+      container.removeEventListener('gesturechange', blockSafariGesture)
     }
   }, [])
 
