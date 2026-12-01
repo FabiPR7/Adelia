@@ -43,7 +43,19 @@ function cachedPublicGet<T>(key: string, loader: () => Promise<T>): Promise<T> {
 }
 
 /** Tras escribir, editar o borrar tu reseña: que la ficha pida de nuevo las reseñas. */
+/**
+ * La respuesta de reseñas se guarda 60 s en la red (CDN y móvil). Tras escribir,
+ * editar o borrar una reseña se pide con una marca nueva para saltarse esa copia
+ * y ver el cambio al momento.
+ */
+const reviewsFreshAt = new Map<string, number>()
+function reviewsFreshParam(slug: string): string | null {
+  const at = reviewsFreshAt.get(slug)
+  return at && Date.now() - at < 120_000 ? String(at) : null
+}
+
 export function invalidatePublicReviews(slug: string): void {
+  reviewsFreshAt.set(slug, Date.now())
   for (const key of [...publicGetCache.keys()]) {
     if (key === `reviews:${slug}` || key.startsWith(`reviews:${slug}:`)) publicGetCache.delete(key)
   }
@@ -428,6 +440,8 @@ export async function fetchPublicReviewsPage(
   if (options.before) params.set('before', options.before)
   if (options.rating) params.set('rating', String(options.rating))
   return cachedPublicGet(`reviews:${slug}:${params.toString()}`, async () => {
+    const fresh = reviewsFreshParam(slug)
+    if (fresh) params.set('fresh', fresh)
     const response = await fetch(`${API_BASE}/api/public/booking/${encodeURIComponent(slug)}/reviews?${params.toString()}`)
     if (!response.ok) {
       const payload = (await response.json().catch(() => ({}))) as { error?: string }
