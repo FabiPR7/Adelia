@@ -4,7 +4,7 @@ import { adminDb } from '../firebase-admin.ts'
 import { readGamificationFromDocs, userGamificationRef, writeGamification } from '../data/userGamification.ts'
 import { findCustomerUidByEmail, resolveCustomerUidForReservation } from '../notifications/service.ts'
 import { consumeInventoryItem, inventoryQty, numberRecord } from './inventory.ts'
-import { CANCEL_SHIELD_ITEM_ID, EXTRA_PAX_ITEM_ID } from './inventoryItems.ts'
+import { CANCEL_SHIELD_ITEM_ID, DEPOSIT_PASS_ITEM_ID, EXTRA_PAX_ITEM_ID } from './inventoryItems.ts'
 import { cancellationPenaltyRates, promoLockStrikes } from './penaltyConfig.ts'
 
 export const PROMO_LOCK_BOOKING_MESSAGE =
@@ -350,19 +350,24 @@ export async function applyReservationCancellationPenalty(
     }
 
     // Con 24 h o más de antelación es gratis: ni XP, ni aviso, ni se gasta el
-    // Escudo de Mesa, y la Invitación extra que usó en la reserva se le devuelve.
+    // Escudo de Mesa, y las cartas que usó en la reserva (Invitación extra,
+    // Salvoconducto) se le devuelven.
     if (reservationData.cancelledBy === 'client' && isFreeCancellation(reservationData)) {
       const result = freeCancellationResult(state)
-      if (reservationData.usedExtraPax === true && reservationData.extraPaxRefunded !== true) {
+      const refundExtraPax = reservationData.usedExtraPax === true && reservationData.extraPaxRefunded !== true
+      const refundDepositPass = reservationData.usedDepositPass === true && reservationData.depositPassRefunded !== true
+      if (refundExtraPax || refundDepositPass) {
         const inventory = { ...numberRecord(state.inventory) }
-        inventory[EXTRA_PAX_ITEM_ID] = (inventory[EXTRA_PAX_ITEM_ID] ?? 0) + 1
+        if (refundExtraPax) inventory[EXTRA_PAX_ITEM_ID] = (inventory[EXTRA_PAX_ITEM_ID] ?? 0) + 1
+        if (refundDepositPass) inventory[DEPOSIT_PASS_ITEM_ID] = (inventory[DEPOSIT_PASS_ITEM_ID] ?? 0) + 1
         writeGamification(transaction, userId, { ...state, inventory })
       }
       if (reservationSnap.exists) {
         transaction.update(reservationRef, {
           xpPenalty: result,
           xpPenaltyAppliedAt: Timestamp.now(),
-          ...(reservationData.usedExtraPax === true ? { extraPaxRefunded: true } : {}),
+          ...(refundExtraPax ? { extraPaxRefunded: true } : {}),
+          ...(refundDepositPass ? { depositPassRefunded: true } : {}),
         })
       }
       return result

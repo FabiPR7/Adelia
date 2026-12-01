@@ -1132,6 +1132,10 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
       // Para devolver la carta si cancela con 24 h o más de antelación.
       reservationData.usedExtraPax = true
     }
+    if (customer && skipDeposit) {
+      // Igual con el Salvoconducto: se devuelve si cancela con tiempo.
+      reservationData.usedDepositPass = true
+    }
 
     let consumedInventory: Record<string, number> | null = null
 

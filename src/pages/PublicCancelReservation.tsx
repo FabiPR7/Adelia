@@ -228,7 +228,7 @@ function PublicCancelReservation() {
               {cancelPreview?.xpPenalty?.free ? (
                 <p className={styles.xpPenaltyHint}>
                   Cancelas con {cancelPreview?.freeCancelHours ?? 24} h o más de antelación: es gratis. No pierdes puntos, no cuenta como
-                  aviso y, si usaste una Invitación extra, te la devolvemos.
+                  aviso y las cartas que usaste (Invitación extra o Salvoconducto) te las devolvemos.
                 </p>
               ) : cancelPreview?.xpPenalty && !useShield ? (
                 <p className={styles.xpPenaltyWarning}>
