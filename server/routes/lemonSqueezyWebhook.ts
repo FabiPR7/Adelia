@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Request, Response } from 'express'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
-import { ensureRemoteCatalog } from '../data/remoteCatalog.ts'
+import { ensureRemoteCatalog, getRemoteCatalog } from '../data/remoteCatalog.ts'
 import { allowLemonSqueezyTestEvents, getLemonSqueezyWebhookSecret } from '../lemonsqueezy/config.ts'
 import { syncCompanyFromLemonOrder } from '../lemonsqueezy/lifetime.ts'
 import {
@@ -96,7 +96,7 @@ export async function handleLemonSqueezyWebhook(req: Request, res: Response): Pr
 
   let payload: {
     meta?: { event_name?: string; test_mode?: boolean; custom_data?: { company_id?: unknown } | null }
-    data?: { id?: string; attributes?: { updated_at?: string; test_mode?: boolean } }
+    data?: { id?: string; attributes?: { updated_at?: string; test_mode?: boolean; store_id?: unknown } }
   }
   try {
     payload = JSON.parse(rawBody.toString('utf8'))
@@ -116,6 +116,15 @@ export async function handleLemonSqueezyWebhook(req: Request, res: Response): Pr
   }
 
   if (!HANDLED_EVENTS.has(eventName)) {
+    res.json({ received: true, ignored: true })
+    return
+  }
+
+  // Solo cuentan los avisos de nuestra tienda (appConfig/billing.storeId).
+  const ourStoreId = getRemoteCatalog().billing.storeId
+  const eventStoreId = payload.data?.attributes?.store_id
+  if (ourStoreId && eventStoreId != null && String(eventStoreId) !== String(ourStoreId)) {
+    console.warn(`Lemon Squeezy: aviso de otra tienda (${String(eventStoreId)}) ignorado.`)
     res.json({ received: true, ignored: true })
     return
   }
