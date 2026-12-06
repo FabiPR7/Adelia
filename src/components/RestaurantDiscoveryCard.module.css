@@ -92,28 +92,6 @@
 }
 
 /* Una sola fila: con dos, en móvil las etiquetas tapaban el nombre. */
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  max-height: 1.3rem;
-  overflow: hidden;
-}
-
-.tag {
-  display: inline-flex;
-  padding: 0.18rem 0.45rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(4px);
-  font-size: 0.625rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: #fff;
-  white-space: nowrap;
-}
-
 .popularBadge,
 .reviewBadge {
   position: absolute;
@@ -202,60 +180,25 @@
 }
 
 /* Restaurantes que aparecen antes por su plan: etiqueta discreta pero visible. */
+/* Patrocinado: solo una estrella (el texto va en title y aria-label). */
 .sponsored {
   display: inline-flex;
   align-self: flex-start;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.22rem 0.6rem 0.22rem 0.45rem;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
   border: 1px solid rgba(255, 236, 190, 0.55);
   border-radius: 999px;
   background: linear-gradient(135deg, rgba(212, 166, 72, 0.95), rgba(160, 112, 34, 0.95));
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  color: #fffaf0;
-  font-family: var(--font-body);
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  text-transform: uppercase;
 }
 
 .sponsored::before {
   content: '★';
-  font-size: 0.7rem;
-  letter-spacing: 0;
-  color: #fff4cf;
-}
-
-.prestige {
-  align-self: flex-start;
-  padding: 0.22rem 0.55rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-family: var(--font-body);
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 0.78rem;
   line-height: 1;
-}
-
-.prestige_silver {
-  border-color: rgba(255, 255, 255, 0.55);
-  background: rgba(243, 245, 248, 0.92);
-  color: #3f4b5c;
-}
-
-.prestige_gold {
-  border-color: rgba(232, 214, 168, 0.9);
-  background: rgba(255, 248, 230, 0.95);
-  color: #6b4a00;
-}
-
-.prestige_diamond {
-  border-color: rgba(191, 220, 228, 0.9);
-  background: rgba(238, 247, 250, 0.95);
-  color: #0e5566;
+  color: #fff4cf;
 }
 
 /* Con marco de colección: los adornos sobresalen (el hueco lo deja el carrusel). */

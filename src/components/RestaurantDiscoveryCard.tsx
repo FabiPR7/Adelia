@@ -9,7 +9,6 @@ import {
   type PublicDiscoveryRestaurant,
 } from '../utils/publicDiscovery'
 import FavoriteButton from './FavoriteButton'
-import { getAmenityLabel, getVenueTypeLabel } from '../data/companyProfileFacilities'
 import { trackAppEvent } from '../utils/appEvents'
 import styles from './RestaurantDiscoveryCard.module.css'
 import frameStyles from './cardFrames.module.css'
@@ -25,14 +24,6 @@ interface RestaurantDiscoveryCardProps {
   onOpen: (restaurant: PublicDiscoveryRestaurant) => void
 }
 
-/** Solo desde Plata (nivel 4): un «Nv. 1 · Bronce» en cada tarjeta no aporta nada. */
-function cardPrestige(level: number | undefined): { id: 'silver' | 'gold' | 'diamond'; label: string } | null {
-  if (!level || level < 4) return null
-  if (level >= 9) return { id: 'diamond', label: 'Diamante' }
-  if (level >= 7) return { id: 'gold', label: 'Oro' }
-  return { id: 'silver', label: 'Plata' }
-}
-
 function RestaurantDiscoveryCard({
   restaurant,
   distanceKm,
@@ -42,14 +33,7 @@ function RestaurantDiscoveryCard({
   const imageUrl = restaurant.photoUrl
     ? optimizeCloudinaryUrl(restaurant.photoUrl, CLOUDINARY_DISPLAY.photoThumb)
     : ''
-  // Sin repetir (un tipo y una característica iguales salían dos veces).
-  const visibleTags = [...new Set([
-    ...restaurant.venueTypes.slice(0, 1).map(getVenueTypeLabel),
-    ...restaurant.amenities.slice(0, 2).map(getAmenityLabel),
-    ...restaurant.characteristics,
-  ].filter(Boolean))].slice(0, 3)
   const ratingBadge = formatDiscoveryRatingBadge(restaurant)
-  const prestige = cardPrestige(restaurant.prestigeLevel)
   const frame = cardFrameFor(restaurant)
   // Con ilustración, el marco es la imagen (sin el borde dibujado debajo).
   const hasArt = Boolean(cardFrameArt(frame))
@@ -115,32 +99,15 @@ function RestaurantDiscoveryCard({
             // Obligatorio indicar que el orden se ve influido por un pago (Ley de Competencia Desleal, art. 26.2).
             <span
               className={styles.sponsored}
-              title="Aparece antes porque el restaurante tiene un plan de pago. Más información en los Términos."
-            >
-              Patrocinado
-            </span>
-          ) : null}
-          {prestige && frame !== 'champion' ? (
-            <span
-              className={`${styles.prestige} ${styles[`prestige_${prestige.id}`]}`}
-              title="Nivel en la Liga Adelia: sube con reservas, premios y valoraciones. Los niveles altos salen antes en las búsquedas."
-            >
-              Nv. {restaurant.prestigeLevel} · {prestige.label}
-            </span>
+              title="Patrocinado: aparece antes porque el restaurante tiene un plan de pago. Más información en los Términos."
+              role="img"
+              aria-label="Patrocinado"
+            />
           ) : null}
           {hoursCaption ? (
             <span className={`${styles.hours} ${hoursCaption.startsWith('Abierto') ? styles.hoursOpen : ''}`.trim()}>
               {hoursCaption}
             </span>
-          ) : null}
-          {visibleTags.length > 0 ? (
-            <div className={styles.tags}>
-              {visibleTags.map((tag) => (
-                <span key={tag} className={styles.tag}>
-                  {tag}
-                </span>
-              ))}
-            </div>
           ) : null}
 
           <Link
