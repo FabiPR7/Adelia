@@ -1,73 +1,3 @@
-/* ---------- Botón «Filtros» del buscador ---------- */
-
-.buttonWrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.openButton,
-.openButtonActive {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 40px;
-  padding: 0 0.9rem;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: var(--elev-1);
-  transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
-}
-
-.openButton {
-  border: 1px solid var(--color-border);
-  background: var(--color-white);
-  color: var(--color-brown);
-}
-
-.openButton:hover {
-  border-color: var(--color-brown-light);
-}
-
-.openButtonActive {
-  border: 1px solid var(--color-brown);
-  background: var(--color-brown);
-  color: #fff;
-}
-
-.openButton:active,
-.openButtonActive:active {
-  transform: scale(0.97);
-}
-
-.badge {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--color-brown);
-  font-size: 0.7rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.clearLink {
-  min-height: 40px;
-  padding: 0 0.35rem;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: 0.78rem;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* ---------- Ventana ---------- */
 
 .backdrop {
@@ -286,9 +216,6 @@
   transform: scale(0.98);
 }
 
-.openButton:focus-visible,
-.openButtonActive:focus-visible,
-.clearLink:focus-visible,
 .close:focus-visible,
 .chip:focus-visible,
 .chipOn:focus-visible,
@@ -333,15 +260,11 @@
     animation: none;
   }
 
-  .openButton,
-  .openButtonActive,
   .chip,
   .chipOn {
     transition: none;
   }
 
-  .openButton:active,
-  .openButtonActive:active,
   .chip:active,
   .chipOn:active,
   .apply:active {

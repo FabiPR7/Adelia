@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import DiscoveryTraitsFilter from './DiscoveryTraitsFilter'
 import type { CitySuggestion } from '../services/citySearch'
 import type { PickedAddress } from './AddressAutocomplete'
+import { EatNowIconLink, FavoritesIconButton, NearbyIconButton } from './DiscoveryIconButton'
 import styles from './DiscoverySearchBar.module.css'
 
 interface DiscoverySearchBarProps {
@@ -50,10 +51,6 @@ function DiscoverySearchBar({
   favoritesActive = false,
   onToggleFavorites,
 }: DiscoverySearchBarProps) {
-  const locationButtonClassName = nearbyActive ? styles.locationActive : styles.locationButton
-  const locationButtonLabel =
-    nearbyState === 'locating' ? 'Ubicando…' : nearbyActive ? '📍 Cerca ✓' : '📍 Cerca'
-
   return (
     <section className={styles.searchSection}>
       <div className={styles.searchRow}>
@@ -91,31 +88,8 @@ function DiscoverySearchBar({
             Buscar
           </button>
 
-          <button
-            type="button"
-            className={locationButtonClassName}
-            onClick={onUseLocation}
-            disabled={nearbyState === 'locating'}
-          >
-            {locationButtonLabel}
-          </button>
-
-          {onToggleFavorites ? (
-            <button
-              type="button"
-              className={favoritesActive ? styles.favoritesActive : styles.favoritesButton}
-              onClick={onToggleFavorites}
-              aria-pressed={favoritesActive}
-            >
-              <svg className={styles.favoritesIcon} viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  d="M12.1 21.35 10.6 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.6 11.54z"
-                />
-              </svg>
-              {favoritesActive ? 'Favoritos ✓' : 'Favoritos'}
-            </button>
-          ) : null}
+          <NearbyIconButton active={nearbyActive} locating={nearbyState === 'locating'} onClick={onUseLocation} />
+          {onToggleFavorites ? <FavoritesIconButton active={favoritesActive} onClick={onToggleFavorites} /> : null}
 
           <div className={styles.filterSlot}>
             {filtersSlot ?? (
@@ -126,6 +100,8 @@ function DiscoverySearchBar({
               />
             )}
           </div>
+          {/* Para cuando hay prisa: mesa libre para ya mismo. */}
+          <EatNowIconLink />
         </div>
       </div>
 

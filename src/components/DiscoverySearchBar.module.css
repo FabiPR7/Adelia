@@ -18,12 +18,12 @@
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: nowrap;
-  gap: 0.3rem;
+  gap: 0.45rem;
   align-items: stretch;
 }
 
 .searchButton {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   min-height: 44px;
   padding: 0 0.7rem;
   border: none;
@@ -38,26 +38,7 @@
 }
 
 .filterSlot {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.filterSlot > div {
-  width: 100%;
-}
-
-.filterSlot button {
-  width: 100%;
-}
-
-@media (max-width: 340px) {
-  .searchActions {
-    flex-wrap: wrap;
-  }
-
-  .filterSlot {
-    flex-basis: 100%;
-  }
+  display: contents;
 }
 
 .searchInput {
@@ -77,68 +58,6 @@
   outline: none;
   border-color: var(--color-brown-light);
   box-shadow: 0 0 0 3px rgba(196, 168, 130, 0.28);
-}
-
-.locationButton,
-.locationActive {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 0.58rem;
-  border-radius: 14px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  border: 1px solid var(--color-border);
-  background: var(--color-white);
-  color: var(--color-brown);
-  box-shadow: var(--elev-1);
-}
-
-.locationActive {
-  background: var(--color-brown);
-  border-color: var(--color-brown);
-  color: #fff;
-}
-
-.locationButton:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-
-.favoritesButton,
-.favoritesActive {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.22rem;
-  min-height: 44px;
-  padding: 0 0.58rem;
-  border-radius: 14px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  border: 1px solid var(--color-border);
-  background: var(--color-white);
-  color: var(--color-brown);
-  box-shadow: var(--elev-1);
-}
-
-.favoritesActive {
-  background: var(--color-brown);
-  border-color: var(--color-brown);
-  color: #fff;
-}
-
-.favoritesIcon {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex-shrink: 0;
 }
 
 .locationMessage,

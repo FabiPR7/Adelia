@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { FOOD_CATEGORIES } from '../data/foodCategories'
 import { COMPANY_AMENITIES, COMPANY_PRICE_RANGES } from '../data/companyProfileFacilities'
 import { countActiveFilters, EMPTY_DISCOVERY_FILTERS, TOP_RATED_MIN, type DiscoveryFilters } from '../utils/discoveryFilters'
@@ -9,35 +9,6 @@ import styles from './DiscoveryFiltersSheet.module.css'
 
 const WEEKDAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const AMENITIES_PREVIEW = 12
-
-interface FiltersButtonProps {
-  count: number
-  onOpen: () => void
-  onClear: () => void
-}
-
-/** El único botón de filtros del buscador: «Filtros · 3» y, con alguno puesto, «Quitar». */
-export function DiscoveryFiltersButton({ count, onOpen, onClear }: FiltersButtonProps) {
-  return (
-    <span className={styles.buttonWrap}>
-      <button
-        type="button"
-        className={count > 0 ? styles.openButtonActive : styles.openButton}
-        onClick={onOpen}
-        aria-haspopup="dialog"
-      >
-        <SlidersHorizontal size={15} aria-hidden="true" />
-        Filtros
-        {count > 0 ? <span className={styles.badge}>{count}</span> : null}
-      </button>
-      {count > 0 ? (
-        <button type="button" className={styles.clearLink} onClick={onClear}>
-          Quitar filtros
-        </button>
-      ) : null}
-    </span>
-  )
-}
 
 interface SheetProps {
   open: boolean

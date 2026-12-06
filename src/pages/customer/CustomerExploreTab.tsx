@@ -9,8 +9,7 @@ import NearbyRestaurantsMap from '../../components/NearbyRestaurantsMap'
 import FeaturedReviewHighlight from '../../components/FeaturedReviewHighlight'
 import NearbyRestaurantFeed from '../../components/NearbyRestaurantFeed'
 import RestaurantInfiniteCarousel from '../../components/RestaurantInfiniteCarousel'
-import RotatingRestaurantSpotlight from '../../components/RotatingRestaurantSpotlight'
-import AdelinaCoin from '../../components/AdelinaCoin'
+
 import { useAuth } from '../../context/AuthContext'
 import { useFavoriteRestaurants } from '../../hooks/useFavoriteRestaurants'
 import { usePromotionCounts } from '../../hooks/usePromotionCounts'
@@ -21,10 +20,7 @@ import { toGeoCoordinates } from '../../utils/mapCoordinates'
 import {
   filterDiscoveryRestaurants,
   restaurantHasMapPin,
-  sortRestaurantsByBookings,
   sortRestaurantsByDistance,
-  sortRestaurantsByReviewRating,
-  TOP_RATED_MIN_REVIEWS,
   splitRestaurantsForCarousels,
   type PublicDiscoveryRestaurant,
 } from '../../utils/publicDiscovery'
@@ -41,8 +37,9 @@ import { findFoodCategory, restaurantMatchesFoodCategory } from '../../data/food
 import { arrangeDiscovery } from '../../utils/discoveryRotation'
 import styles from './CustomerExploreTab.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
-import EatNowButton from '../../components/EatNowButton'
-import { DiscoveryFiltersButton, DiscoveryFiltersSheet } from '../../components/DiscoveryFiltersSheet'
+
+import { DiscoveryFiltersSheet } from '../../components/DiscoveryFiltersSheet'
+import { FiltersIconButton } from '../../components/DiscoveryIconButton'
 import { useDiscoveryFilters } from '../../hooks/useDiscoveryFilters'
 import { applyDiscoveryFilters, type DiscoveryFilters } from '../../utils/discoveryFilters'
 import { profileTownName } from '../../utils/profileTown'
@@ -291,36 +288,9 @@ function CustomerExploreTab() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? homeCityName
   }, [local.count, zoneRestaurants, homeCityName])
 
-  // Con al menos 3 locales cerca, los destacados también son de tu zona.
-  const spotlightPool = useMemo(
-    () => (local.count >= 3 ? local.list.slice(0, local.count) : local.list),
-    [local],
-  )
-  const mostReserved = useMemo(
-    () => sortRestaurantsByBookings(spotlightPool).slice(0, 8),
-    [spotlightPool],
-  )
 
-  const topRated = useMemo(() => {
-    const list = sortRestaurantsByReviewRating(spotlightPool.filter((restaurant) => restaurant.reviewCount >= TOP_RATED_MIN_REVIEWS)).slice(0, 8)
-    // Si el único es el mismo que en «Lo más pedido», un solo destacado (no el mismo dos veces).
-    return list.length === 1 && mostReserved.length === 1 && list[0].id === mostReserved[0].id ? [] : list
-  }, [spotlightPool, mostReserved])
-  // Si los dos empiezan por el mismo local, el segundo empieza por el siguiente.
-  const topRatedStart = topRated.length > 1 && topRated[0]?.id === mostReserved[0]?.id ? 1 : 0
-
-  // La ciudad escrita a mano, con mayúscula («logroño» → «Logroño»).
-  const typedCity = appliedCity ? appliedCity.charAt(0).toUpperCase() + appliedCity.slice(1) : ''
-  const placeName = nearbyActive ? '' : selectedCity?.name || typedCity || zoneCity
+  // Sin «Cerca de ti · ciudad» encima del carrusel: solo el título del filtro de horario.
   const mainTitle = discovery.title
-    ? `${discovery.title}${placeName ? ` · ${placeName}` : ''}`
-    : nearbyActive
-    ? 'Cerca de ti'
-    : selectedCity || appliedCity
-      ? `En ${placeName}`
-      : local.count > 0
-        ? (placeName ? `Cerca de ti · ${placeName}` : 'Cerca de ti')
-        : 'Los mejores de Adelia'
 
 
   // «Ver todos»: quita búsqueda, ciudad y filtros de una vez.
@@ -432,10 +402,7 @@ function CustomerExploreTab() {
         <p className={styles.lead}>Busca, filtra y reserva tu próxima mesa.</p>
       </header>
 
-      {/* Para cuando hay prisa: mesa libre para ya mismo. */}
-      <div className={styles.eatNow}>
-        <EatNowButton />
-      </div>
+
 
       <div className={styles.nudge}>
         <MissionNudgeCard />
@@ -453,11 +420,7 @@ function CustomerExploreTab() {
         onCityTextChange={setCityDraft}
         filtersSlot={(
           <>
-            <DiscoveryFiltersButton
-              count={discovery.activeCount}
-              onOpen={() => setFiltersOpen(true)}
-              onClear={discovery.clear}
-            />
+            <FiltersIconButton count={discovery.activeCount} onClick={() => setFiltersOpen(true)} />
             <DiscoveryFiltersSheet
               open={filtersOpen}
               value={discovery.filters}
@@ -513,9 +476,16 @@ function CustomerExploreTab() {
           <>
             <section className={styles.carouselSection} data-tour="tour-carousel">
               <div className={styles.carouselHeader}>
-                <h2>{mainTitle}</h2>
+                {mainTitle ? <h2>{mainTitle}</h2> : null}
                 <DiscoveryVenueKindFilter value={venueKind} onChange={setVenueKind} compact />
-                <span>{filteredRestaurants.length === 1 ? '1 local' : `${filteredRestaurants.length} locales`}</span>
+                <span className={styles.countRow}>
+                  {discovery.activeCount > 0 ? (
+                    <button type="button" className={styles.clearFilters} onClick={discovery.clear}>
+                      Quitar filtros
+                    </button>
+                  ) : null}
+                  {filteredRestaurants.length === 1 ? '1 local' : `${filteredRestaurants.length} locales`}
+                </span>
               </div>
               <RestaurantInfiniteCarousel
                 key={"primary-" + (venueKind || "all")}
@@ -527,45 +497,6 @@ function CustomerExploreTab() {
               />
             </section>
 
-            {mostReserved.length > 0 && topRated.length > 0 ? (
-            <section className={styles.spotlightSection} aria-label="Lo más pedido y mejor valorados">
-              <div className={styles.spotlightEnd}>
-                <RotatingRestaurantSpotlight
-                  title="Lo más pedido"
-                  restaurants={mostReserved}
-                  onOpenRestaurant={openFrom(mostReserved)}
-                />
-              </div>
-              <div className={styles.spotlightBridge}>
-                <span className={styles.bridgeRail} aria-hidden="true" />
-                <div className={styles.bridgeSeal}>
-                  <span className={styles.bridgeSpark} aria-hidden="true" />
-                  <AdelinaCoin size="md" variant="review" alt="" />
-                  <p className={styles.bridgeKicker}>Hoy</p>
-                  <p className={styles.bridgeCopy}>Se pide · Se valora</p>
-                </div>
-                <span className={styles.bridgeRail} aria-hidden="true" />
-              </div>
-              <div className={styles.spotlightEnd}>
-                <RotatingRestaurantSpotlight
-                  title="Mejor valorados"
-                  restaurants={topRated}
-                  startAt={topRatedStart}
-                  intervalMs={3400}
-                  onOpenRestaurant={openFrom(topRated)}
-                />
-              </div>
-            </section>
-            ) : mostReserved.length > 0 || topRated.length > 0 ? (
-              // Solo hay uno de los dos (pocos locales con reservas o reseñas): sin el puente.
-              <section className={styles.spotlightSingle}>
-                <RotatingRestaurantSpotlight
-                  title={mostReserved.length > 0 ? 'Lo más pedido' : 'Mejor valorados'}
-                  restaurants={mostReserved.length > 0 ? mostReserved : topRated}
-                  onOpenRestaurant={openFrom(mostReserved.length > 0 ? mostReserved : topRated)}
-                />
-              </section>
-            ) : null}
 
             {secondary.length > 0 ? (
               <section className={styles.carouselSection}>

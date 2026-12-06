@@ -1,0 +1,104 @@
+/* Iconos de la fila de Buscar (Cerca, Favoritos, Filtros, Comer ahora). */
+
+.button,
+.buttonOn,
+.eatNow {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-out, ease-out), background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.button {
+  border: 1px solid rgba(107, 83, 68, 0.14);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-brown);
+  box-shadow: 0 8px 24px rgba(35, 28, 22, 0.05);
+}
+
+.button:hover {
+  border-color: var(--color-brown-light);
+}
+
+.buttonOn {
+  border: 1px solid var(--color-brown);
+  background: var(--color-brown);
+  color: #fff;
+}
+
+.button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.eatNow {
+  border: 0;
+  background: var(--gradient-energy);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(219, 90, 52, 0.28);
+}
+
+.button:active,
+.buttonOn:active,
+.eatNow:active {
+  transform: scale(0.95);
+}
+
+.button:focus-visible,
+.buttonOn:focus-visible,
+.eatNow:focus-visible {
+  outline: 2px solid var(--color-accent-ink, var(--color-brown));
+  outline-offset: 2px;
+}
+
+.pin {
+  color: #e0457b;
+}
+
+.buttonOn .pin {
+  color: #fff;
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border: 1.5px solid #fff9f2;
+  border-radius: 999px;
+  background: var(--color-accent-strong, #c4502f);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .buttonOn,
+  .eatNow {
+    transition: none;
+  }
+
+  .spin {
+    animation: none;
+  }
+}

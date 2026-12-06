@@ -13,7 +13,8 @@ import LazySection from '../components/LazySection'
 import LandingRewards from '../components/LandingRewards'
 import FavoriteRestaurantsRow from '../components/FavoriteRestaurantsRow'
 import RestaurantInfiniteCarousel from '../components/RestaurantInfiniteCarousel'
-import { DiscoveryFiltersButton, DiscoveryFiltersSheet } from '../components/DiscoveryFiltersSheet'
+import { DiscoveryFiltersSheet } from '../components/DiscoveryFiltersSheet'
+import { EatNowIconLink, FiltersIconButton, NearbyIconButton } from '../components/DiscoveryIconButton'
 import { useDiscoveryFilters } from '../hooks/useDiscoveryFilters'
 import { applyDiscoveryFilters, type DiscoveryFilters } from '../utils/discoveryFilters'
 import LegalLinks from '../components/LegalLinks'
@@ -38,7 +39,7 @@ import { getLocationErrorMessage, requestUserLocation } from '../utils/requestUs
 import type { DiscoveryVenueKind } from '../data/companyProfileFacilities'
 import styles from './PublicDiscoveryPage.module.css'
 import { friendlyErrorMessage } from '../utils/friendlyError'
-import EatNowButton from '../components/EatNowButton'
+
 
 // El mapa (y su librería, la parte más pesada de la portada) se descarga al acercarse a él.
 const LandingNearbyMap = lazy(() => import('../components/LandingNearbyMap'))
@@ -287,15 +288,6 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
       })
   }
 
-  const locationButtonClassName = nearbyActive
-    ? styles.locationActive
-    : styles.locationButton
-
-  const locationButtonLabel = nearbyState === 'locating'
-    ? 'Ubicando…'
-    : nearbyActive
-      ? '📍 Cerca ✓'
-      : '📍 Cerca'
 
   if (!authLoading && user && profile && profile.role !== 'customer') {
     return <Navigate to={getPostLoginPath(profile, user)} replace />
@@ -357,8 +349,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
         </div>
         ) : null}
 
-        {/* Para cuando hay prisa: mesa libre para ya mismo. */}
-        <EatNowButton className={styles.eatNow} />
+
 
         <div className={styles.searchSection}>
           <DiscoveryVenueKindFilter value={venueKind} onChange={setVenueKind} />
@@ -400,13 +391,8 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
                 Buscar
               </button>
 
-              <div className={styles.filterSlot}>
-                <DiscoveryFiltersButton
-                  count={discovery.activeCount}
-                  onOpen={() => setFiltersOpen(true)}
-                  onClear={discovery.clear}
-                />
-              </div>
+              <NearbyIconButton active={nearbyActive} locating={nearbyState === 'locating'} onClick={handleUseLocation} />
+              <FiltersIconButton count={discovery.activeCount} onClick={() => setFiltersOpen(true)} />
               <DiscoveryFiltersSheet
                 open={filtersOpen}
                 value={discovery.filters}
@@ -415,14 +401,8 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
                 countFor={countFor}
               />
 
-              <button
-                type="button"
-                className={locationButtonClassName}
-                onClick={handleUseLocation}
-                disabled={nearbyState === 'locating'}
-              >
-                {locationButtonLabel}
-              </button>
+              {/* Para cuando hay prisa: mesa libre para ya mismo. */}
+              <EatNowIconLink />
             </div>
           </div>
 
@@ -483,8 +463,14 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
             <section className={`${styles.carouselSection} ${styles.carouselBleed}`}>
               <div className={styles.carouselHeader}>
                 <div className={styles.sectionHeader}>
-                  <h2>{discovery.title || (nearbyActive ? 'Cerca de ti' : 'Restaurantes en Adelia')}</h2>
-                  <span>
+                  {/* Sin «Cerca de ti» ni la ciudad: solo el título del filtro de horario. */}
+                  {discovery.title ? <h2>{discovery.title}</h2> : null}
+                  <span className={styles.countRow}>
+                    {discovery.activeCount > 0 ? (
+                      <button type="button" className={styles.clearFilters} onClick={discovery.clear}>
+                        Quitar filtros
+                      </button>
+                    ) : null}
                     {filteredRestaurants.length}{' '}
                     {filteredRestaurants.length === 1 ? 'restaurante' : 'restaurantes'}
                   </span>
