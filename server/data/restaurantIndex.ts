@@ -13,6 +13,41 @@ import { buildBookingRules } from '../reservations/bookingRules.ts'
 /** Cap duro de lecturas por request de discovery (Admin SDK). */
 export const PUBLIC_DISCOVERY_LIMIT = 80
 
+const SCHEDULE_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
+type ScheduleDayKey = (typeof SCHEDULE_DAYS)[number]
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** Horario de la semana para Buscar: solo los días abiertos y sus tramos (como en la ficha). */
+export type DiscoverySchedule = Partial<Record<ScheduleDayKey, { active: true; open: string; close: string; periods: Array<{ open: string; close: string }> }>>
+
+/** Saca del horario del local solo lo que hace falta para filtrar por hora (o null si no tiene). */
+export function compactDiscoverySchedule(value: unknown): DiscoverySchedule | null {
+  if (!value || typeof value !== 'object') return null
+  const out: DiscoverySchedule = {}
+  for (const key of SCHEDULE_DAYS) {
+    const day = (value as Record<string, unknown>)[key]
+    if (!day || typeof day !== 'object') continue
+    const raw = day as { active?: unknown; open?: unknown; close?: unknown; periods?: unknown }
+    if (raw.active !== true) continue
+    const list = Array.isArray(raw.periods) && raw.periods.length > 0 ? raw.periods : [{ open: raw.open, close: raw.close }]
+    const periods = list
+      .map((period) => (period && typeof period === 'object' ? period as { open?: unknown; close?: unknown } : {}))
+      .filter((period): period is { open: string; close: string } => (
+        typeof period.open === 'string' && HHMM.test(period.open) && typeof period.close === 'string' && HHMM.test(period.close)
+      ))
+      .slice(0, 3)
+      .map((period) => ({ open: period.open, close: period.close }))
+    if (periods.length === 0) continue
+    out[key] = { active: true, open: periods[0].open, close: periods[periods.length - 1].close, periods }
+  }
+  // Un local con el horario sin rellenar (todo cerrado) no cuenta como «cerrado siempre».
+  return Object.keys(out).length > 0 ? out : null
+}
+
+function asDiscoverySchedule(value: unknown): DiscoverySchedule | undefined {
+  return compactDiscoverySchedule(value) ?? undefined
+}
+
 export interface RestaurantIndexDoc {
   companyId: string
   name: string
@@ -45,6 +80,8 @@ export interface RestaurantIndexDoc {
   canReserve?: boolean
   hasProfile: boolean
   discoveryFeatured?: boolean
+  /** Horario de la semana (para «Abierto ahora» / «A las…» en Buscar). */
+  schedule?: DiscoverySchedule | null
   updatedAt: FirebaseFirestore.FieldValue | FirebaseFirestore.Timestamp
 }
 
@@ -80,6 +117,8 @@ export interface PublicDiscoveryRestaurantPayload {
   reservationMode: 'required' | 'optional' | 'none'
   /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
+  /** Horario de la semana (sin él, no sale en los filtros por hora). */
+  schedule?: DiscoverySchedule
 }
 
 function asString(value: unknown): string {
@@ -139,6 +178,7 @@ export function mapRestaurantIndexDoc(
     canReserve: typeof data.canReserve === 'boolean'
       ? data.canReserve
       : parseCompanyReservationMode(data.reservationMode) !== 'none',
+    ...(asDiscoverySchedule(data.schedule) ? { schedule: asDiscoverySchedule(data.schedule) } : {}),
   }
 }
 
@@ -411,6 +451,7 @@ export function buildRestaurantIndexPayload(
     ...(typeof data.discoveryFeatured === 'boolean'
       ? { discoveryFeatured: data.discoveryFeatured === true }
       : {}),
+    schedule: compactDiscoverySchedule(data.schedule),
     updatedAt: FieldValue.serverTimestamp(),
   }
 }

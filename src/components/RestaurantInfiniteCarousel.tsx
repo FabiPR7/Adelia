@@ -10,6 +10,8 @@ interface RestaurantInfiniteCarouselProps {
   restaurants: PublicDiscoveryRestaurant[]
   direction: 'left' | 'right'
   distancesKm?: Record<string, number>
+  /** Texto de horario por local (slug), con el filtro de horario puesto. */
+  hoursCaptions?: Record<string, string>
   onOpenRestaurant: (restaurant: PublicDiscoveryRestaurant) => void
 }
 
@@ -40,6 +42,7 @@ function RestaurantInfiniteCarousel({
   restaurants,
   direction,
   distancesKm,
+  hoursCaptions,
   onOpenRestaurant,
 }: RestaurantInfiniteCarouselProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -245,6 +248,7 @@ function RestaurantInfiniteCarousel({
         restaurant={restaurant}
         onOpen={onOpenRestaurant}
         distanceKm={distancesKm?.[restaurant.slug]}
+        hoursCaption={hoursCaptions?.[restaurant.slug]}
       />
     ))
 

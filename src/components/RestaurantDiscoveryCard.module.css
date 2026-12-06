@@ -262,3 +262,22 @@
 .cardOrnate {
   z-index: 1;
 }
+
+/* Con el filtro de horario: a qué hora abre o hasta cuándo sigue abierto. */
+.hours {
+  align-self: flex-start;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-brown);
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.hoursOpen {
+  background: #e9f6ec;
+  color: #1f6b35;
+}

@@ -43,6 +43,8 @@ export interface PublicDiscoveryRestaurant {
   reservationMode: import('../data/companyReservationMode').CompanyReservationMode
   /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
+  /** Horario de la semana: para «Abierto ahora», «Abre pronto» y «A las…». */
+  schedule?: import('./openingHoursFilter').DiscoveryWeekSchedule
 }
 
 export function getDiscoveryAverageRating(
@@ -160,6 +162,7 @@ export function mapCompanyToDiscoveryRestaurant(company: Company): PublicDiscove
     discoveryFeatured: company.discoveryFeatured === true,
     reservationMode: parseCompanyReservationMode(company.reservationMode),
     canReserve: parseCompanyReservationMode(company.reservationMode) !== 'none',
+    ...(company.schedule ? { schedule: company.schedule } : {}),
   }
 }
 

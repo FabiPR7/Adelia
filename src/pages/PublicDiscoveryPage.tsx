@@ -14,6 +14,8 @@ import LazySection from '../components/LazySection'
 import LandingRewards from '../components/LandingRewards'
 import FavoriteRestaurantsRow from '../components/FavoriteRestaurantsRow'
 import RestaurantInfiniteCarousel from '../components/RestaurantInfiniteCarousel'
+import DiscoveryOpenHoursFilter from '../components/DiscoveryOpenHoursFilter'
+import { useOpenHoursFilter } from '../hooks/useOpenHoursFilter'
 import LegalLinks from '../components/LegalLinks'
 import { useAuth } from '../context/AuthContext'
 import { ADELIA_LOGO_URL } from '../constants/brand'
@@ -66,6 +68,8 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   const [nearbyState, setNearbyState] = useState<NearbyState>('idle')
   const [nearbyMessage, setNearbyMessage] = useState<string | null>(null)
   const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null)
+  // «Abierto ahora», «Abre pronto» o «Abierto a las…».
+  const openHours = useOpenHoursFilter()
 
   // Lo que buscas (nombre o ciudad escrita) también se pide al servidor: antes solo se
   // buscaba entre los locales ya cargados y uno que no estuviera no salía.
@@ -176,9 +180,14 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   }, [restaurants, userCoords])
 
   const filteredRestaurants = useMemo(() => {
-    const results = filterDiscoveryRestaurants(restaurants, effectiveQuery, selectedCity?.name ?? appliedCity)
+    const results = openHours.apply(filterDiscoveryRestaurants(restaurants, effectiveQuery, selectedCity?.name ?? appliedCity)
       .filter((restaurant) => restaurantMatchesVenueKind(restaurant, venueKind))
-      .filter((restaurant) => !activeFoodCategory || restaurantMatchesFoodCategory(restaurant, activeFoodCategory))
+      .filter((restaurant) => !activeFoodCategory || restaurantMatchesFoodCategory(restaurant, activeFoodCategory)))
+
+    // «Abre pronto»: primero el que abre antes.
+    if (openHours.filter?.kind === 'soon') {
+      return results
+    }
 
     // Patrocinados arriba, en un orden que rota (y alguno sin patrocinar entre ellos).
     if (nearbyActive && userCoords) {
@@ -186,7 +195,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     }
 
     return arrangeDiscovery(results)
-  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, nearbyActive, userCoords, distancesKm])
+  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, nearbyActive, userCoords, distancesKm, openHours])
 
   const { primary, secondary } = useMemo(
     () => restaurantsForCarouselRows(filteredRestaurants),
@@ -211,6 +220,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     setCityDraft('')
     setAppliedCity('')
     setVenueKind('')
+    openHours.setFilter(null)
     setCityResetKey((value) => value + 1)
   }
 
@@ -417,6 +427,9 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
               {nearbyMessage}
             </p>
           )}
+          <div className={styles.openHours}>
+            <DiscoveryOpenHoursFilter value={openHours.filter} onChange={openHours.setFilter} />
+          </div>
         </div>
           </div>
         </section>
@@ -441,7 +454,14 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
           <div className={styles.stateBox} role="status">
             {restaurants.length === 0
               ? 'Aún no hay restaurantes publicados en Adelia. Cuando un local complete su perfil y marque su ubicación en el mapa, aparecerá aquí.'
-              : 'No encontramos restaurantes con esa búsqueda. Prueba otra ciudad o quita filtros.'}
+              : openHours.filter
+                ? openHours.emptyMessage
+                : 'No encontramos restaurantes con esa búsqueda. Prueba otra ciudad o quita filtros.'}
+            {openHours.filter && openHours.filter.kind !== 'soon' && restaurants.length > 0 ? (
+              <button type="button" className={styles.stateAction} onClick={() => openHours.setFilter({ kind: 'soon' })}>
+                Ver lo que abre pronto
+              </button>
+            ) : null}
             {restaurants.length > 0 ? (
               <button type="button" className={styles.stateAction} onClick={resetSearch}>
                 Ver todos los restaurantes
@@ -455,7 +475,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
             <section className={`${styles.carouselSection} ${styles.carouselBleed}`}>
               <div className={styles.carouselHeader}>
                 <div className={styles.sectionHeader}>
-                  <h2>{nearbyActive ? 'Cerca de ti' : 'Restaurantes en Adelia'}</h2>
+                  <h2>{openHours.filter ? openHours.title : nearbyActive ? 'Cerca de ti' : 'Restaurantes en Adelia'}</h2>
                   <span>
                     {filteredRestaurants.length}{' '}
                     {filteredRestaurants.length === 1 ? 'restaurante' : 'restaurantes'}
@@ -467,6 +487,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
                 restaurants={primary}
                 direction="right"
                 distancesKm={nearbyActive ? distancesKm : undefined}
+                hoursCaptions={openHours.captions(primary)}
                 onOpenRestaurant={openFrom(primary)}
               />
             </section>
@@ -483,6 +504,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
                   restaurants={secondary}
                   direction="left"
                   distancesKm={nearbyActive ? distancesKm : undefined}
+                  hoursCaptions={openHours.captions(secondary)}
                   onOpenRestaurant={openFrom(secondary)}
                 />
               </section>

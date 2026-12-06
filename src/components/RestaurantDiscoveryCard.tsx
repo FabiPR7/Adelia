@@ -20,6 +20,8 @@ import FrameOrnaments from './FrameOrnaments'
 interface RestaurantDiscoveryCardProps {
   restaurant: PublicDiscoveryRestaurant
   distanceKm?: number
+  /** Con el filtro de horario: «Abierto · hasta las 02:00», «Abre a las 20:00». */
+  hoursCaption?: string
   onOpen: (restaurant: PublicDiscoveryRestaurant) => void
 }
 
@@ -34,6 +36,7 @@ function cardPrestige(level: number | undefined): { id: 'silver' | 'gold' | 'dia
 function RestaurantDiscoveryCard({
   restaurant,
   distanceKm,
+  hoursCaption,
   onOpen,
 }: RestaurantDiscoveryCardProps) {
   const imageUrl = restaurant.photoUrl
@@ -123,6 +126,11 @@ function RestaurantDiscoveryCard({
               title="Nivel en la Liga Adelia: sube con reservas, premios y valoraciones. Los niveles altos salen antes en las búsquedas."
             >
               Nv. {restaurant.prestigeLevel} · {prestige.label}
+            </span>
+          ) : null}
+          {hoursCaption ? (
+            <span className={`${styles.hours} ${hoursCaption.startsWith('Abierto') ? styles.hoursOpen : ''}`.trim()}>
+              {hoursCaption}
             </span>
           ) : null}
           {visibleTags.length > 0 ? (

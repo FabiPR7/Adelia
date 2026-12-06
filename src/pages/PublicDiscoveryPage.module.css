@@ -696,3 +696,8 @@
 .eatNow {
   margin: 0 0 1rem;
 }
+
+/* Filtro por horario, debajo del buscador. */
+.openHours {
+  margin-top: 0.75rem;
+}

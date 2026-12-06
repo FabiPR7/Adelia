@@ -43,6 +43,8 @@ import { arrangeDiscovery } from '../../utils/discoveryRotation'
 import styles from './CustomerExploreTab.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 import EatNowButton from '../../components/EatNowButton'
+import DiscoveryOpenHoursFilter from '../../components/DiscoveryOpenHoursFilter'
+import { useOpenHoursFilter } from '../../hooks/useOpenHoursFilter'
 import { profileTownName } from '../../utils/profileTown'
 
 type NearbyState = 'idle' | 'locating' | 'geocoding' | 'ready' | 'error'
@@ -77,6 +79,8 @@ function CustomerExploreTab() {
   const [nearbyMessage, setNearbyMessage] = useState<string | null>(null)
   const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null)
   const [favoritesActive, setFavoritesActive] = useState(false)
+  // «Abierto ahora», «Abre pronto» o «Abierto a las…».
+  const openHours = useOpenHoursFilter()
   const promoCounts = usePromotionCounts()
 
   useEffect(() => {
@@ -165,12 +169,17 @@ function CustomerExploreTab() {
       )
     }
 
+    results = openHours.apply(results)
+    if (openHours.filter?.kind === 'soon') {
+      return results
+    }
+
     if (nearbyActive && userCoords) {
       return sortRestaurantsByDistance(results, distancesKm)
     }
 
     return results
-  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, favoritesActive, favoriteSlugs, nearbyActive, userCoords, distancesKm])
+  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, favoritesActive, favoriteSlugs, nearbyActive, userCoords, distancesKm, openHours])
 
   const homeCoords = useMemo(
     () => toGeoCoordinates(profile?.homeLatitude, profile?.homeLongitude),
@@ -231,6 +240,10 @@ function CustomerExploreTab() {
   // Patrocinados arriba, en un orden que rota (y alguno sin patrocinar entre ellos):
   // antes, al ordenar por cercanía, los patrocinados de tu zona no salían primero.
   const local = useMemo(() => {
+    // «Abre pronto»: en el orden en que abren, sin mezclar.
+    if (openHours.filter?.kind === 'soon') {
+      return { list: filteredRestaurants, count: filteredRestaurants.length }
+    }
     if (nearbyActive && userCoords) {
       return { list: arrangeDiscovery(filteredRestaurants), count: filteredRestaurants.length }
     }
@@ -250,7 +263,7 @@ function CustomerExploreTab() {
     return near.length > 0
       ? { list: [...arrangeDiscovery(sortedNear), ...rest], count: near.length }
       : { list: arrangeDiscovery(rest), count: 0 }
-  }, [filteredRestaurants, nearbyActive, userCoords, selectedCity, appliedCity, homeCityName, feedDistancesKm, feedOrigin])
+  }, [filteredRestaurants, nearbyActive, userCoords, selectedCity, appliedCity, homeCityName, feedDistancesKm, feedOrigin, openHours.filter])
 
   const { primary, secondary } = useMemo(
     () => splitRestaurantsForCarousels(local.list),
@@ -295,7 +308,9 @@ function CustomerExploreTab() {
   // La ciudad escrita a mano, con mayúscula («logroño» → «Logroño»).
   const typedCity = appliedCity ? appliedCity.charAt(0).toUpperCase() + appliedCity.slice(1) : ''
   const placeName = nearbyActive ? '' : selectedCity?.name || typedCity || zoneCity
-  const mainTitle = nearbyActive
+  const mainTitle = openHours.filter
+    ? `${openHours.title}${placeName ? ` · ${placeName}` : ''}`
+    : nearbyActive
     ? 'Cerca de ti'
     : selectedCity || appliedCity
       ? `En ${placeName}`
@@ -315,6 +330,7 @@ function CustomerExploreTab() {
     setAppliedCity('')
     setVenueKind('')
     setFavoritesActive(false)
+    openHours.setFilter(null)
     setCityResetKey((value) => value + 1)
   }
 
@@ -449,6 +465,10 @@ function CustomerExploreTab() {
         onToggleFavorites={() => setFavoritesActive((current) => !current)}
       />
 
+      <div className={styles.openHours}>
+        <DiscoveryOpenHoursFilter value={openHours.filter} onChange={openHours.setFilter} />
+      </div>
+
       <main className={styles.main}>
         {loading && <DiscoverySkeleton />}
 
@@ -464,7 +484,14 @@ function CustomerExploreTab() {
               ? 'Aún no tienes favoritos. Toca el corazón en un local para guardarlo.'
               : restaurants.length === 0
                 ? 'Aún no hay restaurantes publicados. Vuelve pronto para descubrir nuevos locales.'
-                : 'No encontramos restaurantes con esa búsqueda. Prueba otra ciudad o quita filtros.'}
+                : openHours.filter
+                  ? openHours.emptyMessage
+                  : 'No encontramos restaurantes con esa búsqueda. Prueba otra ciudad o quita filtros.'}
+            {openHours.filter && openHours.filter.kind !== 'soon' && restaurants.length > 0 ? (
+              <button type="button" className={styles.stateAction} onClick={() => openHours.setFilter({ kind: 'soon' })}>
+                Ver lo que abre pronto
+              </button>
+            ) : null}
             {restaurants.length > 0 ? (
               <button type="button" className={styles.stateAction} onClick={resetSearch}>
                 Ver todos los restaurantes
@@ -487,6 +514,7 @@ function CustomerExploreTab() {
                 restaurants={primary}
                 direction="right"
                 distancesKm={nearbyActive ? distancesKm : undefined}
+                hoursCaptions={openHours.captions(primary)}
                 onOpenRestaurant={openFrom(primary)}
               />
             </section>
@@ -541,6 +569,7 @@ function CustomerExploreTab() {
                   restaurants={secondary}
                   direction="left"
                   distancesKm={nearbyActive ? distancesKm : undefined}
+                  hoursCaptions={openHours.captions(secondary)}
                   onOpenRestaurant={openFrom(secondary)}
                 />
               </section>

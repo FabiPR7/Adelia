@@ -1,6 +1,7 @@
 import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
 import { applyDiscoveryRotation } from '../utils/discoveryRotation'
 import { parseCompanyReservationMode } from '../data/companyReservationMode'
+import { isValidTime, type DiscoveryWeekSchedule } from '../utils/openingHoursFilter'
 import {
   parseCompanyProfileFacilities,
   sanitizeCompanyPriceRange,
@@ -90,7 +91,26 @@ export function mapApiRestaurant(raw: Record<string, unknown>): PublicDiscoveryR
     ...(typeof raw.cardFrame === 'string' && raw.cardFrame ? { cardFrame: raw.cardFrame } : {}),
     reservationMode: parseCompanyReservationMode(raw.reservationMode),
     canReserve: raw.canReserve === true,
+    ...(parseDiscoverySchedule(raw.schedule) ? { schedule: parseDiscoverySchedule(raw.schedule) } : {}),
   }
+}
+
+const SCHEDULE_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
+
+/** Horario que manda el servidor (solo días abiertos con sus tramos). */
+function parseDiscoverySchedule(value: unknown): DiscoveryWeekSchedule | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const out: DiscoveryWeekSchedule = {}
+  for (const key of SCHEDULE_KEYS) {
+    const day = (value as Record<string, unknown>)[key] as { periods?: unknown } | undefined
+    const periods = Array.isArray(day?.periods)
+      ? day.periods.filter((period): period is { open: string; close: string } => (
+        Boolean(period) && isValidTime(String((period as { open?: unknown }).open)) && isValidTime(String((period as { close?: unknown }).close))
+      )).map((period) => ({ open: period.open, close: period.close }))
+      : []
+    if (periods.length > 0) out[key] = { active: true, open: periods[0].open, close: periods[periods.length - 1].close, periods }
+  }
+  return Object.keys(out).length > 0 ? out : undefined
 }
 
 /**
