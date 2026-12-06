@@ -14,7 +14,22 @@ export type DiscoveryWeekSchedule = Partial<Record<WeekdayKey, DaySchedule>>
 export type OpenHoursFilter =
   | { kind: 'now' }
   | { kind: 'soon' }
-  | { kind: 'at'; time: string }
+  /** Un día (0 = domingo) y/o una hora. Sin día: hoy (o esta noche si la hora ya pasó). Sin hora: abre ese día. */
+  | { kind: 'at'; time: string; day?: number | null }
+
+const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+/** «hoy», «mañana» o «el martes», visto desde ahora. */
+export function relativeDayName(day: number, now = new Date()): string {
+  const today = madridClock(now).weekday
+  if (day === today) return 'hoy'
+  if (day === (today + 1) % 7) return 'mañana'
+  return `el ${DAY_NAMES[day]}`
+}
+
+function hasDay(filter: { day?: number | null }): filter is { day: number } {
+  return typeof filter.day === 'number' && filter.day >= 0 && filter.day <= 6
+}
 
 /** «Abre pronto»: abre en la próxima hora y media. */
 export const OPENS_SOON_MINUTES = 90
@@ -85,6 +100,11 @@ export function matchesOpenHoursFilter(
   now = new Date(),
 ): boolean {
   if (filter.kind === 'at') {
+    if (hasDay(filter)) {
+      return isValidTime(filter.time)
+        ? isOpenAt(schedule, filter.day, toMinutes(filter.time))
+        : hasSchedule(schedule) && periodsOf(schedule[WEEKDAY_KEYS[filter.day]]).length > 0
+    }
     if (!isValidTime(filter.time)) return true
     const target = targetMoment(filter.time, now)
     return isOpenAt(schedule, target.weekday, target.minutes)
@@ -142,7 +162,13 @@ export function openHoursCaption(
   now = new Date(),
 ): string {
   if (!hasSchedule(schedule)) return ''
-  const moment = filter.kind === 'at' && isValidTime(filter.time) ? targetMoment(filter.time, now) : madridClock(now)
+  if (filter.kind === 'at' && hasDay(filter) && !isValidTime(filter.time)) {
+    const periods = periodsOf(schedule[WEEKDAY_KEYS[filter.day]])
+    return periods.length > 0 ? periods.map((period) => `${period.open}–${period.close}`).join(' y ') : 'Cerrado ese día'
+  }
+  const moment = filter.kind === 'at' && hasDay(filter) && isValidTime(filter.time)
+    ? { weekday: filter.day, minutes: toMinutes(filter.time) }
+    : filter.kind === 'at' && isValidTime(filter.time) ? targetMoment(filter.time, now) : madridClock(now)
   const until = openUntilAt(schedule, moment.weekday, moment.minutes)
   if (until) return `Abierto · hasta las ${until}`
   const opens = nextOpeningAt(schedule, moment.weekday, moment.minutes)
@@ -155,6 +181,10 @@ export function openHoursCaption(
 export function openHoursTitle(filter: OpenHoursFilter, now = new Date()): string {
   if (filter.kind === 'now') return 'Abiertos ahora'
   if (filter.kind === 'soon') return 'Abren pronto'
+  if (hasDay(filter)) {
+    const day = relativeDayName(filter.day, now)
+    return isValidTime(filter.time) ? `Abiertos ${day} a las ${filter.time}` : `Abiertos ${day}`
+  }
   if (!isValidTime(filter.time)) return 'Abiertos'
   const target = targetMoment(filter.time, now)
   const minutes = toMinutes(filter.time)

@@ -1,4 +1,5 @@
 import CityAutocomplete from './CityAutocomplete'
+import type { ReactNode } from 'react'
 import DiscoveryTraitsFilter from './DiscoveryTraitsFilter'
 import type { CitySuggestion } from '../services/citySearch'
 import type { PickedAddress } from './AddressAutocomplete'
@@ -14,9 +15,11 @@ interface DiscoverySearchBarProps {
   onPickAddress?: (address: PickedAddress) => void
   nearLat?: number
   nearLng?: number
-  activeTrait: string
-  onTraitChange: (trait: string) => void
-  traitOptions: string[]
+  activeTrait?: string
+  onTraitChange?: (trait: string) => void
+  traitOptions?: string[]
+  /** El botón «Filtros» (sustituye al desplegable de estilos). */
+  filtersSlot?: ReactNode
   onSearch: () => void
   nearbyActive: boolean
   nearbyState: 'idle' | 'locating' | 'geocoding' | 'ready' | 'error'
@@ -37,7 +40,8 @@ function DiscoverySearchBar({
   nearLng,
   activeTrait,
   onTraitChange,
-  traitOptions,
+  traitOptions = [],
+  filtersSlot,
   onSearch,
   nearbyActive,
   nearbyState,
@@ -114,11 +118,13 @@ function DiscoverySearchBar({
           ) : null}
 
           <div className={styles.filterSlot}>
-            <DiscoveryTraitsFilter
-              options={traitOptions}
-              value={activeTrait}
-              onChange={onTraitChange}
-            />
+            {filtersSlot ?? (
+              <DiscoveryTraitsFilter
+                options={traitOptions}
+                value={activeTrait ?? ''}
+                onChange={onTraitChange ?? (() => undefined)}
+              />
+            )}
           </div>
         </div>
       </div>

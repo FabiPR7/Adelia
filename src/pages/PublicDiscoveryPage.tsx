@@ -3,9 +3,8 @@ import { browseListFrom, nearestBrowseList } from '../utils/restaurantBrowse'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import CityAutocomplete from '../components/CityAutocomplete'
 import DiscoverySkeleton from '../components/DiscoverySkeleton'
-import DiscoveryTraitsFilter from '../components/DiscoveryTraitsFilter'
 import DiscoveryVenueKindFilter from '../components/DiscoveryVenueKindFilter'
-import { findFoodCategory, MAIN_FOOD_CATEGORIES, restaurantMatchesFoodCategory } from '../data/foodCategories'
+import { findFoodCategory, restaurantMatchesFoodCategory } from '../data/foodCategories'
 import { arrangeDiscovery } from '../utils/discoveryRotation'
 import LandingBusinessBand from '../components/LandingBusinessBand'
 import LandingFaq from '../components/LandingFaq'
@@ -14,8 +13,9 @@ import LazySection from '../components/LazySection'
 import LandingRewards from '../components/LandingRewards'
 import FavoriteRestaurantsRow from '../components/FavoriteRestaurantsRow'
 import RestaurantInfiniteCarousel from '../components/RestaurantInfiniteCarousel'
-import DiscoveryOpenHoursFilter from '../components/DiscoveryOpenHoursFilter'
-import { useOpenHoursFilter } from '../hooks/useOpenHoursFilter'
+import { DiscoveryFiltersButton, DiscoveryFiltersSheet } from '../components/DiscoveryFiltersSheet'
+import { useDiscoveryFilters } from '../hooks/useDiscoveryFilters'
+import { applyDiscoveryFilters, type DiscoveryFilters } from '../utils/discoveryFilters'
 import LegalLinks from '../components/LegalLinks'
 import { useAuth } from '../context/AuthContext'
 import { ADELIA_LOGO_URL } from '../constants/brand'
@@ -63,13 +63,15 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   const [appliedSearch, setAppliedSearch] = useState('')
   const [selectedCity, setSelectedCity] = useState<CitySuggestion | null>(null)
   const [activeTrait, setActiveTrait] = useState('')
-  const [venueKind, setVenueKind] = useState<DiscoveryVenueKind | ''>('')
+  // El botón «Filtros»: horario, precio, comida, tipo de local, servicios…
+  const discovery = useDiscoveryFilters()
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const venueKind = discovery.filters.venue
+  const setVenueKind = (value: DiscoveryVenueKind | '') => discovery.setFilters((current) => ({ ...current, venue: value }))
   const [nearbyActive, setNearbyActive] = useState(false)
   const [nearbyState, setNearbyState] = useState<NearbyState>('idle')
   const [nearbyMessage, setNearbyMessage] = useState<string | null>(null)
   const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null)
-  // «Abierto ahora», «Abre pronto» o «Abierto a las…».
-  const openHours = useOpenHoursFilter()
 
   // Lo que buscas (nombre o ciudad escrita) también se pide al servidor: antes solo se
   // buscaba entre los locales ya cargados y uno que no estuviera no salía.
@@ -153,7 +155,6 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   const openNearestIn = (list: readonly PublicDiscoveryRestaurant[]) => (restaurant: PublicDiscoveryRestaurant) =>
     openRestaurant(restaurant, nearestBrowseList(list, restaurant))
 
-  const traitOptions = useMemo(() => MAIN_FOOD_CATEGORIES.map((category) => category.label), [])
   const activeFoodCategory = useMemo(() => findFoodCategory(activeTrait), [activeTrait])
 
   const effectiveQuery = activeFoodCategory ? appliedSearch : activeTrait || appliedSearch
@@ -179,13 +180,22 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     return next
   }, [restaurants, userCoords])
 
+  // Lo buscado (nombre, ciudad); los filtros del botón van aparte para poder contar.
+  const searchedRestaurants = useMemo(
+    () => filterDiscoveryRestaurants(restaurants, effectiveQuery, selectedCity?.name ?? appliedCity)
+      .filter((restaurant) => !activeFoodCategory || restaurantMatchesFoodCategory(restaurant, activeFoodCategory)),
+    [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity],
+  )
+  const countFor = useCallback(
+    (filters: DiscoveryFilters) => applyDiscoveryFilters(searchedRestaurants, filters, discovery.now).items.length,
+    [searchedRestaurants, discovery.now],
+  )
+
   const filteredRestaurants = useMemo(() => {
-    const results = openHours.apply(filterDiscoveryRestaurants(restaurants, effectiveQuery, selectedCity?.name ?? appliedCity)
-      .filter((restaurant) => restaurantMatchesVenueKind(restaurant, venueKind))
-      .filter((restaurant) => !activeFoodCategory || restaurantMatchesFoodCategory(restaurant, activeFoodCategory)))
+    const results = discovery.apply(searchedRestaurants)
 
     // «Abre pronto»: primero el que abre antes.
-    if (openHours.filter?.kind === 'soon') {
+    if (discovery.keepOrder) {
       return results
     }
 
@@ -195,7 +205,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     }
 
     return arrangeDiscovery(results)
-  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, venueKind, nearbyActive, userCoords, distancesKm, openHours])
+  }, [searchedRestaurants, nearbyActive, userCoords, distancesKm, discovery])
 
   const { primary, secondary } = useMemo(
     () => restaurantsForCarouselRows(filteredRestaurants),
@@ -220,7 +230,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     setCityDraft('')
     setAppliedCity('')
     setVenueKind('')
-    openHours.setFilter(null)
+    discovery.clear()
     setCityResetKey((value) => value + 1)
   }
 
@@ -228,12 +238,6 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     setAppliedSearch(searchDraft.trim())
     setAppliedCity(cityDraft.trim())
     setActiveTrait('')
-  }
-
-  const handleTraitChange = (trait: string) => {
-    setActiveTrait(trait)
-    setSearchDraft('')
-    setAppliedSearch('')
   }
 
   const disableNearby = useCallback(() => {
@@ -397,12 +401,19 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
               </button>
 
               <div className={styles.filterSlot}>
-                <DiscoveryTraitsFilter
-                  options={traitOptions}
-                  value={activeTrait}
-                  onChange={handleTraitChange}
+                <DiscoveryFiltersButton
+                  count={discovery.activeCount}
+                  onOpen={() => setFiltersOpen(true)}
+                  onClear={discovery.clear}
                 />
               </div>
+              <DiscoveryFiltersSheet
+                open={filtersOpen}
+                value={discovery.filters}
+                onClose={() => setFiltersOpen(false)}
+                onApply={discovery.setFilters}
+                countFor={countFor}
+              />
 
               <button
                 type="button"
@@ -427,9 +438,6 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
               {nearbyMessage}
             </p>
           )}
-          <div className={styles.openHours}>
-            <DiscoveryOpenHoursFilter value={openHours.filter} onChange={openHours.setFilter} />
-          </div>
         </div>
           </div>
         </section>
@@ -454,12 +462,12 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
           <div className={styles.stateBox} role="status">
             {restaurants.length === 0
               ? 'Aún no hay restaurantes publicados en Adelia. Cuando un local complete su perfil y marque su ubicación en el mapa, aparecerá aquí.'
-              : openHours.filter
-                ? openHours.emptyMessage
+              : discovery.activeCount > 0
+                ? discovery.emptyMessage
                 : 'No encontramos restaurantes con esa búsqueda. Prueba otra ciudad o quita filtros.'}
-            {openHours.filter && openHours.filter.kind !== 'soon' && restaurants.length > 0 ? (
-              <button type="button" className={styles.stateAction} onClick={() => openHours.setFilter({ kind: 'soon' })}>
-                Ver lo que abre pronto
+            {discovery.activeCount > 0 ? (
+              <button type="button" className={styles.stateAction} onClick={() => setFiltersOpen(true)}>
+                Cambiar filtros
               </button>
             ) : null}
             {restaurants.length > 0 ? (
@@ -475,7 +483,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
             <section className={`${styles.carouselSection} ${styles.carouselBleed}`}>
               <div className={styles.carouselHeader}>
                 <div className={styles.sectionHeader}>
-                  <h2>{openHours.filter ? openHours.title : nearbyActive ? 'Cerca de ti' : 'Restaurantes en Adelia'}</h2>
+                  <h2>{discovery.title || (nearbyActive ? 'Cerca de ti' : 'Restaurantes en Adelia')}</h2>
                   <span>
                     {filteredRestaurants.length}{' '}
                     {filteredRestaurants.length === 1 ? 'restaurante' : 'restaurantes'}
@@ -487,7 +495,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
                 restaurants={primary}
                 direction="right"
                 distancesKm={nearbyActive ? distancesKm : undefined}
-                hoursCaptions={openHours.captions(primary)}
+                hoursCaptions={discovery.captions(primary)}
                 onOpenRestaurant={openFrom(primary)}
               />
             </section>
@@ -504,7 +512,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
                   restaurants={secondary}
                   direction="left"
                   distancesKm={nearbyActive ? distancesKm : undefined}
-                  hoursCaptions={openHours.captions(secondary)}
+                  hoursCaptions={discovery.captions(secondary)}
                   onOpenRestaurant={openFrom(secondary)}
                 />
               </section>
