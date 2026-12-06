@@ -8,10 +8,13 @@ import type { useCompanyGamification } from '../../../hooks/useCompanyGamificati
 import { fetchCompanyLeague, type CompanyLeagueView, type LeagueId } from '../../../services/companyGamification'
 import type { MissionProgress } from '../../../types/gamification'
 import {
+  DEFAULT_PLAN_DISCOUNT_TIERS,
   LEAGUE_SHORT,
   TIERS,
   leaguePrizes,
   monthLabel,
+  planDiscountLabel,
+  rankRangeLabel,
   type LeaguePrizes,
   prestigeTone,
   shiftMonth,
@@ -24,10 +27,16 @@ type Gamification = ReturnType<typeof useCompanyGamification>
 /** Lo que se gana cada mes, con las cifras de la base de datos (antes, escritas a mano). */
 function prizeLines(prizes: LeaguePrizes) {
   return [
-    { place: 1, text: `Trofeo de oro y +${prizes.xp[0]} XP. En «Más reservas» (con ${prizes.championMinRestaurants} locales o más): campeón, con borde de fuego, un mes gratis y prioridad en tu ciudad.` },
+    { place: 1, text: `Trofeo de oro y +${prizes.xp[0]} XP. En «Más reservas» (con ${prizes.championMinRestaurants} locales o más): campeón, con borde de fuego y prioridad en tu ciudad.` },
     { place: 2, text: `Trofeo de plata en tu ficha, podio en la app y +${prizes.xp[1]} XP.` },
     { place: 3, text: `Trofeo de bronce en tu ficha, podio en la app y +${prizes.xp[2]} XP.` },
     { place: 10, text: `Top 10: más arriba en las búsquedas de tu ciudad y +${prizes.top10Xp} XP.` },
+    {
+      place: 0,
+      text: `En «Más reservas», descuento en tu plan: ${(prizes.planDiscountTiers ?? DEFAULT_PLAN_DISCOUNT_TIERS)
+        .map((tier) => `${rankRangeLabel(tier)}, ${planDiscountLabel(tier.percent)}`)
+        .join(' · ')} (con ${prizes.championMinRestaurants} locales o más, en la mitad de arriba).`,
+    },
   ]
 }
 
@@ -159,7 +168,13 @@ export function ArenaStandings({ initial, league }: { initial: CompanyLeagueView
             <ul className={styles.prizeList}>
               {prizeLines(leaguePrizes(data)).map((prize) => (
                 <li key={prize.place}>
-                  {prize.place === 10 ? <span className={rewardStyles.rankNum}>Top 10</span> : <TrophyTag rank={prize.place} />}
+                  {prize.place === 10 ? (
+                    <span className={rewardStyles.rankNum}>Top 10</span>
+                  ) : prize.place === 0 ? (
+                    <span className={rewardStyles.rankNum}>Plan</span>
+                  ) : (
+                    <TrophyTag rank={prize.place} />
+                  )}
                   <span>{prize.text}</span>
                 </li>
               ))}

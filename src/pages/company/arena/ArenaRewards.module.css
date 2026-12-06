@@ -876,3 +876,31 @@
   color: var(--a-text);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Descuento en el plan por puesto ---------- */
+
+.planPrizesTitle {
+  margin: 1.25rem 0 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--a-border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--a-text);
+}
+
+.planPrizes {
+  margin-top: 0.6rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.planPrizes .placeTag {
+  min-width: 5.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.planPrizesNote {
+  margin: 0.6rem 0 0;
+  font-size: 0.78rem;
+  color: var(--a-muted);
+}

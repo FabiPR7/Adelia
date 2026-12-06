@@ -115,9 +115,39 @@ export interface LeaguePrizes {
   top10Xp: number
   minRestaurants: number
   championMinRestaurants: number
+  /** % de un mes de plan por puesto en «Más reservas» (en servidores viejos no llega). */
+  planDiscountTiers?: PlanDiscountTier[]
 }
 
-export const DEFAULT_LEAGUE_PRIZES: LeaguePrizes = { xp: [500, 300, 200], top10Xp: 50, minRestaurants: 3, championMinRestaurants: 5 }
+export interface PlanDiscountTier {
+  fromRank: number
+  toRank: number
+  percent: number
+}
+
+export const DEFAULT_PLAN_DISCOUNT_TIERS: PlanDiscountTier[] = [
+  { fromRank: 1, toRank: 3, percent: 100 },
+  { fromRank: 4, toRank: 8, percent: 50 },
+  { fromRank: 9, toRank: 18, percent: 25 },
+]
+
+export const DEFAULT_LEAGUE_PRIZES: LeaguePrizes = {
+  xp: [500, 300, 200],
+  top10Xp: 50,
+  minRestaurants: 3,
+  championMinRestaurants: 5,
+  planDiscountTiers: DEFAULT_PLAN_DISCOUNT_TIERS,
+}
+
+/** «1.º a 3.º», «4.º», … */
+export function rankRangeLabel(tier: PlanDiscountTier): string {
+  return tier.fromRank === tier.toRank ? `${tier.fromRank}.º` : `${tier.fromRank}.º a ${tier.toRank}.º`
+}
+
+/** «un mes gratis» o «50 % de un mes». */
+export function planDiscountLabel(percent: number): string {
+  return percent >= 100 ? 'un mes gratis' : `${percent} % de un mes`
+}
 
 export function leaguePrizes(data: { prizes?: LeaguePrizes } | null | undefined): LeaguePrizes {
   return data?.prizes ?? DEFAULT_LEAGUE_PRIZES

@@ -5,7 +5,7 @@ import { cardFrameFor, frameHasOrnaments, type CardFrameId } from '../../../data
 import { cardFrameArt, frameArtOverhang, frameStandsOut } from '../../../data/cardFrameArt'
 import type { LeagueRow } from '../../../services/companyGamification'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../../utils/cloudinaryUrl'
-import { DEFAULT_LEAGUE_PRIZES, type LeaguePrizes } from './arenaUtils'
+import { DEFAULT_LEAGUE_PRIZES, DEFAULT_PLAN_DISCOUNT_TIERS, rankRangeLabel, type LeaguePrizes } from './arenaUtils'
 import styles from './ArenaRewards.module.css'
 
 function frameClass(frame: CardFrameId): string {
@@ -62,7 +62,7 @@ export function CardPreview({
 export function ChampionPrizes({ prizes = DEFAULT_LEAGUE_PRIZES }: { prizes?: LeaguePrizes }) {
   const championPrizes = [
     { icon: Sparkles, title: 'Borde de fuego', text: 'Tu tarjeta brilla en llamas en Explorar, en el mapa y en tu ficha todo el mes siguiente.' },
-    { icon: Gift, title: 'Un mes gratis de tu plan', text: 'Si tienes Sala o Local, no pagas el mes siguiente.' },
+    { icon: Gift, title: 'Un mes gratis de tu plan', text: 'Si tienes Sala o Local, te lo descontamos de tu próximo cobro.' },
     { icon: Search, title: 'Primero en tu ciudad', text: 'Sales con prioridad en las búsquedas de tu ciudad mientras eres el campeón.' },
     { icon: Trophy, title: `Trofeo de oro y +${prizes.xp[0]} XP`, text: 'El trofeo se queda en tu ficha y el XP te sube de nivel.' },
   ]
@@ -71,6 +71,7 @@ export function ChampionPrizes({ prizes = DEFAULT_LEAGUE_PRIZES }: { prizes?: Le
     { place: '3.º', tone: 'bronze', text: `Trofeo de bronce en tu ficha, podio en la app y +${prizes.xp[2]} XP.` },
     { place: 'Top 10', tone: 'plain', text: `Más arriba en las búsquedas de tu ciudad y +${prizes.top10Xp} XP.` },
   ]
+  const planTiers = prizes.planDiscountTiers ?? DEFAULT_PLAN_DISCOUNT_TIERS
   return (
     <section className={`${styles.block} ${styles.championBlock}`}>
       <header className={styles.blockHead}>
@@ -104,6 +105,18 @@ export function ChampionPrizes({ prizes = DEFAULT_LEAGUE_PRIZES }: { prizes?: Le
           </li>
         ))}
       </ul>
+      <p className={styles.planPrizesTitle}>Descuento en tu plan (Sala o Local) por tu puesto en «Más reservas»</p>
+      <ul className={`${styles.podiumPrizes} ${styles.planPrizes}`}>
+        {planTiers.map((tier) => (
+          <li key={tier.fromRank}>
+            <span className={`${styles.placeTag} ${styles.placeTag_plain}`}>{rankRangeLabel(tier)}</span>
+            {tier.percent >= 100 ? 'Un mes gratis de tu plan.' : `${tier.percent} % de descuento en un mes de tu plan.`}
+          </li>
+        ))}
+      </ul>
+      <p className={styles.planPrizesNote}>
+        Cuenta si compiten al menos {prizes.championMinRestaurants} locales y quedas en la mitad de arriba de la liga.
+      </p>
     </section>
   )
 }

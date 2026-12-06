@@ -63,6 +63,8 @@ export interface BusinessRules {
   leagueTop10Xp: number
   /** Locales que tiene que haber en una liga de la ciudad para que dé XP (sin rivales no hay premio). */
   leaguePrizeMinRestaurants: number
+  /** Compite: % de un mes de plan por puesto en «Más reservas» de su ciudad (1-3 → 100, 4-8 → 50, 9-18 → 25). */
+  leaguePlanDiscountTiers: Array<{ fromRank: number; toRank: number; percent: number }>
   /** Buscar: cuántos patrocinados van arriba (en orden que rota). */
   discoverySponsoredTop: number
   /** Buscar: cada cuántas tarjetas de arriba va una sin patrocinar (0 = ninguna). */
@@ -112,6 +114,11 @@ export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
   leaguePrizeXp: [500, 300, 200],
   leagueTop10Xp: 50,
   leaguePrizeMinRestaurants: 3,
+  leaguePlanDiscountTiers: [
+    { fromRank: 1, toRank: 3, percent: 100 },
+    { fromRank: 4, toRank: 8, percent: 50 },
+    { fromRank: 9, toRank: 18, percent: 25 },
+  ],
   discoverySponsoredTop: 6,
   discoveryOpenSlotEvery: 3,
   discoveryRotationMinutes: 30,
@@ -157,6 +164,23 @@ function tiers(value: unknown): CollectionTierRule[] | null {
   return list.length > 0 ? list.sort((left, right) => left.percent - right.percent) : null
 }
 
+/** Tramos de premio en el plan: puestos crecientes, sin solaparse, 1-100 %. */
+function planDiscountTiers(value: unknown): BusinessRules['leaguePlanDiscountTiers'] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 10) return null
+  const list = value.flatMap((row) => {
+    if (!row || typeof row !== 'object') return []
+    const { fromRank, toRank, percent } = row as Record<string, unknown>
+    const from = positiveInt(fromRank)
+    const to = positiveInt(toRank)
+    const pct = positiveInt(percent)
+    if (!from || !to || !pct || to < from || to > 100 || pct > 100) return []
+    return [{ fromRank: from, toRank: to, percent: pct }]
+  })
+  if (list.length !== value.length) return null
+  list.sort((left, right) => left.fromRank - right.fromRank)
+  return list.every((row, index) => index === 0 || row.fromRank > list[index - 1].toRank) ? list : null
+}
+
 /** Lo guardado en la base, campo a campo; lo que falte o sea raro sale de la copia de emergencia. */
 export function parseBusinessRules(data: Record<string, unknown> | undefined): BusinessRules {
   const d = data ?? {}
@@ -192,6 +216,7 @@ export function parseBusinessRules(data: Record<string, unknown> | undefined): B
       : base.leaguePrizeXp,
     leagueTop10Xp: Math.min(10_000, nonNegativeInt(d.leagueTop10Xp) ?? base.leagueTop10Xp),
     leaguePrizeMinRestaurants: Math.min(100, positiveInt(d.leaguePrizeMinRestaurants) ?? base.leaguePrizeMinRestaurants),
+    leaguePlanDiscountTiers: planDiscountTiers(d.leaguePlanDiscountTiers) ?? base.leaguePlanDiscountTiers,
     discoverySponsoredTop: Math.min(30, nonNegativeInt(d.discoverySponsoredTop) ?? base.discoverySponsoredTop),
     discoveryOpenSlotEvery: Math.min(20, nonNegativeInt(d.discoveryOpenSlotEvery) ?? base.discoveryOpenSlotEvery),
     discoveryRotationMinutes: Math.min(24 * 60, positiveInt(d.discoveryRotationMinutes) ?? base.discoveryRotationMinutes),

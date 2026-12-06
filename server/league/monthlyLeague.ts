@@ -7,7 +7,7 @@
 import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
-import { CHAMPION_MIN_RESTAURANTS, championRewardMessage, grantChampionFreeMonth } from './championRewards.ts'
+import { CHAMPION_MIN_RESTAURANTS, championRewardMessage, grantLeaguePlanReward, planDiscountForRank, type PlanDiscountTier } from './championRewards.ts'
 import { publicCardFrame, type CardFrameId } from './cardFrames.ts'
 import { loadCustomerTrust, loadOwners, trustedReservations } from '../trust/visitTrust.ts'
 import { activeFraudBan } from '../trust/fraudSignals.ts'
@@ -527,7 +527,7 @@ export async function leagueRestaurants(month: string, municipalityKey: string |
 }
 
 /** Premios de la liga (en la base de datos: appConfig/businessRules). */
-export async function leaguePrizeRules(): Promise<{ xp: number[]; top10Xp: number; minRestaurants: number; championMinRestaurants: number }> {
+export async function leaguePrizeRules(): Promise<{ xp: number[]; top10Xp: number; minRestaurants: number; championMinRestaurants: number; planDiscountTiers: PlanDiscountTier[] }> {
   await ensureBusinessRules()
   const rules = getBusinessRules()
   return {
@@ -535,6 +535,7 @@ export async function leaguePrizeRules(): Promise<{ xp: number[]; top10Xp: numbe
     top10Xp: rules.leagueTop10Xp,
     minRestaurants: rules.leaguePrizeMinRestaurants,
     championMinRestaurants: CHAMPION_MIN_RESTAURANTS,
+    planDiscountTiers: rules.leaguePlanDiscountTiers,
   }
 }
 
@@ -558,21 +559,34 @@ async function awardLeaguePrizes(month: string, cityBoards: LeagueBoard[][]): Pr
       }
     }
   }
-  // Campeón de cada ciudad (1.º en reservas con rivales suficientes): mes gratis del plan.
+  // Campeón de cada ciudad (1.º en reservas con rivales suficientes): borde de fuego y prioridad.
+  // Premio en el plan por puesto en «Más reservas» (1-3: mes gratis, 4-8: 50 %, 9-18: 25 %).
   const champions = new Map<string, string>()
+  const planPrizes = new Map<string, { city: string; rank: number; percent: number }>()
   for (const boards of cityBoards) {
     const main = boards.find((board) => board.id === 'reservations')
-    const winner = main?.entries[0]
-    if (main && winner && winner.rank === 1 && main.entries.length >= CHAMPION_MIN_RESTAURANTS) {
+    if (!main) continue
+    const winner = main.entries[0]
+    if (winner && winner.rank === 1 && main.entries.length >= CHAMPION_MIN_RESTAURANTS) {
       champions.set(winner.companyId, winner.municipality)
     }
+    for (const entry of main.entries) {
+      const percent = planDiscountForRank(entry.rank, main.entries.length, prizes.planDiscountTiers)
+      if (percent > 0 && !planPrizes.has(entry.companyId)) {
+        planPrizes.set(entry.companyId, { city: entry.municipality, rank: entry.rank, percent })
+      }
+    }
+  }
+  // Quien gana descuento sin estar en ningún Top 10 con XP también recibe el aviso.
+  for (const [companyId, planPrize] of planPrizes) {
+    if (!totals.has(companyId)) totals.set(companyId, { xp: 0, lines: [`${planPrize.rank}.º en «Más reservas»`] })
   }
   const { createCompanyNotification } = await import('../notifications/companyNotifications.ts')
   const [year, mon] = month.split('-').map(Number)
   const monthName = new Date(Date.UTC(year, mon - 1, 15)).toLocaleDateString('es-ES', { month: 'long', timeZone: TIME_ZONE })
   for (const [companyId, prize] of totals) {
     const ref = adminDb.collection('companyGamification').doc(companyId)
-    await adminDb.runTransaction(async (transaction) => {
+    if (prize.xp > 0) await adminDb.runTransaction(async (transaction) => {
       const snap = await transaction.get(ref)
       const data = snap.data() ?? {}
       const state = (data.state && typeof data.state === 'object' ? data.state : {}) as Record<string, unknown>
@@ -586,13 +600,21 @@ async function awardLeaguePrizes(month: string, cityBoards: LeagueBoard[][]): Pr
     const championCity = champions.get(companyId)
     let championText = ''
     if (championCity !== undefined) {
-      const status = await grantChampionFreeMonth(companyId, month, championCity).catch(() => 'error' as const)
-      championText = ` ¡Eres el campeón de ${championCity || 'tu ciudad'}! Tu tarjeta lleva este mes el borde de Campeón. ${championRewardMessage(status)}`.trimEnd()
+      championText = ` ¡Eres el campeón de ${championCity || 'tu ciudad'}! Tu tarjeta lleva este mes el borde de Campeón.`
+    }
+    const planPrize = planPrizes.get(companyId)
+    if (planPrize) {
+      const result = await grantLeaguePlanReward(companyId, month, planPrize.city, planPrize.rank, planPrize.percent)
+        .catch(() => ({ status: 'error' as const, percent: planPrize.percent }))
+      const message = championRewardMessage(result)
+      if (message) championText += ` ${message}`
     }
     await createCompanyNotification(companyId, {
       type: 'league_result',
-      title: championCity !== undefined ? `¡Campeón de ${monthName}! +${prize.xp} XP` : `Liga de ${monthName}: +${prize.xp} XP`,
-      body: `${prize.lines.join(' · ')}. Tus trofeos ya se ven en tu ficha.${championText}`,
+      title: championCity !== undefined
+        ? `¡Campeón de ${monthName}! +${prize.xp} XP`
+        : prize.xp > 0 ? `Liga de ${monthName}: +${prize.xp} XP` : `Liga de ${monthName}: premio en tu plan`,
+      body: `${prize.lines.join(' · ')}.${prize.xp > 0 ? ' Tus trofeos ya se ven en tu ficha.' : ''}${championText}`,
       icon: '🏆',
       actionTab: 'compite-ranking',
       actionLabel: 'Ver la liga',
