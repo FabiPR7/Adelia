@@ -123,7 +123,6 @@ export async function createSaasCheckoutSession(input: {
     payment_method_types: ['card' as const],
     success_url: `${appUrl}/panel?tab=plan&pago=ok&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: cancelUrl,
-    line_items: [{ price: priceId, quantity: 1, tax_rates: [taxRateId] }],
     metadata,
     ...(customerId
       ? { customer: customerId, customer_update: { name: 'auto' as const, address: 'auto' as const } }
@@ -134,6 +133,7 @@ export async function createSaasCheckoutSession(input: {
     ? await stripe.checkout.sessions.create({
         ...common,
         mode: 'payment',
+        line_items: [{ price: priceId, quantity: 1, tax_rates: [taxRateId] }],
         ...(customerId ? {} : { customer_creation: 'always' as const }),
         invoice_creation: {
           enabled: true,
@@ -144,8 +144,11 @@ export async function createSaasCheckoutSession(input: {
     : await stripe.checkout.sessions.create({
         ...common,
         mode: 'subscription',
+        line_items: [{ price: priceId, quantity: 1 }],
         subscription_data: {
           metadata,
+          // IVA de toda la suscripción: se mantiene si cambia de plan o de periodo en el portal.
+          default_tax_rates: [taxRateId],
           description: `Adelia ${spec.name} · ${period === 'annual' ? 'anual' : 'mensual'}`,
           ...(trialDays > 0 ? { trial_period_days: trialDays } : {}),
         },
@@ -155,6 +158,26 @@ export async function createSaasCheckoutSession(input: {
     throw new Error('Stripe no devolvió la URL de pago.')
   }
   return { url: session.url, testMode: isStripeTestMode() }
+}
+
+let cachedPortalConfigurationId: string | null = null
+
+/**
+ * Configuración del portal de Adelia (metadata adelia=planes): deja cambiar
+ * entre Sala y Local y entre mensual y anual, además de tarjeta, facturas y
+ * baja a fin de periodo. Sin ella, Stripe usa la suya por defecto.
+ */
+async function adeliaPortalConfigurationId(stripe: Stripe): Promise<string | null> {
+  if (cachedPortalConfigurationId) {
+    return cachedPortalConfigurationId
+  }
+  try {
+    const list = await stripe.billingPortal.configurations.list({ active: true, limit: 50 })
+    cachedPortalConfigurationId = list.data.find((item) => item.metadata?.adelia === 'planes')?.id ?? null
+  } catch {
+    cachedPortalConfigurationId = null
+  }
+  return cachedPortalConfigurationId
 }
 
 /** Portal de Stripe: cambiar de plan o de periodo, tarjeta, facturas y baja. */
@@ -167,8 +190,11 @@ export async function createSaasBillingPortalSession(companyId: string, appUrl?:
     throw new SaasCheckoutBlockedError('Todavía no tienes pagos con Stripe.')
   }
   const base = (appUrl || getAppBaseUrl()).replace(/\/$/, '')
-  const portal = await createStripeClient().billingPortal.sessions.create({
+  const stripe = createStripeClient()
+  const configuration = await adeliaPortalConfigurationId(stripe)
+  const portal = await stripe.billingPortal.sessions.create({
     customer: customerId,
+    ...(configuration ? { configuration } : {}),
     locale: 'es',
     return_url: `${base}/panel?tab=plan`,
   })
