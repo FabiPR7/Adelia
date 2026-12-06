@@ -359,6 +359,10 @@ async function sendPaidPlanReceiptFromInvoice(invoice: Stripe.Invoice): Promise<
   if (invoice.billing_reason === 'subscription_create') {
     return
   }
+  // Sin cobro real (abono por bajar de plan, o pagado con saldo a favor): no hay recibo.
+  if (!invoice.amount_paid || invoice.amount_paid <= 0) {
+    return
+  }
 
   const receiptId = invoice.id
   if (!(await claimPlanReceipt(receiptId))) {
@@ -408,7 +412,8 @@ async function sendPaidPlanReceiptFromInvoice(invoice: Stripe.Invoice): Promise<
       invoiceNumber: invoice.number ?? undefined,
       invoiceUrl: invoice.hosted_invoice_url ?? undefined,
       invoicePdfUrl: invoice.invoice_pdf ?? undefined,
-      renewal: invoice.billing_reason === 'subscription_cycle',
+      // Renovación o cambio de plan: «Pago recibido» (la bienvenida va con el primer pago).
+      renewal: true,
       period: invoicePeriod(invoice),
     })
   } catch (error) {
@@ -424,12 +429,17 @@ function sessionPeriod(session: Stripe.Checkout.Session): 'monthly' | 'annual' |
 }
 
 /** Cancela en Stripe una suscripción que ya no se usa (cambio a otra o a «de por vida»). */
-async function cancelReplacedStripeSubscription(subscriptionId: string, keepId: string): Promise<void> {
+async function cancelReplacedStripeSubscription(
+  subscriptionId: string,
+  keepId: string,
+  options: { prorate?: boolean } = {},
+): Promise<void> {
   if (!subscriptionId || subscriptionId === keepId) {
     return
   }
   try {
-    await createStripeClient().subscriptions.cancel(subscriptionId, { prorate: true })
+    // Con prorrateo, lo no usado queda como saldo a favor en Stripe.
+    await createStripeClient().subscriptions.cancel(subscriptionId, { prorate: options.prorate ?? true })
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
     if (!message.includes('No such subscription') && !message.includes('canceled')) {
@@ -601,6 +611,60 @@ export async function confirmSaasCheckoutForCompany(companyId: string, sessionId
   return { ...result, billing: sessionPeriod(session) }
 }
 
+/**
+ * Devolución completa de una cuota (mensual o anual) de la suscripción actual:
+ * ese periodo ya no está pagado, así que se da de baja la suscripción (no se
+ * vuelve a cobrar) y el restaurante pasa a Mesa. Igual que con Lemon Squeezy.
+ * Una devolución de una suscripción antigua o de una fianza no toca el plan.
+ */
+async function cancelSubscriptionOnFullRefund(paymentIntentId: string): Promise<void> {
+  const stripe = createStripeClient()
+  let invoiceId = ''
+  try {
+    const payments = await stripe.invoicePayments.list({
+      payment: { type: 'payment_intent', payment_intent: paymentIntentId },
+      limit: 1,
+    })
+    invoiceId = stripeObjectId(payments.data[0]?.invoice)
+  } catch {
+    return
+  }
+  if (!invoiceId) {
+    return
+  }
+  const invoice = await stripe.invoices.retrieve(invoiceId)
+  const subscriptionId = invoiceSubscriptionId(invoice)
+  if (!subscriptionId) {
+    return
+  }
+  const matches = await adminDb
+    .collection(COLLECTIONS.companies)
+    .where('stripeSubscriptionId', '==', subscriptionId)
+    .limit(1)
+    .get()
+  if (matches.empty) {
+    return
+  }
+  const companyRef = matches.docs[0].ref
+  // Sin prorrateo: el dinero ya se ha devuelto, no debe quedar además saldo a favor.
+  await cancelReplacedStripeSubscription(subscriptionId, '', { prorate: false })
+  await companyRef.set(
+    {
+      planId: 'free',
+      planBilling: null,
+      planPaymentState: 'refunded',
+      planRefundedAt: FieldValue.serverTimestamp(),
+      planStartedAt: FieldValue.delete(),
+      stripeSubscriptionId: FieldValue.delete(),
+      pendingPlanId: FieldValue.delete(),
+      pendingPlanAt: FieldValue.delete(),
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  )
+  await applyPlanFeatureLimits(companyRef.id, 'free')
+}
+
 /** Devolución completa del pago único: se retira el plan de por vida. */
 async function revokeLifetimeOnRefund(charge: Stripe.Charge): Promise<void> {
   const paymentIntentId = stripeObjectId(charge.payment_intent)
@@ -613,6 +677,7 @@ async function revokeLifetimeOnRefund(charge: Stripe.Charge): Promise<void> {
     .limit(1)
     .get()
   if (matches.empty) {
+    await cancelSubscriptionOnFullRefund(paymentIntentId)
     return
   }
   const companyRef = matches.docs[0].ref
