@@ -70,3 +70,60 @@ export function parseSaasCheckoutPlanId(value: unknown): SaasCheckoutPlanId | nu
     ? (value as SaasCheckoutPlanId)
     : null
 }
+
+/** Periodo de cobro del plan: mensual, anual o pago único (de por vida, solo Local). */
+export type SaasBillingPeriod = 'monthly' | 'annual' | 'lifetime'
+
+export function parseSaasBillingPeriod(value: unknown): SaasBillingPeriod | null {
+  return value === 'monthly' || value === 'annual' || value === 'lifetime' ? value : null
+}
+
+/** Claves de los precios creados en Stripe (Catálogo de productos). */
+export const SAAS_PRICE_LOOKUP_KEYS: Record<SaasCheckoutPlanId, Record<SaasBillingPeriod, string | null>> = {
+  basic: {
+    monthly: 'adelia_plan_sala_monthly',
+    annual: 'adelia_plan_sala_annual',
+    lifetime: null,
+  },
+  premium: {
+    monthly: 'adelia_plan_local_monthly',
+    annual: 'adelia_plan_local_annual',
+    lifetime: 'adelia_plan_local_lifetime',
+  },
+}
+
+const DEFAULT_ANNUAL_CENTS: Record<SaasCheckoutPlanId, number> = { basic: 37500, premium: 56500 }
+const DEFAULT_LIFETIME_CENTS = 19900
+
+/** Importe del precio (respaldo si hay que crearlo en Stripe). */
+export function saasPriceAmountCents(planId: SaasCheckoutPlanId, period: SaasBillingPeriod): number {
+  if (period === 'lifetime') {
+    return DEFAULT_LIFETIME_CENTS
+  }
+  if (period === 'annual') {
+    const annual = getRemoteCatalog().plans?.get(planId)?.priceAnnual
+    return typeof annual === 'number' && annual > 0 ? Math.round(annual * 100) : DEFAULT_ANNUAL_CENTS[planId]
+  }
+  return SAAS_CHECKOUT_PLANS[planId].amountCents
+}
+
+/** Días de prueba gratis en la primera suscripción (solo Local, una vez por restaurante). */
+export const SAAS_TRIAL_DAYS: Record<SaasCheckoutPlanId, number> = { basic: 0, premium: 90 }
+
+/** Saca plan y periodo de un precio de Stripe (por su clave o sus metadatos). */
+export function saasPlanFromLookupKey(lookupKey: string | null | undefined): {
+  planId: SaasCheckoutPlanId
+  period: SaasBillingPeriod
+} | null {
+  if (!lookupKey) {
+    return null
+  }
+  for (const planId of SAAS_CHECKOUT_PLAN_IDS) {
+    for (const period of ['monthly', 'annual', 'lifetime'] as const) {
+      if (SAAS_PRICE_LOOKUP_KEYS[planId][period] === lookupKey) {
+        return { planId, period }
+      }
+    }
+  }
+  return null
+}

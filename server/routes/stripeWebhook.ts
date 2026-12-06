@@ -1,8 +1,10 @@
 import type { Request, Response } from 'express'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
-import { createStripeClient, getStripeWebhookSecret } from '../stripe/config.ts'
+import type Stripe from 'stripe'
+import { createStripeClient, getStripeWebhookSecrets } from '../stripe/config.ts'
 import { syncCompanyStripeStatus } from '../stripe/connect.ts'
+import { handleSaasStripeEvent } from '../stripe/saasBilling.ts'
 
 const STRIPE_EVENTS_COLLECTION = 'stripeEvents'
 const STRIPE_EVENT_RETENTION_MS = 45 * 24 * 60 * 60 * 1000
@@ -44,9 +46,9 @@ async function releaseStripeEvent(eventId: string): Promise<void> {
 }
 
 export async function handleStripeWebhook(req: Request, res: Response): Promise<void> {
-  const webhookSecret = getStripeWebhookSecret()
+  const webhookSecrets = getStripeWebhookSecrets()
 
-  if (!webhookSecret) {
+  if (webhookSecrets.length === 0) {
     res.status(503).send('Stripe webhook no configurado.')
     return
   }
@@ -58,13 +60,18 @@ export async function handleStripeWebhook(req: Request, res: Response): Promise<
     return
   }
 
-  let event
-
-  try {
-    const stripe = createStripeClient()
-    event = stripe.webhooks.constructEvent(req.body as Buffer, signature, webhookSecret)
-  } catch (error) {
-    console.error('Stripe webhook signature error:', error)
+  let event: Stripe.Event | null = null
+  const stripe = createStripeClient()
+  for (const secret of webhookSecrets) {
+    try {
+      event = stripe.webhooks.constructEvent(req.body as Buffer, signature, secret)
+      break
+    } catch {
+      // Probamos con el siguiente secreto (Connect / cuenta).
+    }
+  }
+  if (!event) {
+    console.error('Stripe webhook signature error: ningún secreto coincide')
     res.status(400).send('Firma de webhook inválida.')
     return
   }
@@ -77,18 +84,19 @@ export async function handleStripeWebhook(req: Request, res: Response): Promise<
   }
 
   try {
-    // Stripe solo gestiona Connect (fianzas de reserva). El plan mensual/anual
-    // (Sala/Local) se paga y se gestiona en Lemon Squeezy — ver
-    // server/routes/lemonSqueezyWebhook.ts. No proceses aquí eventos de
-    // checkout/invoice/subscription de SaaS: no deben crear, cambiar ni dar de
-    // baja ningún plan.
     if (event.type === 'account.updated') {
+      // Connect: cuenta de cobro de fianzas del restaurante.
       const account = event.data.object
       const companyId = account.metadata?.companyId
 
       if (companyId && typeof companyId === 'string') {
         await syncCompanyStripeStatus(companyId, account.id)
       }
+    } else if (!event.account) {
+      // Eventos de la propia cuenta de Adelia: planes Sala/Local (Checkout,
+      // facturas, suscripciones y devolución del pago único). Solo actúan sobre
+      // cobros marcados como plan de Adelia.
+      await handleSaasStripeEvent(event)
     }
   } catch (error) {
     console.error('Stripe webhook handler error:', error)

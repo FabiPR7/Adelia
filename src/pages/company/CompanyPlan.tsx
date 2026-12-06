@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useCompanyDemo } from '../../context/CompanyDemoContext'
 import {
@@ -13,10 +13,11 @@ import {
   type CompanyPlanId,
 } from '../../data/companyPlans'
 import { logout } from '../../services/auth'
-import { LEMONSQUEEZY_CUSTOMER_PORTAL_URL } from '../../data/lemonSqueezyCheckout'
 import {
+  confirmPlanCheckout,
   deleteCompanyAccount,
   fetchCompanyBillingStatus,
+  openPlanBillingPortal,
   type CompanyBillingStatus,
 } from '../../services/companyBilling'
 import {
@@ -46,7 +47,11 @@ function planIcon(id: CompanyPlanId): LucideIcon {
 }
 
 function CompanyPlan() {
-  const { company } = useAuth()
+  const { company, refreshCompany } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [notice, setNotice] = useState<string | null>(null)
+  const [opening, setOpening] = useState(false)
+  const confirmedRef = useRef(false)
   const demo = useCompanyDemo()
   const currentPlanId = parseCompanyPlanId(company?.planId)
   const currentBilling = parseCompanyPlanBilling(company?.planBilling, currentPlanId)
@@ -62,12 +67,71 @@ function CompanyPlan() {
     ? new Date(billing?.pendingPlanAt || billing?.currentPeriodEnd || '')
     : (company?.pendingPlanAt as Date | null | undefined) ?? null
   const included = useMemo(() => includedPlanCapabilities(currentPlanId), [currentPlanId])
-  const savedPortalUrl = billing?.portalUrl ?? null
   const isPaid = currentPlanId === 'basic' || currentPlanId === 'premium'
-  // URL para gestionar la suscripción: la concreta de esta suscripción si la
-  // tenemos, si no el portal genérico de Lemon Squeezy (entra con su correo).
-  const manageUrl = savedPortalUrl ?? (isPaid ? LEMONSQUEEZY_CUSTOMER_PORTAL_URL : null)
+  // Se gestiona en el portal de Stripe; los planes antiguos, en el de Lemon Squeezy.
+  const canManage = Boolean(billing?.stripePortal || billing?.portalUrl)
   const paymentState = billing?.paymentState ?? null
+  const trialEndsAt = billing?.trialEndsAt ? new Date(billing.trialEndsAt) : null
+
+  // Vuelta del pago de Stripe: se confirma en el servidor y se activa el plan.
+  useEffect(() => {
+    const result = searchParams.get('pago')
+    const sessionId = searchParams.get('session_id') ?? ''
+    if (!result || confirmedRef.current) {
+      return
+    }
+    confirmedRef.current = true
+    const clean = () => {
+      const next = new URLSearchParams(searchParams)
+      next.delete('pago')
+      next.delete('session_id')
+      setSearchParams(next, { replace: true })
+    }
+    if (result === 'cancelado') {
+      setNotice('Has cancelado el pago. No se ha cobrado nada.')
+      clean()
+      return
+    }
+    if (result !== 'ok' || !sessionId) {
+      clean()
+      return
+    }
+    setNotice('Confirmando tu pago…')
+    void confirmPlanCheckout(sessionId)
+      .then(async (confirmed) => {
+        if (confirmed.granted && confirmed.planId) {
+          await refreshCompany().catch(() => undefined)
+          const name = getCompanyPlan(confirmed.planId).name
+          setNotice(
+            confirmed.billing === 'perpetual'
+              ? `¡Listo! Ya tienes el plan ${name} de por vida.`
+              : `¡Listo! Ya tienes el plan ${name}.`,
+          )
+          setBilling(await fetchCompanyBillingStatus().catch(() => null))
+        } else {
+          setNotice('Tu pago está en proceso. El plan se activará en unos minutos.')
+        }
+      })
+      .catch(() => setNotice('Tu pago está en proceso. El plan se activará en unos minutos.'))
+      .finally(clean)
+  }, [searchParams, setSearchParams, refreshCompany])
+
+  const openManage = async () => {
+    setError(null)
+    if (billing?.stripePortal) {
+      setOpening(true)
+      try {
+        window.location.assign(await openPlanBillingPortal())
+      } catch (err) {
+        setError(friendlyErrorMessage(err, 'No se pudo abrir la gestión del plan.'))
+        setOpening(false)
+      }
+      return
+    }
+    if (billing?.portalUrl) {
+      window.open(billing.portalUrl, '_blank', 'noopener,noreferrer')
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -134,7 +198,7 @@ function CompanyPlan() {
     <div className={styles.page}>
       <ReportHeader
         title="Plan y facturación"
-        subtitle="Tu plan, lo que incluye y cómo gestionar el pago. Sala y Local se cobran con Lemon Squeezy."
+        subtitle="Tu plan, lo que incluye y cómo gestionar el pago. Sala y Local se cobran con Stripe."
         actions={
           <Link className={styles.secondaryButton} to="/empresa/planes">
             Ver planes y precios
@@ -161,6 +225,25 @@ function CompanyPlan() {
         </div>
       </section>
 
+      {notice ? (
+        <div className={styles.notice} role="status">
+          <Check size={18} aria-hidden="true" />
+          <div className={styles.noticeText}>
+            <strong>{notice}</strong>
+          </div>
+        </div>
+      ) : null}
+
+      {trialEndsAt && isPaid ? (
+        <div className={styles.notice} role="status">
+          <CalendarClock size={18} aria-hidden="true" />
+          <div className={styles.noticeText}>
+            <strong>Prueba gratis hasta el {formatCompanyPlanStartedAt(trialEndsAt)}</strong>
+            <span>No se cobra nada hasta entonces. Puedes cancelar antes en «Gestionar mi plan».</span>
+          </div>
+        </div>
+      ) : null}
+
       {paymentState === 'past_due' ? (
         <div className={`${styles.notice} ${styles.noticeDanger}`} role="status">
           <CircleAlert size={18} aria-hidden="true" />
@@ -168,10 +251,10 @@ function CompanyPlan() {
             <strong>Tu último pago no se completó</strong>
             <span>Actualiza la tarjeta para no perder el plan.</span>
           </div>
-          {manageUrl ? (
-            <a className={styles.secondaryButton} href={manageUrl} target="_blank" rel="noreferrer">
+          {canManage ? (
+            <button type="button" className={styles.secondaryButton} disabled={opening} onClick={() => void openManage()}>
               Actualizar tarjeta
-            </a>
+            </button>
           ) : null}
         </div>
       ) : null}
@@ -188,10 +271,10 @@ function CompanyPlan() {
               {pendingPlanId === 'free' ? ' y se deja de cobrar.' : '.'}
             </span>
           </div>
-          {manageUrl ? (
-            <a className={styles.secondaryButton} href={manageUrl} target="_blank" rel="noreferrer">
+          {canManage ? (
+            <button type="button" className={styles.secondaryButton} disabled={opening} onClick={() => void openManage()}>
               Gestionar
-            </a>
+            </button>
           ) : null}
         </div>
       ) : null}
@@ -207,7 +290,9 @@ function CompanyPlan() {
                 isPaid && currentBilling === 'perpetual'
                   ? 'Tienes el plan de por vida: no hay cuotas que renovar ni nada que cancelar.'
                   : isPaid
-                    ? 'Se abre Lemon Squeezy en una pestaña nueva. Entra con el correo con el que pagaste; los cambios se ven aquí en unos minutos.'
+                    ? billing?.stripePortal
+                      ? 'Se abre la página segura de Stripe. Los cambios se ven aquí al volver.'
+                      : 'Se abre Lemon Squeezy en una pestaña nueva. Entra con el correo con el que pagaste.'
                     : 'Estás en Mesa (gratis). Pasa a Sala o Local para desbloquear más funciones.'
               }
               icon={Settings2}
@@ -215,14 +300,14 @@ function CompanyPlan() {
               {isPaid && currentBilling === 'perpetual' ? (
                 <ul className={styles.actionList}>
                   <li>
-                    <a className={styles.actionRow} href={LEMONSQUEEZY_CUSTOMER_PORTAL_URL} target="_blank" rel="noreferrer">
+                    <button type="button" className={styles.actionRow} disabled={!canManage || opening} onClick={() => void openManage()}>
                       <span className={styles.actionIcon} aria-hidden="true"><Receipt size={17} /></span>
                       <span className={styles.actionText}>
                         <strong>Factura del pago único</strong>
-                        <span>Entra con el correo con el que pagaste</span>
+                        <span>{canManage ? 'Ver y descargar la factura' : 'Pídela respondiendo al correo del pago'}</span>
                       </span>
                       <ExternalLink size={15} className={styles.actionArrow} aria-hidden="true" />
-                    </a>
+                    </button>
                   </li>
                 </ul>
               ) : isPaid ? (
@@ -231,11 +316,11 @@ function CompanyPlan() {
                     const ActionIcon = action.icon
                     return (
                       <li key={action.id}>
-                        <a
+                        <button
+                          type="button"
                           className={`${styles.actionRow} ${action.danger ? styles.actionRowDanger : ''}`}
-                          href={manageUrl ?? undefined}
-                          target="_blank"
-                          rel="noreferrer"
+                          disabled={!canManage || opening}
+                          onClick={() => void openManage()}
                         >
                           <span className={styles.actionIcon} aria-hidden="true"><ActionIcon size={17} /></span>
                           <span className={styles.actionText}>
@@ -243,7 +328,7 @@ function CompanyPlan() {
                             <span>{action.text}</span>
                           </span>
                           <ExternalLink size={15} className={styles.actionArrow} aria-hidden="true" />
-                        </a>
+                        </button>
                       </li>
                     )
                   })}

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getCompanyPlan } from '../data/companyPlans'
-import { LIFETIME_OFFER, lifetimeOfferHref, lifetimeOfferTimeLeft } from '../data/lifetimeOffer'
+import { LIFETIME_OFFER, lifetimeOfferTimeLeft } from '../data/lifetimeOffer'
 import styles from './LifetimeOfferHero.module.css'
 
 interface LifetimeOfferHeroProps {
-  companyId?: string | null
+  /** Abre el pago único (o el alta si aún no tiene cuenta). */
+  onBuy: () => void
+  busy?: boolean
   /** "Ahora no": baja a los planes mensuales y anuales. */
   onSeePlans: () => void
 }
@@ -19,7 +21,7 @@ function TimeBox({ value, label }: { value: number; label: string }) {
 }
 
 /** Ventana de la oferta de lanzamiento: lo primero que se ve en los precios. */
-function LifetimeOfferHero({ companyId, onSeePlans }: LifetimeOfferHeroProps) {
+function LifetimeOfferHero({ onBuy, busy = false, onSeePlans }: LifetimeOfferHeroProps) {
   const [left, setLeft] = useState(() => lifetimeOfferTimeLeft())
   const local = getCompanyPlan('premium')
   const monthly = local.priceMonthly
@@ -80,14 +82,10 @@ function LifetimeOfferHero({ companyId, onSeePlans }: LifetimeOfferHeroProps) {
               </>
             ) : '+ IVA · para siempre'}
           </p>
-          <a className={styles.buy} href={lifetimeOfferHref(companyId)}>
-            Lo quiero de por vida
-          </a>
-          <p className={styles.secure}>
-            {LIFETIME_OFFER.checkoutUrl
-              ? 'Pago seguro con Lemon Squeezy · Factura incluida'
-              : 'Escríbenos y te reservamos la oferta antes de que termine'}
-          </p>
+          <button type="button" className={styles.buy} disabled={busy} onClick={onBuy}>
+            {busy ? 'Abriendo el pago…' : 'Lo quiero de por vida'}
+          </button>
+          <p className={styles.secure}>Pago seguro con Stripe · Factura incluida</p>
           <button type="button" className={styles.skip} onClick={onSeePlans}>
             Ahora no, ver planes mensuales y anuales ↓
           </button>

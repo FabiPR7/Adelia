@@ -18,9 +18,18 @@ export interface CompanyBillingStatus {
   planBilling: 'monthly' | 'annual' | 'perpetual' | null
   paymentState?: 'past_due' | 'unpaid' | null
   paymentFailedAt?: string | null
-  /** Portal de Lemon Squeezy (cambiar plan, tarjeta, cancelar). */
+  /** Portal de Lemon Squeezy (solo planes antiguos que aún se cobran allí). */
   portalUrl?: string | null
+  /** Tiene cliente en Stripe: «Gestionar mi plan» abre el portal de Stripe. */
+  stripePortal?: boolean
+  /** Ya usó la prueba gratis de Local. */
+  trialUsed?: boolean
+  /** Fin de la prueba gratis, si está en ella. */
+  trialEndsAt?: string | null
 }
+
+/** Periodo que se paga: mensual, anual o pago único (Local de por vida). */
+export type PlanCheckoutPeriod = 'monthly' | 'annual' | 'lifetime'
 
 export interface CompanyPlanChangeResult {
   action: 'unchanged' | 'checkout' | 'upgraded' | 'scheduled' | 'canceled_at_period_end'
@@ -80,4 +89,44 @@ export async function deleteCompanyAccount(confirmName: string): Promise<void> {
     method: 'POST',
     body: JSON.stringify({ confirmName }),
   })
+}
+
+/** Abre el pago de Stripe del plan elegido. Devuelve la URL a la que ir. */
+export async function startPlanCheckout(
+  planId: 'basic' | 'premium',
+  period: PlanCheckoutPeriod,
+  returnTo: 'panel' | 'plans' = 'panel',
+): Promise<string> {
+  rejectIfDemoCompanyWrite()
+  const result = await companyBillingFetch<{ url: string }>('/billing/checkout', {
+    method: 'POST',
+    body: JSON.stringify({ planId, period, returnTo }),
+  })
+  return result.url
+}
+
+/** Al volver de Stripe: confirma el pago y activa el plan. */
+export async function confirmPlanCheckout(sessionId: string): Promise<{
+  granted: boolean
+  planId: 'basic' | 'premium' | null
+  billing: 'monthly' | 'annual' | 'perpetual' | null
+}> {
+  return companyBillingFetch('/billing/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ sessionId }),
+  })
+}
+
+/** Portal de Stripe: cambiar plan o periodo, tarjeta, facturas y baja. */
+export async function openPlanBillingPortal(): Promise<string> {
+  rejectIfDemoCompanyWrite()
+  const result = await companyBillingFetch<{ url: string }>('/billing/portal', { method: 'POST' })
+  return result.url
+}
+
+/** Lee el periodo del enlace (`?periodo=anual`, `vida`…). */
+export function parsePlanCheckoutPeriod(value: string | null): PlanCheckoutPeriod {
+  if (value === 'anual' || value === 'annual') return 'annual'
+  if (value === 'vida' || value === 'lifetime') return 'lifetime'
+  return 'monthly'
 }

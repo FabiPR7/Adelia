@@ -7,9 +7,13 @@ import {
   parseSaasCheckoutPlanId,
   SAAS_CHECKOUT_META,
   SAAS_CHECKOUT_PLANS,
+  SAAS_TRIAL_DAYS,
+  saasPlanFromLookupKey,
+  type SaasBillingPeriod,
   type SaasCheckoutPlanId,
 } from './saasCatalog.ts'
-import { getOrCreateSaasPrice } from './saasPrices.ts'
+import { getOrCreateSaasPrice, getOrCreateSpainVatRate } from './saasPrices.ts'
+import { cancelLemonSubscription } from '../lemonsqueezy/config.ts'
 import { syncCompanyFromStripeSubscription } from './saasPlanChanges.ts'
 import { applyPlanFeatureLimits } from '../company/enforcePlanLimits.ts'
 import { sendPlanPaymentFailedEmail, sendPlanPaymentReceiptEmail } from '../email/planPaymentConfirmation.ts'
@@ -32,83 +36,143 @@ function customText(session: Stripe.Checkout.Session, key: string): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/** El restaurante no puede pagar ahora (ya tiene un plan que lo impide). */
+export class SaasCheckoutBlockedError extends Error {}
+
+const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'incomplete'])
+
+async function hasLiveStripeSubscription(stripe: Stripe, subscriptionId: string): Promise<boolean> {
+  if (!subscriptionId) {
+    return false
+  }
+  try {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId)
+    return LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Abre el pago de Stripe para un restaurante ya dado de alta: Sala o Local,
+ * mensual o anual (suscripción) o Local de por vida (pago único). El plan lo
+ * concede el aviso de Stripe (webhook) o la confirmación al volver del pago,
+ * nunca la URL.
+ */
 export async function createSaasCheckoutSession(input: {
   planId: SaasCheckoutPlanId
-  companyId?: string
-  customerId?: string
+  period?: SaasBillingPeriod
+  companyId: string
   appUrl?: string
-  successNext?: 'signup' | 'panel'
+  returnTo?: 'panel' | 'plans'
 }): Promise<{ url: string; testMode: boolean }> {
   if (!isStripeConfigured()) {
     throw new Error('Stripe no está configurado en el servidor.')
   }
+  const period = input.period ?? 'monthly'
+  // La oferta de por vida termina el 1/1/2027 (hora de España).
+  if (period === 'lifetime' && Date.now() >= Date.parse('2027-01-01T00:00:00+01:00')) {
+    throw new SaasCheckoutBlockedError('La oferta de por vida ya ha terminado.')
+  }
+  if (period === 'lifetime' && input.planId !== 'premium') {
+    throw new SaasCheckoutBlockedError('El pago único solo existe para el plan Local.')
+  }
+
+  const companySnap = await adminDb.collection(COLLECTIONS.companies).doc(input.companyId).get()
+  if (!companySnap.exists) {
+    throw new Error('Restaurante no encontrado.')
+  }
+  const company = companySnap.data() ?? {}
+  if (company.planBilling === 'perpetual' && company.planId !== 'free') {
+    throw new SaasCheckoutBlockedError('Ya tienes el plan Local de por vida: no hace falta pagar nada más.')
+  }
 
   const stripe = createStripeClient()
-  const priceId = await getOrCreateSaasPrice(stripe, input.planId)
+  const currentSubscriptionId = typeof company.stripeSubscriptionId === 'string' ? company.stripeSubscriptionId : ''
+  if (period !== 'lifetime' && await hasLiveStripeSubscription(stripe, currentSubscriptionId)) {
+    throw new SaasCheckoutBlockedError('Ya tienes un plan de pago. Para cambiarlo usa «Gestionar mi plan».')
+  }
+
+  const [priceId, taxRateId] = await Promise.all([
+    getOrCreateSaasPrice(stripe, input.planId, period),
+    getOrCreateSpainVatRate(stripe),
+  ])
   const spec = SAAS_CHECKOUT_PLANS[input.planId]
   const appUrl = (input.appUrl || getAppBaseUrl()).replace(/\/$/, '')
   const metadata: Record<string, string> = {
     type: SAAS_CHECKOUT_META,
     planId: input.planId,
     planName: spec.name,
+    billing: period === 'lifetime' ? 'perpetual' : period,
+    companyId: input.companyId,
   }
 
-  if (input.companyId) {
-    metadata.companyId = input.companyId
-  }
+  const customerId = typeof company.stripeBillingCustomerId === 'string' ? company.stripeBillingCustomerId : ''
+  const contactEmail = typeof company.contactEmail === 'string' ? company.contactEmail.trim() : ''
+  const trialDays = period !== 'lifetime' && !company.planTrialUsedAt ? SAAS_TRIAL_DAYS[input.planId] : 0
+  const cancelUrl = input.returnTo === 'plans'
+    ? `${appUrl}/empresa/planes?cancelado=1`
+    : `${appUrl}/panel?tab=plan&pago=cancelado`
 
-  const successQuery = input.successNext === 'panel'
-    ? 'session_id={CHECKOUT_SESSION_ID}&next=panel'
-    : 'session_id={CHECKOUT_SESSION_ID}'
-  const cancelUrl = input.successNext === 'panel'
-    ? `${appUrl}/panel?tab=plan`
-    : `${appUrl}/empresa/planes?cancelado=1`
-
-  const session = await stripe.checkout.sessions.create({
-    mode: 'subscription',
-    locale: 'es',
-    billing_address_collection: 'required',
-    phone_number_collection: { enabled: true },
+  const common = {
+    locale: 'es' as const,
+    client_reference_id: input.companyId,
+    billing_address_collection: 'required' as const,
     tax_id_collection: { enabled: true },
     allow_promotion_codes: true,
-    payment_method_types: ['card'],
-    success_url: `${appUrl}/empresa/planes/exito?${successQuery}`,
+    payment_method_types: ['card' as const],
+    success_url: `${appUrl}/panel?tab=plan&pago=ok&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: cancelUrl,
-    line_items: [{ price: priceId, quantity: 1 }],
-    ...(input.customerId ? { customer: input.customerId, customer_update: { name: 'auto', address: 'auto' } } : {}),
-    ...(input.companyId
-      ? {}
-      : {
-          custom_fields: [
-            {
-              key: 'restaurant_name',
-              label: { type: 'custom', custom: 'Nombre del restaurante' },
-              type: 'text',
-              text: { maximum_length: 80 },
-            },
-            {
-              key: 'city',
-              label: { type: 'custom', custom: 'Ciudad' },
-              type: 'text',
-              text: { maximum_length: 60 },
-            },
-          ],
-        }),
+    line_items: [{ price: priceId, quantity: 1, tax_rates: [taxRateId] }],
     metadata,
-    subscription_data: {
-      metadata,
-      description: `Adelia ${spec.name} · mensual`,
-    },
-  })
+    ...(customerId
+      ? { customer: customerId, customer_update: { name: 'auto' as const, address: 'auto' as const } }
+      : contactEmail ? { customer_email: contactEmail } : {}),
+  }
+
+  const session = period === 'lifetime'
+    ? await stripe.checkout.sessions.create({
+        ...common,
+        mode: 'payment',
+        ...(customerId ? {} : { customer_creation: 'always' as const }),
+        invoice_creation: {
+          enabled: true,
+          invoice_data: { description: `Adelia ${spec.name} · de por vida`, metadata },
+        },
+        payment_intent_data: { description: `Adelia ${spec.name} · de por vida`, metadata },
+      })
+    : await stripe.checkout.sessions.create({
+        ...common,
+        mode: 'subscription',
+        subscription_data: {
+          metadata,
+          description: `Adelia ${spec.name} · ${period === 'annual' ? 'anual' : 'mensual'}`,
+          ...(trialDays > 0 ? { trial_period_days: trialDays } : {}),
+        },
+      })
 
   if (!session.url) {
     throw new Error('Stripe no devolvió la URL de pago.')
   }
+  return { url: session.url, testMode: isStripeTestMode() }
+}
 
-  return {
-    url: session.url,
-    testMode: isStripeTestMode(),
+/** Portal de Stripe: cambiar de plan o de periodo, tarjeta, facturas y baja. */
+export async function createSaasBillingPortalSession(companyId: string, appUrl?: string): Promise<string> {
+  const companySnap = await adminDb.collection(COLLECTIONS.companies).doc(companyId).get()
+  const customerId = typeof companySnap.data()?.stripeBillingCustomerId === 'string'
+    ? companySnap.data()!.stripeBillingCustomerId as string
+    : ''
+  if (!customerId) {
+    throw new SaasCheckoutBlockedError('Todavía no tienes pagos con Stripe.')
   }
+  const base = (appUrl || getAppBaseUrl()).replace(/\/$/, '')
+  const portal = await createStripeClient().billingPortal.sessions.create({
+    customer: customerId,
+    locale: 'es',
+    return_url: `${base}/panel?tab=plan`,
+  })
+  return portal.url
 }
 
 export async function readPublicSaasCheckoutSession(sessionId: string): Promise<{
@@ -203,6 +267,10 @@ async function loadInvoice(invoiceRef: Stripe.Checkout.Session['invoice']): Prom
 }
 
 async function sendPaidPlanReceiptFromCheckout(session: Stripe.Checkout.Session): Promise<void> {
+  // Con prueba gratis no hay cobro todavía: el recibo llega con la primera factura.
+  if (!session.amount_total) {
+    return
+  }
   if (session.payment_status !== 'paid' && session.status !== 'complete') {
     return
   }
@@ -250,6 +318,7 @@ async function sendPaidPlanReceiptFromCheckout(session: Stripe.Checkout.Session)
       invoiceUrl: invoice?.hosted_invoice_url ?? undefined,
       invoicePdfUrl: invoice?.invoice_pdf ?? undefined,
       renewal: false,
+      period: sessionPeriod(session),
     })
   } catch (error) {
     await releasePlanReceipt(receiptId)
@@ -314,6 +383,7 @@ async function sendPaidPlanReceiptFromInvoice(invoice: Stripe.Invoice): Promise<
       invoiceUrl: invoice.hosted_invoice_url ?? undefined,
       invoicePdfUrl: invoice.invoice_pdf ?? undefined,
       renewal: invoice.billing_reason === 'subscription_cycle',
+      period: invoicePeriod(invoice),
     })
   } catch (error) {
     await releasePlanReceipt(receiptId)
@@ -321,43 +391,79 @@ async function sendPaidPlanReceiptFromInvoice(invoice: Stripe.Invoice): Promise<
   }
 }
 
+function sessionPeriod(session: Stripe.Checkout.Session): 'monthly' | 'annual' | 'perpetual' {
+  const billing = session.metadata?.billing
+  if (billing === 'perpetual' || session.mode === 'payment') return 'perpetual'
+  return billing === 'annual' ? 'annual' : 'monthly'
+}
+
+/** Cancela en Stripe una suscripción que ya no se usa (cambio a otra o a «de por vida»). */
+async function cancelReplacedStripeSubscription(subscriptionId: string, keepId: string): Promise<void> {
+  if (!subscriptionId || subscriptionId === keepId) {
+    return
+  }
+  try {
+    await createStripeClient().subscriptions.cancel(subscriptionId, { prorate: true })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    if (!message.includes('No such subscription') && !message.includes('canceled')) {
+      console.error('No se pudo cancelar la suscripción anterior', subscriptionId, error)
+    }
+  }
+}
+
+/** Si aún pagaba en Lemon Squeezy, se cancela allí: el plan pasa a cobrarlo Stripe. */
+async function cancelReplacedLemonSubscription(data: FirebaseFirestore.DocumentData): Promise<void> {
+  const subscriptionId = typeof data.lemonSqueezySubscriptionId === 'string' ? data.lemonSqueezySubscriptionId : ''
+  if (!subscriptionId) {
+    return
+  }
+  try {
+    await cancelLemonSubscription(subscriptionId)
+  } catch (error) {
+    console.error('No se pudo cancelar la suscripción de Lemon Squeezy', subscriptionId, error)
+  }
+}
+
+/**
+ * Da el plan pagado a partir de un Checkout de Stripe completado. Se llama desde
+ * el webhook y al volver del pago (confirmación); es idempotente.
+ */
 async function upsertSaasSubscriptionFromCheckout(
   session: Stripe.Checkout.Session,
   options: { sendReceipt?: boolean } = {},
-): Promise<void> {
+): Promise<{ granted: boolean; planId: SaasCheckoutPlanId | null }> {
   const { sendReceipt = true } = options
   if (session.metadata?.type !== SAAS_CHECKOUT_META) {
-    return
+    return { granted: false, planId: null }
   }
-
   const planId = parseSaasCheckoutPlanId(session.metadata.planId)
   if (!planId) {
-    return
+    return { granted: false, planId: null }
   }
-
-  const restaurantName = customText(session, 'restaurant_name')
-  const city = customText(session, 'city')
-  const companyId = session.metadata.companyId?.trim() || ''
-  const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id ?? ''
-  const subscriptionId = typeof session.subscription === 'string'
-    ? session.subscription
-    : session.subscription?.id ?? ''
+  // Pagado, o suscripción con prueba gratis (no hay cobro hasta que acabe).
+  const settled = session.status === 'complete'
+    && (session.payment_status === 'paid' || session.payment_status === 'no_payment_required')
+  const period = sessionPeriod(session)
+  const companyId = session.metadata.companyId?.trim() || session.client_reference_id?.trim() || ''
+  const customerId = stripeObjectId(session.customer)
+  const subscriptionId = stripeObjectId(session.subscription)
+  const paymentIntentId = stripeObjectId(session.payment_intent)
 
   await adminDb.collection(COLLECTIONS.saasSubscriptions).doc(session.id).set(
     {
       type: SAAS_CHECKOUT_META,
       planId,
       planName: SAAS_CHECKOUT_PLANS[planId].name,
-      status: session.payment_status === 'paid' || session.status === 'complete' ? 'paid' : (session.status ?? 'open'),
+      billing: period,
+      status: settled ? 'paid' : (session.status ?? 'open'),
       customerEmail: session.customer_details?.email ?? session.customer_email ?? '',
       customerName: session.customer_details?.name ?? '',
-      customerPhone: session.customer_details?.phone ?? '',
-      restaurantName,
-      city,
       companyId: companyId || null,
       stripeCustomerId: customerId || null,
       stripeSubscriptionId: subscriptionId || null,
-      amountTotal: session.amount_total ?? SAAS_CHECKOUT_PLANS[planId].amountCents,
+      stripePaymentIntentId: paymentIntentId || null,
+      amountTotal: session.amount_total ?? null,
       currency: session.currency ?? 'eur',
       livemode: session.livemode === true,
       createdAt: FieldValue.serverTimestamp(),
@@ -366,31 +472,135 @@ async function upsertSaasSubscriptionFromCheckout(
     { merge: true },
   )
 
+  if (!settled || !companyId) {
+    return { granted: false, planId }
+  }
+
+  const companyRef = adminDb.collection(COLLECTIONS.companies).doc(companyId)
+  const companySnap = await companyRef.get()
+  if (!companySnap.exists) {
+    return { granted: false, planId }
+  }
+  const company = companySnap.data() ?? {}
+  const previousSubscriptionId = typeof company.stripeSubscriptionId === 'string' ? company.stripeSubscriptionId : ''
+
+  if (period === 'perpetual') {
+    // Pago único: plan Local para siempre. Lo que pagaba antes se cancela.
+    if (company.lifetimeOrderId === paymentIntentId && company.planBilling === 'perpetual') {
+      return { granted: true, planId }
+    }
+    await companyRef.set(
+      {
+        planId,
+        planBilling: 'perpetual',
+        planStartedAt: FieldValue.serverTimestamp(),
+        planLastPaidAt: FieldValue.serverTimestamp(),
+        planPaymentState: FieldValue.delete(),
+        planPaymentFailedAt: FieldValue.delete(),
+        pendingPlanId: FieldValue.delete(),
+        pendingPlanAt: FieldValue.delete(),
+        lifetimeOrderId: paymentIntentId || session.id,
+        lifetimeProvider: 'stripe',
+        stripeBillingCustomerId: customerId || company.stripeBillingCustomerId || null,
+        stripeSubscriptionId: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    )
+    await cancelReplacedStripeSubscription(previousSubscriptionId, '')
+    await cancelReplacedLemonSubscription(company)
+  } else {
+    let trialing = false
+    if (subscriptionId) {
+      try {
+        const subscription = await createStripeClient().subscriptions.retrieve(subscriptionId)
+        trialing = subscription.status === 'trialing'
+      } catch {
+        trialing = false
+      }
+    }
+    await companyRef.set(
+      {
+        planId,
+        planBilling: period,
+        planStartedAt: previousSubscriptionId === subscriptionId && company.planStartedAt
+          ? company.planStartedAt
+          : FieldValue.serverTimestamp(),
+        ...(trialing ? {} : { planLastPaidAt: FieldValue.serverTimestamp() }),
+        ...(trialing || company.planTrialUsedAt ? { planTrialUsedAt: company.planTrialUsedAt ?? FieldValue.serverTimestamp() } : {}),
+        planPaymentState: FieldValue.delete(),
+        planPaymentFailedAt: FieldValue.delete(),
+        stripeBillingCustomerId: customerId || null,
+        stripeSubscriptionId: subscriptionId || null,
+        pendingPlanId: FieldValue.delete(),
+        pendingPlanAt: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    )
+    await cancelReplacedStripeSubscription(previousSubscriptionId, subscriptionId)
+    if (company.lemonSqueezySubscriptionId) {
+      await cancelReplacedLemonSubscription(company)
+      await companyRef.set({ lemonSqueezySubscriptionId: FieldValue.delete() }, { merge: true })
+    }
+  }
+  await applyPlanFeatureLimits(companyId, planId)
+
   if (sendReceipt) {
     await sendPaidPlanReceiptFromCheckout(session).catch((error) => {
       console.error('Plan payment receipt error:', error)
     })
   }
+  return { granted: true, planId }
+}
 
-  if (!companyId) {
+/**
+ * Al volver del pago: el restaurante pide confirmar su Checkout. Se lee de
+ * Stripe (no de la URL) y solo vale si el pago es de ese mismo restaurante.
+ */
+export async function confirmSaasCheckoutForCompany(companyId: string, sessionId: string): Promise<{
+  granted: boolean
+  planId: SaasCheckoutPlanId | null
+  billing: 'monthly' | 'annual' | 'perpetual' | null
+}> {
+  if (!isStripeConfigured() || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) {
+    return { granted: false, planId: null, billing: null }
+  }
+  const session = await createStripeClient().checkout.sessions.retrieve(sessionId)
+  const owner = session.metadata?.companyId?.trim() || session.client_reference_id?.trim() || ''
+  if (session.metadata?.type !== SAAS_CHECKOUT_META || owner !== companyId) {
+    return { granted: false, planId: null, billing: null }
+  }
+  const result = await upsertSaasSubscriptionFromCheckout(session)
+  return { ...result, billing: sessionPeriod(session) }
+}
+
+/** Devolución completa del pago único: se retira el plan de por vida. */
+async function revokeLifetimeOnRefund(charge: Stripe.Charge): Promise<void> {
+  const paymentIntentId = stripeObjectId(charge.payment_intent)
+  if (!paymentIntentId || !charge.refunded) {
     return
   }
-
-  await adminDb.collection(COLLECTIONS.companies).doc(companyId).set(
+  const matches = await adminDb
+    .collection(COLLECTIONS.companies)
+    .where('lifetimeOrderId', '==', paymentIntentId)
+    .limit(1)
+    .get()
+  if (matches.empty) {
+    return
+  }
+  const companyRef = matches.docs[0].ref
+  await companyRef.set(
     {
-      planId,
-      planBilling: 'monthly',
-      planStartedAt: FieldValue.serverTimestamp(),
-      planLastPaidAt: FieldValue.serverTimestamp(),
-      stripeBillingCustomerId: customerId || null,
-      stripeSubscriptionId: subscriptionId || null,
-      pendingPlanId: FieldValue.delete(),
-      pendingPlanAt: FieldValue.delete(),
+      planId: 'free',
+      planBilling: null,
+      lifetimeOrderId: FieldValue.delete(),
+      lifetimeRefundedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true },
   )
-  await applyPlanFeatureLimits(companyId, planId)
+  await applyPlanFeatureLimits(companyRef.id, 'free')
 }
 
 function stripeObjectId(value: unknown): string {
@@ -468,6 +678,15 @@ async function markCompanyPaidFromInvoice(invoice: Stripe.Invoice): Promise<void
   await sendPaidPlanReceiptFromInvoice(invoice).catch((error) => {
     console.error('Plan invoice receipt error:', error)
   })
+}
+
+function invoicePeriod(invoice: Stripe.Invoice): 'monthly' | 'annual' {
+  const line = invoice.lines?.data?.[0] as unknown as { price?: { recurring?: { interval?: string }; lookup_key?: string | null } } | undefined
+  const fromKey = saasPlanFromLookupKey(line?.price?.lookup_key)
+  if (fromKey?.period === 'annual' || line?.price?.recurring?.interval === 'year') return 'annual'
+  const raw = invoice as unknown as Record<string, unknown>
+  const details = raw.subscription_details as { metadata?: Record<string, string> } | undefined
+  return details?.metadata?.billing === 'annual' ? 'annual' : 'monthly'
 }
 
 function invoicePlanId(invoice: Stripe.Invoice): SaasCheckoutPlanId | null {
@@ -557,6 +776,7 @@ async function flagCompanyPaymentFailed(invoice: Stripe.Invoice): Promise<void> 
       restaurantName: typeof data.name === 'string' ? data.name : '',
       planId,
       amountCents: invoice.amount_due || SAAS_CHECKOUT_PLANS[planId].amountCents,
+      period: data.planBilling === 'annual' ? 'annual' : 'monthly',
       currency: invoice.currency ?? 'eur',
       updateUrl,
       invoiceUrl: invoice.hosted_invoice_url ?? undefined,
@@ -570,6 +790,11 @@ async function flagCompanyPaymentFailed(invoice: Stripe.Invoice): Promise<void> 
 export async function handleSaasStripeEvent(event: Stripe.Event): Promise<void> {
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
     await upsertSaasSubscriptionFromCheckout(event.data.object as Stripe.Checkout.Session)
+    return
+  }
+
+  if (event.type === 'charge.refunded') {
+    await revokeLifetimeOnRefund(event.data.object as Stripe.Charge)
     return
   }
 

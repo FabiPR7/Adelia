@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ADELIA_LOGO_URL } from '../constants/brand'
 import LegalLinks from '../components/LegalLinks'
 import LifetimeOfferHero from '../components/LifetimeOfferHero'
 import { useAuth } from '../context/AuthContext'
-import { isLifetimeOfferActive, withCompanyCheckoutData } from '../data/lifetimeOffer'
+import { isLifetimeOfferActive } from '../data/lifetimeOffer'
 import {
   COMPANY_PLANS,
   annualDiscountPercent,
@@ -13,7 +13,9 @@ import {
   getCompanyPlan,
   isPaidCompanyPlan,
 } from '../data/companyPlans'
-import { lemonSqueezyCheckoutUrl, type BillingPeriod } from '../data/lemonSqueezyCheckout'
+import { PLAN_SIGNUP_SLUG, type BillingPeriod } from '../data/lemonSqueezyCheckout'
+import { startPlanCheckout, type PlanCheckoutPeriod } from '../services/companyBilling'
+import { friendlyErrorMessage } from '../utils/friendlyError'
 import styles from './CompanyPlansPage.module.css'
 
 
@@ -34,6 +36,7 @@ function CheckIcon() {
 
 function CompanyPlansPage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const cancelled = searchParams.get('cancelado') === '1'
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
@@ -50,17 +53,26 @@ function CompanyPlansPage() {
     plansRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   }
 
-  const startCheckout = (planId: string) => {
-    const url = planId === 'basic' || planId === 'premium'
-      ? lemonSqueezyCheckoutUrl(planId, period)
-      : null
-    if (!url) {
+  // Con cuenta de restaurante: pago de Stripe. Sin cuenta: primero el alta
+  // (gratis) y al terminarla se abre el pago del plan elegido.
+  const startCheckout = async (planId: string, checkoutPeriod: PlanCheckoutPeriod = period) => {
+    if (planId !== 'basic' && planId !== 'premium') {
       setCheckoutError('Ese plan todavía no se puede contratar online. Escríbenos y lo activamos.')
       return
     }
     setCheckoutError(null)
-    setBusyPlanId(planId)
-    window.location.assign(withCompanyCheckoutData(url, companyId))
+    if (!companyId) {
+      const periodo = checkoutPeriod === 'lifetime' ? 'vida' : checkoutPeriod === 'annual' ? 'anual' : 'mensual'
+      navigate(`/empresa/alta?plan=${PLAN_SIGNUP_SLUG[planId]}&periodo=${periodo}`)
+      return
+    }
+    setBusyPlanId(checkoutPeriod === 'lifetime' ? 'lifetime' : planId)
+    try {
+      window.location.assign(await startPlanCheckout(planId, checkoutPeriod, 'plans'))
+    } catch (caught) {
+      setCheckoutError(friendlyErrorMessage(caught, 'No se pudo abrir el pago. Inténtalo de nuevo.'))
+      setBusyPlanId(null)
+    }
   }
 
   return (
@@ -85,7 +97,11 @@ function CompanyPlansPage() {
 
       <main className={styles.main}>
         {showLifetimeOffer ? (
-          <LifetimeOfferHero companyId={companyId} onSeePlans={scrollToPlans} />
+          <LifetimeOfferHero
+            busy={busyPlanId === 'lifetime'}
+            onBuy={() => void startCheckout('premium', 'lifetime')}
+            onSeePlans={scrollToPlans}
+          />
         ) : null}
 
         <div ref={plansRef} id="planes" className={styles.plansAnchor} />
@@ -212,7 +228,7 @@ function CompanyPlansPage() {
                     type="button"
                     className={styles.cta}
                     disabled={busy}
-                    onClick={() => startCheckout(plan.id)}
+                    onClick={() => void startCheckout(plan.id)}
                   >
                     {busy ? 'Abriendo el pago…' : plan.ctaLabel}
                   </button>
@@ -225,7 +241,7 @@ function CompanyPlansPage() {
                 {paid ? (
                   <p className={styles.ctaHint}>
                     {plan.trialLabel ? `${plan.trialLabel}. ` : ''}
-                    En el pago eliges Sala o Local y mensual o anual. Cobra Lemon Squeezy, con los métodos que muestra al pagar.
+                    Pago seguro con Stripe. Si aún no tienes cuenta, primero creas la del restaurante.
                   </p>
                 ) : (
                   <p className={styles.ctaHint}>
@@ -286,11 +302,11 @@ function CompanyPlansPage() {
         <ul className={styles.trust}>
           <li>
             <strong>Cobro a Adelia</strong>
-            El plan mensual se gestiona en Lemon Squeezy, no en la cuenta del restaurante.
+            Pagas con tarjeta en la página segura de Stripe y lo gestionas desde tu panel.
           </li>
           <li>
             <strong>Métodos de pago</strong>
-            Lemon Squeezy muestra los disponibles al pagar y emite la factura.
+            Tarjeta. Recibes la factura con IVA por correo en cada cobro.
           </li>
           <li>
             <strong>Fianzas aparte</strong>

@@ -10,6 +10,7 @@ import {
   parseSaasCheckoutPlanId,
   SAAS_CHECKOUT_META,
   SAAS_CHECKOUT_PLANS,
+  saasPlanFromLookupKey,
   type SaasCheckoutPlanId,
 } from './saasCatalog.ts'
 import { getOrCreateSaasPrice } from './saasPrices.ts'
@@ -112,6 +113,10 @@ function stripeObjectId(value: unknown): string {
 function planIdFromPrice(price: Stripe.Price | string | null | undefined): SaasCheckoutPlanId | null {
   if (!price || typeof price === 'string') {
     return null
+  }
+  const fromKey = saasPlanFromLookupKey(price.lookup_key)
+  if (fromKey) {
+    return fromKey.planId
   }
   const lookup = price.lookup_key ?? price.metadata?.planId
   if (lookup === SAAS_CHECKOUT_PLANS.basic.lookupKey || lookup === 'basic') {
@@ -254,6 +259,7 @@ export async function readCompanyBillingStatus(companyId: string) {
   const lemonPortalUrl = lemonSubscriptionId ? await freshLemonPortalUrl(lemonSubscriptionId) : null
   const hasSubscription = stripeSubscriptionId.length > 0 || lemonSubscriptionId.length > 0
   let currentPeriodEnd = pendingPlanAt
+  let trialEndsAt: Date | null = null
 
   if (stripeSubscriptionId && isStripeConfigured()) {
     try {
@@ -262,6 +268,9 @@ export async function readCompanyBillingStatus(companyId: string) {
         expand: ['items.data.price'],
       })
       currentPeriodEnd = subscriptionPeriodEnd(subscription) ?? currentPeriodEnd
+      if (subscription.status === 'trialing' && subscription.trial_end) {
+        trialEndsAt = new Date(subscription.trial_end * 1000)
+      }
     } catch {
       // Si Stripe falla, usamos la fecha guardada.
     }
@@ -290,8 +299,12 @@ export async function readCompanyBillingStatus(companyId: string) {
       : data.planBilling === 'perpetual' ? 'perpetual' : isAnnual ? 'annual' : 'monthly',
     paymentState,
     paymentFailedAt: readTimestamp(data.planPaymentFailedAt)?.toISOString() ?? null,
-    // Portal de Lemon Squeezy para cambiar de plan / tarjeta / cancelar.
+    // Portal de Lemon Squeezy (solo planes antiguos que aún se cobran allí).
     portalUrl: lemonPortalUrl || null,
+    // Con cliente en Stripe, el panel abre el portal de Stripe (cambiar, tarjeta, facturas, baja).
+    stripePortal: typeof data.stripeBillingCustomerId === 'string' && data.stripeBillingCustomerId.length > 0,
+    trialUsed: Boolean(data.planTrialUsedAt),
+    trialEndsAt: trialEndsAt ? trialEndsAt.toISOString() : null,
   }
 }
 
@@ -549,6 +562,25 @@ export async function syncCompanyFromStripeSubscription(subscription: Stripe.Sub
     return
   }
 
+  const companySnap = await adminDb.collection(COLLECTIONS.companies).doc(companyId).get()
+  const company = companySnap.data()
+  if (!company) {
+    return
+  }
+  // Con el plan de por vida, los avisos de una suscripción antigua no lo tocan.
+  if (company.planBilling === 'perpetual' && company.planId !== 'free') {
+    return
+  }
+  // Solo manda la suscripción guardada. Si aún no hay ninguna guardada (el aviso
+  // llega antes que el del pago), se acepta mientras siga viva.
+  const storedSubscriptionId = typeof company.stripeSubscriptionId === 'string' ? company.stripeSubscriptionId : ''
+  const isLive = ['active', 'trialing', 'past_due'].includes(subscription.status)
+  if (storedSubscriptionId ? storedSubscriptionId !== subscription.id : !isLive) {
+    return
+  }
+
+  const livePrice = typeof subscription.items.data[0]?.price === 'string' ? null : subscription.items.data[0]?.price
+  const liveBilling = livePrice?.recurring?.interval === 'year' ? 'annual' : 'monthly'
   const livePlan = planIdFromPrice(
     typeof subscription.items.data[0]?.price === 'string' ? null : subscription.items.data[0]?.price,
   )
@@ -620,7 +652,7 @@ export async function syncCompanyFromStripeSubscription(subscription: Stripe.Sub
       await adminDb.collection(COLLECTIONS.companies).doc(companyId).set(
         {
           planId: livePlan,
-          planBilling: 'monthly',
+          planBilling: liveBilling,
           stripeSubscriptionId: subscription.id,
           stripeBillingCustomerId: stripeObjectId(subscription.customer) || undefined,
           ...pendingWrites(nextPlan, end ? new Date(end * 1000) : subscriptionPeriodEnd(subscription)),
@@ -637,7 +669,7 @@ export async function syncCompanyFromStripeSubscription(subscription: Stripe.Sub
     await adminDb.collection(COLLECTIONS.companies).doc(companyId).set(
       {
         planId: livePlan,
-        planBilling: 'monthly',
+        planBilling: liveBilling,
         stripeSubscriptionId: subscription.id,
         stripeBillingCustomerId: stripeObjectId(subscription.customer) || undefined,
         // En `past_due` mantenemos el plan (periodo de gracia) pero dejamos la

@@ -18,6 +18,21 @@ export interface PlanPaymentReceiptData {
   invoiceUrl?: string
   currency?: string
   renewal?: boolean
+  /** Periodo cobrado: cambia «/ mes», «/ año» o «pago único». */
+  period?: PlanReceiptPeriod
+}
+
+export type PlanReceiptPeriod = 'monthly' | 'annual' | 'perpetual'
+
+/** Sufijo del importe (ya con IVA, que es lo que se cobra). */
+function periodSuffix(period: PlanReceiptPeriod | undefined): string {
+  if (period === 'annual') return '/ año · IVA incluido'
+  if (period === 'perpetual') return 'pago único · IVA incluido'
+  return '/ mes · IVA incluido'
+}
+
+function cycleWord(period: PlanReceiptPeriod | undefined): string {
+  return period === 'annual' ? 'anual' : 'mensual'
 }
 
 function formatMoney(cents: number, currency = 'eur'): string {
@@ -56,7 +71,7 @@ export function buildPlanPaymentReceiptText(data: PlanPaymentReceiptData): strin
       ? `Hemos recibido tu pago de ${formatMoney(data.amountCents, data.currency)} del plan ${plan.name}. Sigue disfrutando de Adelia sin interrupciones.`
       : `Hemos recibido tu pago. ${data.restaurantName || 'Tu restaurante'} ya está en el plan ${plan.name}.`,
     '',
-    `Importe: ${formatMoney(data.amountCents, data.currency)} / mes + IVA`,
+    `Importe: ${formatMoney(data.amountCents, data.currency)} ${periodSuffix(data.period)}`,
     `Fecha: ${formatPaidAt(data.paidAt)}`,
     data.invoiceNumber ? `Factura: ${data.invoiceNumber}` : '',
     '',
@@ -132,14 +147,14 @@ export function buildPlanPaymentReceiptHtml(
               </p>
               <p style="margin:0 0 22px;font-size:16px;line-height:1.65;color:#374151;">
                 ${data.renewal
-                  ? `El cobro mensual del plan <strong>${planName}</strong> se ha completado correctamente. Seguid disfrutando de todas las herramientas de Adelia.`
+                  ? `El cobro ${cycleWord(data.period)} del plan <strong>${planName}</strong> se ha completado correctamente. Seguid disfrutando de todas las herramientas de Adelia.`
                   : `Ya estáis en <strong>Adelia ${planName}</strong>. El pago se ha registrado y podéis usar desde ahora todos los beneficios de vuestro plan.`}
               </p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:#faf8f4;border:1px solid #eee6d8;border-radius:14px;margin:0 0 24px;">
                 <tr>
                   <td style="padding:18px 20px;">
                     <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#8b7355;margin-bottom:8px;">Resumen del cobro</div>
-                    <div style="font-size:22px;font-weight:700;color:#1f2937;margin-bottom:12px;">${amount} <span style="font-size:14px;font-weight:500;color:#6b7280;">/ mes + IVA</span></div>
+                    <div style="font-size:22px;font-weight:700;color:#1f2937;margin-bottom:12px;">${amount} <span style="font-size:14px;font-weight:500;color:#6b7280;">${escapeHtml(periodSuffix(data.period))}</span></div>
                     <div style="font-size:14px;color:#4b5563;line-height:1.6;">
                       Plan ${planName}<br />
                       ${paidAt}
@@ -185,6 +200,7 @@ export interface PlanPaymentFailedData {
   planId: SaasCheckoutPlanId
   amountCents: number
   currency?: string
+  period?: PlanReceiptPeriod
   /** Enlace del portal de facturación de Stripe para actualizar la tarjeta. */
   updateUrl?: string
   /** Enlace `hosted_invoice_url` para pagar la factura pendiente. */
@@ -197,7 +213,7 @@ function buildPlanPaymentFailedText(data: PlanPaymentFailedData): string {
   return [
     `Hola${data.restaurantName ? `, equipo de ${data.restaurantName}` : ''},`,
     '',
-    `No hemos podido cobrar la cuota mensual de tu plan ${plan.name} (${formatMoney(data.amountCents, data.currency)} / mes + IVA).`,
+    `No hemos podido cobrar la cuota ${cycleWord(data.period)} de tu plan ${plan.name} (${formatMoney(data.amountCents, data.currency)} ${periodSuffix(data.period)}).`,
     'Suele ser por una tarjeta caducada o sin fondos. Stripe volverá a intentarlo automáticamente los próximos días.',
     '',
     `Para arreglarlo cuanto antes, actualiza tu método de pago aquí: ${pay}`,
@@ -242,8 +258,8 @@ function buildPlanPaymentFailedHtml(data: PlanPaymentFailedData): string {
           <td style="padding:32px 32px 8px;">
             <p style="margin:0 0 16px;font-size:16px;line-height:1.65;color:#374151;">Hola, equipo de <strong>${restaurantName}</strong>:</p>
             <p style="margin:0 0 22px;font-size:16px;line-height:1.65;color:#374151;">
-              No hemos podido cobrar la cuota mensual del plan <strong>${planName}</strong>
-              (<strong>${amount}</strong> / mes + IVA). Suele ser una tarjeta caducada o sin fondos.
+              No hemos podido cobrar la cuota ${cycleWord(data.period)} del plan <strong>${planName}</strong>
+              (<strong>${amount}</strong> ${escapeHtml(periodSuffix(data.period))}). Suele ser una tarjeta caducada o sin fondos.
               Stripe volverá a intentarlo estos días.
             </p>
             <p style="margin:0 0 28px;text-align:center;">

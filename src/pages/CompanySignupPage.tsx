@@ -21,6 +21,7 @@ import { LEGAL_ACCEPTANCE_VERSION } from '../content/publicLegal'
 import { completeFreeCompanySignup, completePaidCompanySignup, fetchSaasCheckoutSession } from '../services/saasBilling'
 import { getCompanyPlan } from '../data/companyPlans'
 import { planIdFromSignupSlug } from '../data/lemonSqueezyCheckout'
+import { parsePlanCheckoutPeriod, startPlanCheckout } from '../services/companyBilling'
 import type { CitySuggestion } from '../services/citySearch'
 import type { GeoCoordinates } from '../utils/geo'
 import {
@@ -95,9 +96,10 @@ function CompanySignupPage() {
   const sessionId = searchParams.get('session_id') ?? ''
   const signupPlanId = planIdFromSignupSlug(searchParams.get('plan'))
   const isStripeSignup = Boolean(sessionId)
-  // Sin `session_id` de Stripe, siempre se puede dar de alta. El plan de la URL
-  // es solo para los textos: el plan de pago real lo concede el webhook de
-  // Lemon Squeezy (por correo), tanto si el pago llegó antes como después.
+  // El alta es siempre gratis. Con `?plan=sala|local`, al terminarla se abre el
+  // pago de Stripe de ese plan (`?periodo=mensual|anual|vida`); el plan de pago
+  // lo concede Stripe al confirmar el cobro, nunca la URL.
+  const checkoutPeriod = parsePlanCheckoutPeriod(searchParams.get('periodo'))
   const isSelfServeSignup = !isStripeSignup
   const isFreePlan = signupPlanId === 'free'
   const isFreeMesa = isFreePlan
@@ -277,6 +279,15 @@ function CompanySignupPage() {
       try {
         await loginWithUsername(result.loginName, password)
         await refreshProfile()
+        if (!isStripeSignup && (signupPlanId === 'basic' || signupPlanId === 'premium')) {
+          try {
+            const period = signupPlanId === 'premium' ? checkoutPeriod : checkoutPeriod === 'lifetime' ? 'monthly' : checkoutPeriod
+            window.location.assign(await startPlanCheckout(signupPlanId, period, 'panel'))
+            return
+          } catch {
+            setError('Tu local ya está creado. No se pudo abrir el pago: hazlo desde «Plan» en tu panel.')
+          }
+        }
         setStep('guide')
       } catch {
         setError(`Tu local ya está creado. Entra con “${result.loginName}” y tu contraseña.`)
@@ -344,7 +355,7 @@ function CompanySignupPage() {
           {isFreeMesa
             ? 'Plan Mesa · gratis'
             : planName
-              ? `Plan ${planName}${signupPlanId === 'premium' ? ' · 3 meses de prueba' : ''}`
+              ? `Plan ${planName}${signupPlanId === 'premium' ? (checkoutPeriod === 'lifetime' ? ' · de por vida' : ' · 3 meses de prueba') : ''}`
               : 'Alta empresa'}
         </p>
       </header>

@@ -6,7 +6,16 @@ import {
   CompanyDeletionBlockedError,
   deleteCompanyAccount,
   readCompanyBillingStatus,
+  billingAppUrl,
 } from '../stripe/saasPlanChanges.ts'
+import {
+  confirmSaasCheckoutForCompany,
+  createSaasBillingPortalSession,
+  createSaasCheckoutSession,
+  SaasCheckoutBlockedError,
+} from '../stripe/saasBilling.ts'
+import { parseSaasBillingPeriod, parseSaasCheckoutPlanId } from '../stripe/saasCatalog.ts'
+import { isAllowedOrigin } from '../security/origins.ts'
 
 const router = Router()
 
@@ -21,31 +30,87 @@ router.get('/billing/status', async (req: Request, res: Response) => {
   }
 })
 
-// El cambio/alta/baja de plan (Sala/Local) ya no se hace por Stripe: se paga y
-// se gestiona en el portal de cliente de Lemon Squeezy. Stripe en este panel
-// solo sirve para Connect (fianzas). Se dejan cerrados por si queda algún
-// enlace o llamada antigua apuntando aquí.
+function billingErrorStatus(error: unknown, fallback = 500): number {
+  if (error instanceof SaasCheckoutBlockedError) return 409
+  const message = error instanceof Error ? error.message : ''
+  return message.includes('sesión') || message.includes('autorizado') ? 401 : fallback
+}
+
+function requestOrigin(req: Request): string | undefined {
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : ''
+  return origin && isAllowedOrigin(origin) ? origin : undefined
+}
+
+// Pagar un plan con Stripe: Sala o Local, mensual o anual, o Local de por vida.
+router.post('/billing/checkout', async (req: Request, res: Response) => {
+  try {
+    const account = await verifyCompanyAccount(req)
+    const planId = parseSaasCheckoutPlanId(req.body?.planId)
+    const period = parseSaasBillingPeriod(req.body?.period) ?? 'monthly'
+    if (!planId) {
+      res.status(400).json({ error: 'Elige Sala o Local.' })
+      return
+    }
+    const result = await createSaasCheckoutSession({
+      planId,
+      period,
+      companyId: account.companyId,
+      appUrl: billingAppUrl(requestOrigin(req)),
+      returnTo: req.body?.returnTo === 'plans' ? 'plans' : 'panel',
+    })
+    res.json(result)
+  } catch (error) {
+    console.error('Plan checkout error:', error)
+    res.status(billingErrorStatus(error)).json({
+      error: error instanceof Error ? error.message : 'No se pudo abrir el pago.',
+    })
+  }
+})
+
+// Al volver del pago: se comprueba en Stripe y se activa el plan sin esperar al aviso.
+router.post('/billing/confirm', async (req: Request, res: Response) => {
+  try {
+    const account = await verifyCompanyAccount(req)
+    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : ''
+    res.json(await confirmSaasCheckoutForCompany(account.companyId, sessionId))
+  } catch (error) {
+    console.error('Plan confirm error:', error)
+    res.status(billingErrorStatus(error)).json({
+      error: error instanceof Error ? error.message : 'No se pudo confirmar el pago.',
+    })
+  }
+})
+
+// Portal de Stripe: cambiar de plan o periodo, tarjeta, facturas y baja.
+router.post('/billing/portal', async (req: Request, res: Response) => {
+  try {
+    const account = await verifyCompanyAccount(req)
+    const url = await createSaasBillingPortalSession(account.companyId, billingAppUrl(requestOrigin(req)))
+    res.json({ url })
+  } catch (error) {
+    console.error('Plan portal error:', error)
+    res.status(billingErrorStatus(error)).json({
+      error: error instanceof Error ? error.message : 'No se pudo abrir la gestión del plan.',
+    })
+  }
+})
+
+// Rutas antiguas: el cambio y la baja se hacen en el portal de Stripe.
 router.post('/billing/change', async (req: Request, res: Response) => {
   try {
     await verifyCompanyAccount(req)
-    res.status(410).json({
-      error: 'El cambio de plan ya no se hace desde aquí. Usa "Cambiar de plan" en tu zona de Plan.',
-    })
+    res.status(410).json({ error: 'Para cambiar de plan usa «Gestionar mi plan».' })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'No autorizado.'
-    res.status(message.includes('sesión') || message.includes('autorizado') ? 401 : 410).json({ error: message })
+    res.status(billingErrorStatus(error, 410)).json({ error: error instanceof Error ? error.message : 'No autorizado.' })
   }
 })
 
 router.post('/billing/cancel-pending', async (req: Request, res: Response) => {
   try {
     await verifyCompanyAccount(req)
-    res.status(410).json({
-      error: 'La baja ya no se gestiona desde aquí. Usa el portal de Lemon Squeezy desde tu zona de Plan.',
-    })
+    res.status(410).json({ error: 'La baja se gestiona en «Gestionar mi plan».' })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'No autorizado.'
-    res.status(message.includes('sesión') || message.includes('autorizado') ? 401 : 410).json({ error: message })
+    res.status(billingErrorStatus(error, 410)).json({ error: error instanceof Error ? error.message : 'No autorizado.' })
   }
 })
 

@@ -196,8 +196,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
         paragraphs: [
           'Restaurante reservado: recibe los datos necesarios para atender la reserva y, en su caso, el historial de cliente del local en Adelia.',
           'Google Ireland Limited / Google LLC (Firebase): Authentication, Cloud Firestore, Hosting, Cloud Functions y, si consientes, Google Analytics for Firebase. Tratan datos como encargados / subencargados para alojar, autenticar y operar la plataforma. La base de datos está en la región de Madrid (europe-southwest1). Puede haber transferencias fuera del EEE amparadas por cláusulas contractuales tipo de la Comisión Europea y las medidas adicionales publicadas por Google.',
-          'Stripe (Stripe Payments Europe / entidades del grupo Stripe): procesamiento de fianzas y pagos de comensales hacia la cuenta Connect del restaurante. Adelia no almacena el número completo de tarjeta. Stripe actúa conforme a su propia política y a su condición de proveedor de servicios de pago.',
-          'Lemon Squeezy (Lemon Squeezy, LLC / entidades del grupo): procesamiento de la suscripción SaaS del restaurante (planes Sala/Local y ciclos de facturación). El pago del plan no pasa por Stripe; Lemon Squeezy trata email de facturación, identificadores de suscripción/cliente y estado del cobro. Adelia recibe webhooks firmados para sincronizar el plan activo. Lemon Squeezy actúa como merchant of record / proveedor de pago según su política.',
+          'Stripe (Stripe Payments Europe / entidades del grupo Stripe): procesamiento de fianzas y pagos de comensales hacia la cuenta Connect del restaurante, y cobro de la suscripción del restaurante a Adelia (planes Sala/Local, mensual, anual o pago único): trata el email y los datos de facturación, los identificadores de cliente y suscripción y el estado del cobro. Adelia no almacena el número completo de tarjeta. Stripe actúa conforme a su propia política y a su condición de proveedor de servicios de pago.',
           'Resend (u otro proveedor equivalente de correo transaccional): envío de emails del servicio (desde dominios como adeliareservas.com).',
           'Cloudinary: alojamiento y entrega (CDN) de imágenes y vídeos que subes (foto de perfil, media de reseñas). Guardamos la URL del recurso; el archivo lo aloja Cloudinary.',
           'MapTiler y/o OpenStreetMap (teselas de mapa) y servicios de geocodificación / autocompletado de ciudades (por ejemplo Photon/Komoot u equivalentes en servidor): para mostrar mapas y ayudarte a indicar zona o dirección. El uso concreto depende de la configuración del entorno.',
@@ -210,7 +209,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
       {
         heading: '7. Transferencias internacionales',
         paragraphs: [
-          `Varios encargados (Google/Firebase, Stripe, Lemon Squeezy, Cloudinary, Resend, etc.) pueden tratar datos en o desde países fuera del Espacio Económico Europeo. Cuando ello ocurre, se basan en una decisión de adecuación de la Comisión Europea, en cláusulas contractuales tipo u otras garantías del capítulo V del RGPD. Puedes solicitar más información escribiendo a ${LEGAL_CONTACT_EMAIL}.`,
+          `Varios encargados (Google/Firebase, Stripe, Cloudinary, Resend, etc.) pueden tratar datos en o desde países fuera del Espacio Económico Europeo. Cuando ello ocurre, se basan en una decisión de adecuación de la Comisión Europea, en cláusulas contractuales tipo u otras garantías del capítulo V del RGPD. Puedes solicitar más información escribiendo a ${LEGAL_CONTACT_EMAIL}.`,
         ],
       },
       {
@@ -363,8 +362,8 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
         heading: '9. Restaurantes: planes y pagos',
         paragraphs: [
           'El alta en Adelia es para negocios. Al usar el panel actúas como empresario o profesional, por lo que no se aplican los derechos propios de consumidores, como el desistimiento de 14 días.',
-          'El plan Mesa es gratuito. Los planes Sala y Local se pagan por adelantado, mensual o anualmente, a los precios publicados en la página de planes. El cobro lo realiza Lemon Squeezy como comerciante registrado (merchant of record), que emite la factura, añade los impuestos que correspondan y muestra los métodos de pago disponibles. Si un plan incluye periodo de prueba se indica antes de pagar.',
-          'La suscripción se renueva automáticamente hasta que la canceles desde tu zona de Plan. Si cancelas conservas el plan hasta el final del periodo pagado y después pasas a Mesa. Las devoluciones se rigen por las condiciones de Lemon Squeezy. Si borras la cuenta, cancelamos antes tu suscripción.',
+          'El plan Mesa es gratuito. Los planes Sala y Local se pagan por adelantado, mensual o anualmente, a los precios publicados en la página de planes. Los precios se muestran sin IVA, que se añade al pagar. El cobro se hace con Stripe y Adelia emite la factura de cada pago. El plan Local de por vida es un pago único, sin renovaciones. Si un plan incluye periodo de prueba se indica antes de pagar y no se cobra nada hasta que termina.',
+          'La suscripción se renueva automáticamente hasta que la canceles desde tu zona de Plan. Si cancelas conservas el plan hasta el final del periodo pagado y después pasas a Mesa. Si borras la cuenta, cancelamos antes tu suscripción.',
           'Si cambias a un plan inferior o dejas de pagar, se desactivan automáticamente las funciones que excedan el nuevo plan (promociones, mapas, fianzas, cartas), sin borrar tus datos.',
           'Adelia no cobra comisión por reserva. Las fianzas se tramitan con tu propia cuenta de Stripe Connect, sujeta a las condiciones de Stripe.',
         ],
@@ -491,7 +490,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
         heading: '4. Otros servicios que intervienen',
         paragraphs: [
           'Al mostrar imágenes y mapas, tu navegador conecta con Cloudinary, MapTiler u OpenStreetMap, que pueden registrar tu IP para servir el contenido.',
-          'En el pago de una fianza intervienen Stripe y sus cookies necesarias, y en la contratación de un plan, las de Lemon Squeezy, en su propio dominio.',
+          'En el pago de una fianza intervienen Stripe y sus cookies necesarias, y también en la contratación de un plan, en su propio dominio.',
         ],
       },
       {
