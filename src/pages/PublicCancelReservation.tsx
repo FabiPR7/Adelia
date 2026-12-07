@@ -211,7 +211,7 @@ function PublicCancelReservation() {
               {reservationWhen ? (
                 <p className={styles.reservationMeta}>
                   {reservationWhen}
-                  {cancelPreview?.pax ? ` · ${cancelPreview.pax} comensales` : ''}
+                  {cancelPreview?.pax ? ` · ${cancelPreview.pax} ${cancelPreview.pax === 1 ? 'comensal' : 'comensales'}` : ''}
                 </p>
               ) : null}
               {depositWarning ? (

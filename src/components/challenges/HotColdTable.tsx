@@ -538,7 +538,9 @@ function HotColdTable({
               transition={{ type: 'spring', stiffness: 240, damping: 22 }}
             >
               <p className={styles.recapKicker}>Los secretos</p>
-              <h2 className={styles.recapTitle}>{iWon ? 'Lo has cazado' : `${winnerShort} lo cazó`}</h2>
+              <h2 className={styles.recapTitle}>{game?.mySecret == null || game?.rivalSecret == null
+            ? 'Duelo terminado antes de tiempo'
+            : iWon ? 'Lo has cazado' : `${winnerShort} lo cazó`}</h2>
               <div className={styles.recapSecrets}>
                 <div>
                   <span>Tú</span>
