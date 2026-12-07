@@ -162,8 +162,8 @@ export type CardHoursTone = 'open' | 'soon' | 'closed'
 
 /**
  * Pastilla pequeña de la tarjeta de Buscar, siempre (sin filtro):
- * «Abierto · 23:00», «Cierra pronto · 23:00», «Abre pronto · 20:00»,
- * «Abre 20:00», «Mañana 08:00» o «Cerrado». Corto para que quepa junto a «Patrocinado».
+ * solo «Abierto», «Cierra pronto», «Abre pronto» o «Cerrado» (sin horas),
+ * para que quepa junto a «Patrocinado».
  */
 export function cardHoursCaption(
   schedule: DiscoveryWeekSchedule | undefined | null,
@@ -176,15 +176,12 @@ export function cardHoursCaption(
     const close = until === '00:00' ? 1440 : toMinutes(until)
     const left = close > minutes ? close - minutes : close + 1440 - minutes
     return left <= CLOSES_SOON_MINUTES
-      ? { text: `Cierra pronto · ${until}`, tone: 'soon' }
-      : { text: `Abierto · ${until}`, tone: 'open' }
+      ? { text: 'Cierra pronto', tone: 'soon' }
+      : { text: 'Abierto', tone: 'open' }
   }
   const wait = minutesUntilOpen(schedule, weekday, minutes)
-  const opens = nextOpeningAt(schedule, weekday, minutes)
-  if (wait === null || !opens) return { text: 'Cerrado', tone: 'closed' }
-  if (wait <= OPENS_SOON_MINUTES) return { text: `Abre pronto · ${opens}`, tone: 'soon' }
-  if (minutes + wait >= 1440) return { text: `Mañana ${opens}`, tone: 'closed' }
-  return { text: `Abre ${opens}`, tone: 'closed' }
+  if (wait !== null && wait <= OPENS_SOON_MINUTES) return { text: 'Abre pronto', tone: 'soon' }
+  return { text: 'Cerrado', tone: 'closed' }
 }
 
 /** Texto corto para la tarjeta según el filtro: «Abierto · hasta 23:30», «Abre a las 20:00». */

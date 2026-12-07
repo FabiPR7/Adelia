@@ -36,10 +36,11 @@ function RestaurantDiscoveryCard({
     : ''
   const ratingBadge = formatDiscoveryRatingBadge(restaurant)
   const frame = cardFrameFor(restaurant)
-  // Horario siempre (pequeño, junto a «Patrocinado»); con el filtro de horario manda su texto.
   const ownHours = hoursCaption ? null : cardHoursCaption(restaurant.schedule)
-  const hoursText = hoursCaption ?? ownHours?.text ?? ''
-  const hoursTone = hoursCaption ? (hoursCaption.startsWith('Abierto') ? 'open' : 'closed') : ownHours?.tone ?? 'closed'
+  // Sin horas: Abierto, Cierra pronto, Abre pronto o Cerrado (con filtro, lo que diga el filtro).
+  const filterOpen = hoursCaption?.startsWith('Abierto') ?? false
+  const hoursText = hoursCaption ? (filterOpen ? 'Abierto' : 'Cerrado') : ownHours?.text ?? ''
+  const hoursTone = hoursCaption ? (filterOpen ? 'open' : 'closed') : ownHours?.tone ?? 'closed'
   // Con ilustración, el marco es la imagen (sin el borde dibujado debajo).
   const hasArt = Boolean(cardFrameArt(frame))
   const standsOut = frameStandsOut(frame, frameHasOrnaments)
