@@ -8,7 +8,7 @@ import type { CustomerGamificationState, MissionProgress } from '../types/gamifi
 import { defaultGamificationState } from '../types/gamification'
 import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
 import type { CustomerVerifiedConsumption } from '../types/verifiedConsumption'
-import { getLevelForXp, getLevelProgress, getXpToNextLevel } from '../utils/gamificationProgress'
+import { getLevelForXp, getLevelProgress, getWeekKey, getXpToNextLevel } from '../utils/gamificationProgress'
 
 interface UseCustomerGamificationOptions {
   reservations: Reservation[]
@@ -112,6 +112,12 @@ export function useCustomerGamification({
   const level = useMemo(() => getLevelForXp(state.xp), [state.xp])
   const levelProgress = useMemo(() => getLevelProgress(state.xp, level), [state.xp, level])
   const xpToNext = useMemo(() => getXpToNextLevel(state.xp, level), [state.xp, level])
+  // Mientras llega el cálculo del servidor se enseña lo guardado en tu perfil
+  // (si es de esta semana), en vez de un «0/5» que luego salta a 2/5.
+  const weeklyBonus = useMemo(() => {
+    if (progress !== EMPTY_PROGRESS || state.weekKey !== getWeekKey()) return progress.weeklyBonus
+    return { ...progress.weeklyBonus, completedCount: state.weeklyCompleted.length }
+  }, [progress, state.weekKey, state.weeklyCompleted])
   const unlockedRewards = useMemo(
     () => PROFILE_REWARDS.filter((reward) => level.level >= reward.level),
     [level.level],
@@ -125,7 +131,7 @@ export function useCustomerGamification({
     weeklyProgress: progress.weekly,
     monthlyProgress: progress.monthly,
     historicalProgress: progress.historical,
-    weeklyBonus: progress.weeklyBonus,
+    weeklyBonus,
     unlockedRewards,
     syncing,
     evaluatedTick,
