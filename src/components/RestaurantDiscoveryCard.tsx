@@ -15,6 +15,7 @@ import frameStyles from './cardFrames.module.css'
 import { cardFrameFor, frameHasOrnaments } from '../data/cardFrames'
 import { cardFrameArt, frameStandsOut } from '../data/cardFrameArt'
 import FrameOrnaments from './FrameOrnaments'
+import { cardHoursCaption } from '../utils/openingHoursFilter'
 
 interface RestaurantDiscoveryCardProps {
   restaurant: PublicDiscoveryRestaurant
@@ -35,6 +36,10 @@ function RestaurantDiscoveryCard({
     : ''
   const ratingBadge = formatDiscoveryRatingBadge(restaurant)
   const frame = cardFrameFor(restaurant)
+  // Horario siempre (pequeño, junto a «Patrocinado»); con el filtro de horario manda su texto.
+  const ownHours = hoursCaption ? null : cardHoursCaption(restaurant.schedule)
+  const hoursText = hoursCaption ?? ownHours?.text ?? ''
+  const hoursTone = hoursCaption ? (hoursCaption.startsWith('Abierto') ? 'open' : 'closed') : ownHours?.tone ?? 'closed'
   // Con ilustración, el marco es la imagen (sin el borde dibujado debajo).
   const hasArt = Boolean(cardFrameArt(frame))
   const standsOut = frameStandsOut(frame, frameHasOrnaments)
@@ -95,19 +100,23 @@ function RestaurantDiscoveryCard({
               🔥 Campeón
             </span>
           ) : null}
-          {restaurant.discoveryFeatured ? (
-            // Obligatorio indicar que el orden se ve influido por un pago (Ley de Competencia Desleal, art. 26.2).
-            <span
-              className={styles.sponsored}
-              title="Patrocinado: aparece antes porque el restaurante tiene un plan de pago. Más información en los Términos."
-            >
-              Patrocinado
-            </span>
-          ) : null}
-          {hoursCaption ? (
-            <span className={`${styles.hours} ${hoursCaption.startsWith('Abierto') ? styles.hoursOpen : ''}`.trim()}>
-              {hoursCaption}
-            </span>
+          {restaurant.discoveryFeatured || hoursText ? (
+            <div className={styles.pills}>
+              {restaurant.discoveryFeatured ? (
+                // Obligatorio indicar que el orden se ve influido por un pago (Ley de Competencia Desleal, art. 26.2).
+                <span
+                  className={styles.sponsored}
+                  title="Patrocinado: aparece antes porque el restaurante tiene un plan de pago. Más información en los Términos."
+                >
+                  Patrocinado
+                </span>
+              ) : null}
+              {hoursText ? (
+                <span className={`${styles.hours} ${hoursTone === 'open' ? styles.hoursOpen : hoursTone === 'soon' ? styles.hoursSoon : ''}`.trim()}>
+                  {hoursText}
+                </span>
+              ) : null}
+            </div>
           ) : null}
 
           <Link
