@@ -100,9 +100,9 @@ function RestaurantDiscoveryCard({
             <span
               className={styles.sponsored}
               title="Patrocinado: aparece antes porque el restaurante tiene un plan de pago. Más información en los Términos."
-              role="img"
-              aria-label="Patrocinado"
-            />
+            >
+              Patrocinado
+            </span>
           ) : null}
           {hoursCaption ? (
             <span className={`${styles.hours} ${hoursCaption.startsWith('Abierto') ? styles.hoursOpen : ''}`.trim()}>
