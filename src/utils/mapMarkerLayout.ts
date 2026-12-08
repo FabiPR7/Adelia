@@ -95,3 +95,35 @@ export function clusterScreenPoints(points: ScreenPoint[], radiusPx: number): nu
 
   return groups
 }
+
+export interface MapPromotionSummary {
+  count: number
+  /** La promoción más canjeada del local, para enseñarla en la tarjeta del mapa. */
+  title: string
+}
+
+/** Por restaurante: cuántas promociones tiene y cuál es la que más se ha canjeado. */
+export function summarizePromotionsByCompany(
+  promotions: Array<{ companyId: string; title: string; currentRedemptions?: number }>,
+): Record<string, MapPromotionSummary> {
+  const summary: Record<string, MapPromotionSummary & { best: number }> = {}
+
+  for (const promotion of promotions) {
+    if (!promotion.companyId) continue
+    const redemptions = promotion.currentRedemptions ?? 0
+    const current = summary[promotion.companyId]
+    if (!current) {
+      summary[promotion.companyId] = { count: 1, title: promotion.title, best: redemptions }
+      continue
+    }
+    current.count += 1
+    if (redemptions > current.best) {
+      current.title = promotion.title
+      current.best = redemptions
+    }
+  }
+
+  return Object.fromEntries(
+    Object.entries(summary).map(([id, { count, title }]) => [id, { count, title }]),
+  )
+}

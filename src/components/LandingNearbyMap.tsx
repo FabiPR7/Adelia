@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { LocateFixed, MapPin, Search, X } from 'lucide-react'
-import { usePromotionCounts } from '../hooks/usePromotionCounts'
+import { useMapPromotions } from '../hooks/useMapPromotions'
 import { geocodePlace, suggestAddresses, type AddressSuggestion } from '../services/geocoding'
 import { fetchPublicDiscoveryRestaurants, mergeDiscoveryRestaurants } from '../services/publicDiscovery'
 import type { GeoCoordinates } from '../utils/geo'
@@ -35,7 +35,7 @@ function LandingNearbyMap({ restaurants, onOpenRestaurant }: LandingNearbyMapPro
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const skipNextSuggestRef = useRef(false)
-  const promoCounts = usePromotionCounts()
+  const mapPromotions = useMapPromotions()
   // Restaurantes de la zona elegida, pedidos al servidor: así salen los cercanos
   // aunque no estén entre los que trajo la portada.
   const [zoneRestaurants, setZoneRestaurants] = useState<PublicDiscoveryRestaurant[]>([])
@@ -286,7 +286,7 @@ function LandingNearbyMap({ restaurants, onOpenRestaurant }: LandingNearbyMapPro
           homeCoords={origin?.source === 'zone' ? origin.coords : null}
           locating={status === 'locating'}
           locationError={null}
-          promoCounts={promoCounts}
+          promotions={mapPromotions}
           onRequestGps={handleUseLocation}
           onOpenRestaurant={onOpenRestaurant}
         />

@@ -5,6 +5,7 @@ import {
   markerSizeForGap,
   nearestNeighborDistances,
   promoTierForCount,
+  summarizePromotionsByCompany,
 } from '../mapMarkerLayout'
 
 describe('nearestNeighborDistances', () => {
@@ -65,5 +66,21 @@ describe('clusterScreenPoints', () => {
 
   it('keeps every point alone when the radius is zero', () => {
     expect(clusterScreenPoints([{ x: 0, y: 0 }, { x: 0, y: 0 }], 0)).toEqual([[0], [1]])
+  })
+})
+
+describe('summarizePromotionsByCompany', () => {
+  it('counts promotions and keeps the most claimed title per restaurant', () => {
+    expect(
+      summarizePromotionsByCompany([
+        { companyId: 'a', title: 'Café gratis', currentRedemptions: 2 },
+        { companyId: 'a', title: '2×1 tostadas', currentRedemptions: 9 },
+        { companyId: 'b', title: 'Postre', currentRedemptions: 0 },
+        { companyId: 'a', title: 'Caña', currentRedemptions: 3 },
+      ]),
+    ).toEqual({
+      a: { count: 3, title: '2×1 tostadas' },
+      b: { count: 1, title: 'Postre' },
+    })
   })
 })

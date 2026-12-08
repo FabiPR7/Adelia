@@ -285,152 +285,254 @@
   }
 }
 
-/* ── Tarjeta de abajo al tocar un pin ── */
-.sheet {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 460px;
-  margin: 0 auto;
-  padding: 0.6rem 0.6rem 0.6rem 0.6rem;
-  border-radius: 18px;
-  background: #fffaf5;
-  box-shadow: 0 12px 30px rgba(35, 28, 22, 0.22);
-  animation: sheetIn 0.22s ease-out;
+/* ── Tarjetas de abajo: se deslizan de un local a otro ── */
+.mapCardOpen .map {
+  min-height: 560px;
 }
 
-.sheetPhoto {
-  flex-shrink: 0;
-  width: 60px;
-  height: 60px;
+.cardsWrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  z-index: 1000;
+  animation: cardsIn 0.24s ease-out;
+}
+
+.cards {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Margen a los lados para que la primera y la última también queden en el centro. */
+  padding: 4px calc(50% - min(150px, 41%));
+}
+
+.cards::-webkit-scrollbar {
+  display: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 min(300px, 82%);
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 18px;
+  background: #fffaf5;
+  box-shadow: 0 10px 26px rgba(35, 28, 22, 0.22);
+  scroll-snap-align: center;
+  transform: scale(0.94);
+  transition: transform 0.2s ease-out;
+  cursor: pointer;
+}
+
+.cardActive {
+  transform: none;
+  cursor: default;
+}
+
+.cardPhoto {
+  position: relative;
+  height: 132px;
   background: #cbb7a2;
 }
 
-.sheetPhoto img {
+.cardPhoto > img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.sheetBody {
-  flex: 1;
-  min-width: 0;
-  padding-right: 1.2rem;
+.cardRating {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.3rem;
+  border-radius: 999px;
+  background: rgba(255, 250, 245, 0.94);
+  color: var(--color-brown);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.sheetName {
+.cardRating img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+.card:not(.cardActive) .cardClose {
+  display: none;
+}
+
+.cardClose {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 250, 245, 0.94);
+  color: var(--color-brown);
+  cursor: pointer;
+}
+
+.cardBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.7rem 0.8rem 0.8rem;
+}
+
+.cardName {
   margin: 0;
   overflow: hidden;
   color: var(--color-brown);
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: 1.2rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sheetMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.6rem;
-  margin: 0.25rem 0 0;
+.cardMeta {
+  margin: 0;
+  overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardHours {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
 }
 
-.sheetRating {
+.cardHoursText {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
-  color: var(--color-brown);
-  font-weight: 600;
-}
-
-.sheetRating img {
-  width: 13px;
-  height: 13px;
-  object-fit: contain;
-}
-
-.sheetStatus {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-weight: 600;
+  gap: 0.35rem;
   color: var(--color-text);
+  font-weight: 600;
 }
 
-.sheetStatus::before {
+.cardHoursText::before {
   content: '';
+  flex-shrink: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--tone);
+  background: var(--tone, #9a9187);
 }
 
-.sheetOpen {
+.cardPromo {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.15rem 0 0.3rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(194, 85, 58, 0.1);
+  color: #a9452d;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cardPromoTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardPromoMore {
   flex-shrink: 0;
-  align-self: flex-end;
-  min-height: 40px;
-  padding: 0 1rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.cardCta {
+  min-height: 42px;
+  margin-top: auto;
   border: none;
   border-radius: 999px;
   background: #c2553a;
   color: #fff;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.15s ease-out, background-color 0.15s ease;
 }
 
-.sheetOpen:hover {
+.cardCta:hover {
   background: #a9452d;
 }
 
-.sheetOpen:active {
+.cardCta:active {
   transform: scale(0.97);
 }
 
-.sheetOpen:focus-visible,
-.sheetClose:focus-visible {
+.cardCta:focus-visible,
+.cardClose:focus-visible,
+.cardsArrow:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
 
-.sheetClose {
+/* Flechas para quien usa ratón (en el móvil se desliza con el dedo). */
+.cardsArrow {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  display: grid;
+  top: 50%;
+  display: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 38px;
+  height: 38px;
+  margin-top: -19px;
   border: none;
   border-radius: 50%;
-  background: transparent;
-  color: var(--color-text-muted);
+  background: #fffaf5;
+  color: var(--color-brown);
+  box-shadow: 0 4px 12px rgba(35, 28, 22, 0.22);
   cursor: pointer;
 }
 
-.sheetClose:hover {
-  background: rgba(107, 83, 68, 0.08);
+.cardsArrowPrev {
+  left: 10px;
 }
 
-@keyframes sheetIn {
+.cardsArrowNext {
+  right: 10px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardsArrow {
+    display: grid;
+  }
+}
+
+@keyframes cardsIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
 
   to {
@@ -479,8 +581,12 @@
     opacity: 0.35;
   }
 
-  .sheet {
+  .cardsWrap {
     animation: none;
+  }
+
+  .card {
+    transition: none;
   }
 
   .pinPhoto,

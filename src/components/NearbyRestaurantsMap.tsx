@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { addCleanBaseMap } from '../utils/cleanBaseMap'
 import { densestClusterPoints } from '../utils/geo'
 import { adelinaCoinUrl } from '../constants/adelina'
@@ -15,8 +15,9 @@ import {
   restaurantsForDiscoveryMap,
   type PublicDiscoveryRestaurant,
 } from '../utils/publicDiscovery'
-import { clusterScreenPoints } from '../utils/mapMarkerLayout'
-import { cardHoursCaption, type CardHoursTone } from '../utils/openingHoursFilter'
+import { clusterScreenPoints, type MapPromotionSummary } from '../utils/mapMarkerLayout'
+import { cardHoursCaption, openHoursCaption, type CardHoursTone } from '../utils/openingHoursFilter'
+import { getPriceRangeSymbol, getVenueTypeLabel } from '../data/companyProfileFacilities'
 import { cardFrameFor, frameRarity, type FrameRarity } from '../data/cardFrames'
 import styles from './NearbyRestaurantsMap.module.css'
 import 'leaflet/dist/leaflet.css'
@@ -57,8 +58,8 @@ interface NearbyRestaurantsMapProps {
   selectedSlug?: string | null
   /** Solo el mapa: quien lo usa pone su propia cabecera y controles. */
   bare?: boolean
-  /** Promociones activas por id de restaurante: se ven como un número en el pin. */
-  promoCounts?: Record<string, number>
+  /** Promociones por id de restaurante: número en el pin y la más canjeada en la tarjeta. */
+  promotions?: Record<string, MapPromotionSummary>
   onRequestGps: () => void
   onOpenRestaurant: (restaurant: PublicDiscoveryRestaurant) => void
 }
@@ -123,6 +124,97 @@ function createClusterIcon(count: number): L.DivIcon {
   })
 }
 
+function venueLine(restaurant: PublicDiscoveryRestaurant): string {
+  const types = restaurant.venueTypes.slice(0, 2).map(getVenueTypeLabel).filter(Boolean)
+  const price = getPriceRangeSymbol(restaurant.priceRange)
+  return [...types, price].filter(Boolean).join(' · ')
+}
+
+function MapRestaurantCard({
+  restaurant,
+  active,
+  promotion,
+  onFocus,
+  onOpen,
+  onClose,
+}: {
+  restaurant: MapRestaurant
+  active: boolean
+  promotion?: MapPromotionSummary
+  onFocus: () => void
+  onOpen: () => void
+  onClose: () => void
+}) {
+  const photo = restaurant.photoUrl.trim()
+    ? optimizeCloudinaryUrl(restaurant.photoUrl, CLOUDINARY_DISPLAY.photoPreview)
+    : ''
+  const rating = formatDiscoveryRatingBadge(restaurant)
+  const tone = cardHoursCaption(restaurant.schedule)?.tone
+  const hours = openHoursCaption(restaurant.schedule, { kind: 'now' })
+  const distance = typeof restaurant.distanceKm === 'number' ? formatDistanceKm(restaurant.distanceKm) : ''
+  const meta = venueLine(restaurant)
+
+  return (
+    <article
+      className={`${styles.card} ${active ? styles.cardActive : ''}`}
+      data-slug={restaurant.slug}
+      onClick={active ? undefined : onFocus}
+    >
+      <div className={styles.cardPhoto}>
+        {photo ? (
+          <img src={photo} alt="" loading="lazy" draggable={false} />
+        ) : (
+          <span className={styles.pinFallback} dangerouslySetInnerHTML={{ __html: UTENSILS_ICON_SVG }} />
+        )}
+        {rating ? (
+          <span className={styles.cardRating}>
+            <img src={adelinaCoinUrl} alt="" draggable={false} />
+            {rating}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className={styles.cardClose}
+          onClick={(event) => {
+            event.stopPropagation()
+            onClose()
+          }}
+          aria-label="Cerrar"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div className={styles.cardBody}>
+        <p className={styles.cardName}>{restaurant.name}</p>
+        {meta ? <p className={styles.cardMeta}>{meta}</p> : null}
+        {hours || distance ? (
+          <p className={`${styles.cardHours} ${tone ? TONE_CLASS[tone] : ''}`}>
+            {hours ? <span className={styles.cardHoursText}>{hours}</span> : null}
+            {hours && distance ? <span aria-hidden="true">·</span> : null}
+            {distance ? <span>{distance}</span> : null}
+          </p>
+        ) : null}
+        {promotion ? (
+          <p className={styles.cardPromo}>
+            <span className={styles.cardPromoTitle}>{promotion.title}</span>
+            {promotion.count > 1 ? <span className={styles.cardPromoMore}>+{promotion.count - 1} más</span> : null}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          className={styles.cardCta}
+          onClick={(event) => {
+            event.stopPropagation()
+            onOpen()
+          }}
+        >
+          {restaurant.canReserve ? 'Reservar' : 'Ver local'}
+        </button>
+      </div>
+    </article>
+  )
+}
+
 function NearbyRestaurantsMap({
   restaurants,
   userCoords,
@@ -131,7 +223,7 @@ function NearbyRestaurantsMap({
   locationError,
   selectedSlug = null,
   bare = false,
-  promoCounts,
+  promotions,
   onRequestGps,
   onOpenRestaurant,
 }: NearbyRestaurantsMapProps) {
@@ -159,6 +251,84 @@ function NearbyRestaurantsMap({
       setActiveSlug(null)
     }
   }, [activeSlug, nearby])
+
+  const carouselRef = useRef<HTMLDivElement>(null)
+  const scrollTimerRef = useRef(0)
+  const activeSlugRef = useRef<string | null>(null)
+  activeSlugRef.current = activeSlug
+  // Si la elección vino de deslizar, el carrusel ya está en su sitio: solo se mueve el mapa.
+  const pickedByScrollRef = useRef(false)
+  const wasOpenRef = useRef(false)
+  const viewBeforeCardsRef = useRef<{ center: L.LatLng; zoom: number } | null>(null)
+
+  const scrollToCard = useCallback((slug: string, smooth: boolean) => {
+    const carousel = carouselRef.current
+    const card = carousel?.querySelector<HTMLElement>(`[data-slug="${CSS.escape(slug)}"]`)
+    if (!carousel || !card) return
+    carousel.scrollTo({
+      left: card.offsetLeft - (carousel.clientWidth - card.offsetWidth) / 2,
+      behavior: smooth ? 'smooth' : 'auto',
+    })
+  }, [])
+
+  // Al elegir un local: el carrusel va a su tarjeta y el mapa enseña su pin por encima de ella.
+  useEffect(() => {
+    const map = mapRef.current
+    const wasOpen = wasOpenRef.current
+    wasOpenRef.current = Boolean(active)
+    if (!map) return
+    if (!wasOpen && active) viewBeforeCardsRef.current = { center: map.getCenter(), zoom: map.getZoom() }
+    if (wasOpen !== Boolean(active)) {
+      // Con la tarjeta abierta el mapa es más alto.
+      map.invalidateSize({ pan: false })
+    }
+    if (!active) {
+      // Al cerrar, el mapa vuelve a la vista de antes de abrir las tarjetas.
+      const saved = viewBeforeCardsRef.current
+      viewBeforeCardsRef.current = null
+      if (saved) map.setView(saved.center, saved.zoom, { animate: true })
+      return
+    }
+    if (!pickedByScrollRef.current) {
+      scrollToCard(active.slug, wasOpen)
+    }
+    pickedByScrollRef.current = false
+    const cardsHeight = carouselRef.current?.offsetHeight ?? 0
+    map.panInside([active.latitude as number, active.longitude as number], {
+      paddingTopLeft: [50, 50],
+      paddingBottomRight: [50, cardsHeight + 40],
+    })
+  }, [active, scrollToCard])
+
+  useEffect(() => () => window.clearTimeout(scrollTimerRef.current), [])
+
+  const handleCarouselScroll = () => {
+    window.clearTimeout(scrollTimerRef.current)
+    scrollTimerRef.current = window.setTimeout(() => {
+      const carousel = carouselRef.current
+      if (!carousel) return
+      const center = carousel.scrollLeft + carousel.clientWidth / 2
+      let best: string | null = null
+      let bestDistance = Number.POSITIVE_INFINITY
+      carousel.querySelectorAll<HTMLElement>('[data-slug]').forEach((card) => {
+        const distance = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center)
+        if (distance < bestDistance) {
+          bestDistance = distance
+          best = card.dataset.slug ?? null
+        }
+      })
+      if (best && best !== activeSlugRef.current) {
+        pickedByScrollRef.current = true
+        setActiveSlug(best)
+      }
+    }, 120)
+  }
+
+  const activeIndex = active ? nearby.findIndex((item) => item.slug === active.slug) : -1
+  const goTo = (offset: number) => {
+    const next = nearby[activeIndex + offset]
+    if (next) setActiveSlug(next.slug)
+  }
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) {
@@ -303,7 +473,7 @@ function NearbyRestaurantsMap({
 
       const addPin = (item: MapRestaurant, highlighted: boolean) => {
         const marker = L.marker([item.latitude as number, item.longitude as number], {
-          icon: createPinIcon(item, highlighted, promoCounts?.[item.id] ?? 0),
+          icon: createPinIcon(item, highlighted, promotions?.[item.id]?.count ?? 0),
           riseOnHover: true,
           title: item.name,
           zIndexOffset: highlighted ? 1000 : 200,
@@ -346,7 +516,7 @@ function NearbyRestaurantsMap({
     }
 
     redrawPinsRef.current()
-  }, [nearby, activeSlug, selectedSlug, promoCounts])
+  }, [nearby, activeSlug, selectedSlug, promotions])
 
   const hasOrigin = Boolean(origin)
   const subtitle = nearby.length === 0
@@ -359,12 +529,8 @@ function NearbyRestaurantsMap({
         : `${nearby.length} ${nearby.length === 1 ? 'local' : 'locales'} cerca de tu zona.`
       : `${nearby.length} ${nearby.length === 1 ? 'local' : 'locales'} en el mapa.`
 
-  const activeHours = active ? cardHoursCaption(active.schedule) : null
-  const activeRating = active ? formatDiscoveryRatingBadge(active) : ''
-  const activePhoto = active ? photoFor(active) : ''
-
   const mapCard = (
-    <div className={`${styles.mapCard} ${bare ? styles.mapCardFill : ''}`}>
+    <div className={`${styles.mapCard} ${bare ? styles.mapCardFill : ''} ${active ? styles.mapCardOpen : ''}`}>
       <div
         ref={mapContainerRef}
         className={`${styles.map} ${bare ? styles.mapFill : ''}`}
@@ -372,42 +538,36 @@ function NearbyRestaurantsMap({
       />
 
       {active ? (
-        <div className={styles.sheet} role="dialog" aria-label={active.name}>
-          <div className={styles.sheetPhoto}>
-            {activePhoto ? (
-              <img src={activePhoto} alt="" draggable={false} />
-            ) : (
-              <span className={styles.pinFallback} dangerouslySetInnerHTML={{ __html: UTENSILS_ICON_SVG }} />
-            )}
-          </div>
-          <div className={styles.sheetBody}>
-            <p className={styles.sheetName}>{active.name}</p>
-            <p className={styles.sheetMeta}>
-              {activeRating ? (
-                <span className={styles.sheetRating}>
-                  <img src={adelinaCoinUrl} alt="" draggable={false} />
-                  {activeRating}
-                </span>
-              ) : null}
-              {activeHours ? (
-                <span className={`${styles.sheetStatus} ${TONE_CLASS[activeHours.tone]}`}>{activeHours.text}</span>
-              ) : null}
-              {typeof active.distanceKm === 'number' ? (
-                <span>{formatDistanceKm(active.distanceKm)}</span>
-              ) : null}
-            </p>
-          </div>
-          <button type="button" className={styles.sheetOpen} onClick={() => onOpenRestaurant(active)}>
-            Ver local
-          </button>
-          <button
-            type="button"
-            className={styles.sheetClose}
-            onClick={() => setActiveSlug(null)}
-            aria-label="Cerrar"
+        <div className={styles.cardsWrap}>
+          <div
+            ref={carouselRef}
+            className={styles.cards}
+            onScroll={handleCarouselScroll}
+            role="region"
+            aria-label="Locales del mapa: desliza para ver más"
           >
-            <X size={16} aria-hidden="true" />
-          </button>
+            {nearby.map((item) => (
+              <MapRestaurantCard
+                key={item.slug}
+                restaurant={item}
+                active={item.slug === active.slug}
+                promotion={promotions?.[item.id]}
+                onFocus={() => setActiveSlug(item.slug)}
+                onOpen={() => onOpenRestaurant(item)}
+                onClose={() => setActiveSlug(null)}
+              />
+            ))}
+          </div>
+          {activeIndex > 0 ? (
+            <button type="button" className={`${styles.cardsArrow} ${styles.cardsArrowPrev}`} onClick={() => goTo(-1)} aria-label="Local anterior">
+              <ChevronLeft size={20} aria-hidden="true" />
+            </button>
+          ) : null}
+          {activeIndex >= 0 && activeIndex < nearby.length - 1 ? (
+            <button type="button" className={`${styles.cardsArrow} ${styles.cardsArrowNext}`} onClick={() => goTo(1)} aria-label="Local siguiente">
+              <ChevronRight size={20} aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       ) : null}
 
