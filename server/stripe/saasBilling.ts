@@ -196,11 +196,59 @@ async function adeliaPortalConfigurationId(stripe: Stripe): Promise<string | nul
   }
   try {
     const list = await stripe.billingPortal.configurations.list({ active: true, limit: 50 })
-    cachedPortalConfigurationId = list.data.find((item) => item.metadata?.adelia === 'planes')?.id ?? null
-  } catch {
+    cachedPortalConfigurationId = list.data.find((item) => item.metadata?.adelia === 'planes')?.id
+      ?? await createAdeliaPortalConfiguration(stripe)
+  } catch (error) {
+    console.warn('portal de Stripe:', error instanceof Error ? error.message : error)
     cachedPortalConfigurationId = null
   }
   return cachedPortalConfigurationId
+}
+
+/** La primera vez en cada modo (prueba o real) se crea sola, con los precios de los planes. */
+async function createAdeliaPortalConfiguration(stripe: Stripe): Promise<string> {
+  const priceIds = await Promise.all([
+    getOrCreateSaasPrice(stripe, 'basic', 'monthly'),
+    getOrCreateSaasPrice(stripe, 'basic', 'annual'),
+    getOrCreateSaasPrice(stripe, 'premium', 'monthly'),
+    getOrCreateSaasPrice(stripe, 'premium', 'annual'),
+  ])
+  const byProduct = new Map<string, string[]>()
+  for (const priceId of priceIds) {
+    const price = await stripe.prices.retrieve(priceId)
+    const product = typeof price.product === 'string' ? price.product : price.product.id
+    byProduct.set(product, [...(byProduct.get(product) ?? []), price.id])
+  }
+  const base = getAppBaseUrl().replace(/\/$/, '')
+  const configuration = await stripe.billingPortal.configurations.create({
+    business_profile: {
+      headline: 'Adelia · gestiona tu plan',
+      privacy_policy_url: `${base}/legal/privacidad`,
+      terms_of_service_url: `${base}/legal/terminos`,
+    },
+    default_return_url: `${base}/panel?tab=plan`,
+    features: {
+      customer_update: { enabled: true, allowed_updates: ['email', 'address', 'name', 'tax_id'] },
+      invoice_history: { enabled: true },
+      payment_method_update: { enabled: true },
+      subscription_cancel: {
+        enabled: true,
+        mode: 'at_period_end',
+        cancellation_reason: {
+          enabled: true,
+          options: ['too_expensive', 'missing_features', 'switched_service', 'unused', 'other'],
+        },
+      },
+      subscription_update: {
+        enabled: true,
+        default_allowed_updates: ['price'],
+        proration_behavior: 'create_prorations',
+        products: [...byProduct].map(([product, prices]) => ({ product, prices })),
+      },
+    },
+    metadata: { adelia: 'planes' },
+  })
+  return configuration.id
 }
 
 /** Portal de Stripe: cambiar de plan o de periodo, tarjeta, facturas y baja. */
