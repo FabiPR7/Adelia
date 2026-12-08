@@ -68,6 +68,8 @@ function CustomerExploreTab() {
   const [cityDraft, setCityDraft] = useState('')
   const [appliedCity, setAppliedCity] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
+  // Platos que coinciden con lo buscado, por local (los dice el servidor).
+  const [dishMatches, setDishMatches] = useState<{ query: string; byId: Record<string, string[]> }>({ query: '', byId: {} })
   const [selectedCity, setSelectedCity] = useState<CitySuggestion | null>(null)
   const [activeTrait, setActiveTrait] = useState('')
   // El botón «Filtros»: horario, precio, comida, tipo de local, servicios…
@@ -115,7 +117,15 @@ function CustomerExploreTab() {
   // solo se buscaba entre los locales ya cargados y uno que no estuviera no salía.
   useEffect(() => {
     const requests: Array<Promise<PublicDiscoveryRestaurant[]>> = []
-    if (appliedSearch.trim().length >= 3) requests.push(fetchPublicDiscoveryRestaurants({ q: appliedSearch }))
+    if (appliedSearch.trim().length >= 3) {
+      const query = appliedSearch
+      requests.push(fetchPublicDiscoveryRestaurants({ q: query }).then((found) => {
+        const byId: Record<string, string[]> = {}
+        for (const item of found) if (item.matchedDishes?.length) byId[item.id] = item.matchedDishes
+        setDishMatches({ query, byId })
+        return found
+      }))
+    }
     if (appliedCity.trim().length >= 2) requests.push(fetchPublicDiscoveryRestaurants({ city: appliedCity }))
     if (favoritesActive && favoriteKey) requests.push(fetchDiscoveryRestaurantsBySlugs(favoriteKey.split(',')))
     if (requests.length === 0) return
@@ -160,10 +170,13 @@ function CustomerExploreTab() {
   const searchedRestaurants = useMemo(() => {
     const results = filterDiscoveryRestaurants(restaurants, effectiveQuery, selectedCity?.name ?? appliedCity)
       .filter((restaurant) => !activeFoodCategory || restaurantMatchesFoodCategory(restaurant, activeFoodCategory))
-    return favoritesActive
-      ? results.filter((restaurant) => favoriteSlugs.includes(restaurant.slug.trim().toLowerCase()))
+    const withDishes = dishMatches.query && dishMatches.query === appliedSearch
+      ? results.map((restaurant) => (dishMatches.byId[restaurant.id] ? { ...restaurant, matchedDishes: dishMatches.byId[restaurant.id] } : restaurant))
       : results
-  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, favoritesActive, favoriteSlugs])
+    return favoritesActive
+      ? withDishes.filter((restaurant) => favoriteSlugs.includes(restaurant.slug.trim().toLowerCase()))
+      : withDishes
+  }, [restaurants, effectiveQuery, activeFoodCategory, selectedCity, appliedCity, favoritesActive, favoriteSlugs, dishMatches, appliedSearch])
   const countFor = useCallback(
     (filters: DiscoveryFilters) => applyDiscoveryFilters(searchedRestaurants, filters, discovery.now).items.length,
     [searchedRestaurants, discovery.now],

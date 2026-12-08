@@ -67,6 +67,8 @@ export interface RestaurantIndexDoc {
   searchText: string
   /** Palabras para buscar por nombre en el servidor (array-contains): ver searchWordsFor. */
   searchWords?: string[]
+  /** Platos de las cartas publicadas (para decir en Buscar qué plato tiene). */
+  dishNames?: string[]
   /** Para "cerca de ti": consultas por rango sin leer toda la colección. */
   geohash?: string
   /** Ciudad normalizada (sin tildes ni mayúsculas) para buscar por igualdad. */
@@ -119,6 +121,8 @@ export interface PublicDiscoveryRestaurantPayload {
   canReserve: boolean
   /** Horario de la semana (sin él, no sale en los filtros por hora). */
   schedule?: DiscoverySchedule
+  /** Al buscar: los platos de su carta que coinciden con lo buscado. */
+  matchedDishes?: string[]
 }
 
 function asString(value: unknown): string {
@@ -222,16 +226,19 @@ export function normalizeSearchWords(value: string): string[] {
 
 const SEARCH_MIN = 3
 const SEARCH_MAX = 20
-const SEARCH_WORDS_MAX = 400
+const SEARCH_WORDS_MAX = 900
+/** De los platos vale desde la 4.ª letra («croq» encuentra «Croquetas»). */
+const DISH_PREFIX_MIN = 4
+const DISH_NAMES_MAX = 150
 
 /**
  * Palabras con las que se encuentra un local al buscar (una consulta array-contains, sin
  * leer la colección): del nombre, el municipio y el tipo de local también el principio de
- * cada palabra («sus», «sush», «sushi»), para que valga lo que vas escribiendo; de la
- * carta y las características, las palabras enteras. Antes solo se buscaba entre los
+ * cada palabra («sus», «sush», «sushi»), para que valga lo que vas escribiendo; de las
+ * características, las palabras enteras; de los platos, desde la 4.ª letra («croq»). Antes solo se buscaba entre los
  * locales que ya tenía cargados la página: con muchos locales, uno lejano no salía.
  */
-export function searchWordsFor(input: { prefixed: string[]; whole: string[] }): string[] {
+export function searchWordsFor(input: { prefixed: string[]; whole: string[]; dishes?: string[] }): string[] {
   const out = new Set<string>()
   for (const word of input.prefixed.flatMap(normalizeSearchWords)) {
     for (let size = SEARCH_MIN; size <= Math.min(word.length, SEARCH_MAX); size += 1) out.add(word.slice(0, size))
@@ -239,7 +246,36 @@ export function searchWordsFor(input: { prefixed: string[]; whole: string[] }): 
   for (const word of input.whole.flatMap(normalizeSearchWords)) {
     if (word.length >= SEARCH_MIN) out.add(word.slice(0, SEARCH_MAX))
   }
+  for (const word of (input.dishes ?? []).flatMap(normalizeSearchWords)) {
+    if (word.length < SEARCH_MIN) continue
+    if (word.length < DISH_PREFIX_MIN) {
+      out.add(word)
+      continue
+    }
+    for (let size = DISH_PREFIX_MIN; size <= Math.min(word.length, SEARCH_MAX); size += 1) out.add(word.slice(0, size))
+  }
   return [...out].slice(0, SEARCH_WORDS_MAX)
+}
+
+/**
+ * Los platos que coinciden con lo buscado (máx. 2), los que más palabras aciertan primero.
+ * Si la búsqueda ya es el nombre del local, no se dice ningún plato.
+ */
+export function matchingDishes(dishNames: string[], query: string, restaurantName = ''): string[] {
+  const words = normalizeSearchWords(query).filter((word) => word.length >= SEARCH_MIN)
+  if (words.length === 0) return []
+  const nameWords = normalizeSearchWords(restaurantName)
+  if (words.every((word) => nameWords.some((nameWord) => nameWord.startsWith(word)))) return []
+  return dishNames
+    .map((dish) => {
+      const dishWords = normalizeSearchWords(dish)
+      const hits = words.filter((word) => dishWords.some((dishWord) => dishWord.startsWith(word))).length
+      return { dish, hits }
+    })
+    .filter((item) => item.hits > 0)
+    .sort((a, b) => b.hits - a.hits || a.dish.length - b.dish.length)
+    .slice(0, 2)
+    .map((item) => item.dish)
 }
 
 /** La palabra más larga de la búsqueda, para pedirla al servidor (o null si son muy cortas). */
@@ -347,10 +383,16 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     const words = normalizeSearchWords(query.q)
     const snapshot = await indexed.where('searchWords', 'array-contains', key).limit(capped).get()
     // Las demás palabras, en cualquier orden y sin tildes, como en la pantalla.
-    const matches = toPayload(snapshot.docs).filter((item) => {
-      const haystack = normalizeSearchWords(`${item.name} ${item.municipality} ${item.location} ${item.searchText}`).join(' ')
-      return words.every((word) => haystack.includes(word))
-    })
+    const dishesById = new Map(snapshot.docs.map((docSnap) => [docSnap.id, asStringArray(docSnap.get('dishNames'), DISH_NAMES_MAX)]))
+    const matches = toPayload(snapshot.docs)
+      .filter((item) => {
+        const haystack = normalizeSearchWords(`${item.name} ${item.municipality} ${item.location} ${item.searchText}`).join(' ')
+        return words.every((word) => haystack.includes(word))
+      })
+      .map((item) => {
+        const dishes = matchingDishes(dishesById.get(item.id) ?? [], query.q ?? '', item.name)
+        return dishes.length > 0 ? { ...item, matchedDishes: dishes } : item
+      })
     return { restaurants: sortDiscovery(matches), nextCursor: null }
   }
 
@@ -426,8 +468,10 @@ export function buildRestaurantIndexPayload(
       .slice(0, 20000),
     searchWords: searchWordsFor({
       prefixed: [name, municipality, ...venueTypes],
-      whole: [location, ...characteristics, ...amenities, ...(extras?.dishNames ?? [])],
+      whole: [location, ...characteristics, ...amenities],
+      dishes: extras?.dishNames ?? [],
     }),
+    ...(extras ? { dishNames: extras.dishNames.map((dish) => dish.slice(0, 80)).slice(0, DISH_NAMES_MAX) } : {}),
     ...(extras ? { canReserve: buildBookingRules(data, extras.bookableTables).canReserve } : {}),
     reviewCount: typeof data.reviewCount === 'number' ? data.reviewCount : 0,
     reviewRatingSum: typeof data.reviewRatingSum === 'number' ? data.reviewRatingSum : 0,

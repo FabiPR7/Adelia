@@ -341,3 +341,20 @@
     font-size: 0.6rem;
   }
 }
+
+/* Al buscar un plato: el de su carta que coincide. */
+.dish {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.dish span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

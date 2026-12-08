@@ -241,3 +241,26 @@
   background: #fff3dc;
   color: #9a5a00;
 }
+
+/* Al buscar un plato: el de su carta que coincide. */
+.dish {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(250, 247, 242, 0.94);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.dish span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

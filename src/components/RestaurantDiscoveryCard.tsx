@@ -39,6 +39,7 @@ function RestaurantDiscoveryCard({
   const ownHours = hoursCaption ? null : cardHoursCaption(restaurant.schedule)
   // Sin horas: Abierto, Cierra pronto, Abre pronto o Cerrado (con filtro, lo que diga el filtro).
   const filterOpen = hoursCaption?.startsWith('Abierto') ?? false
+  const matchedDish = restaurant.matchedDishes?.[0] ?? ''
   const hoursText = hoursCaption ? (filterOpen ? 'Abierto' : 'Cerrado') : ownHours?.text ?? ''
   const hoursTone = hoursCaption ? (filterOpen ? 'open' : 'closed') : ownHours?.tone ?? 'closed'
   // Con ilustración, el marco es la imagen (sin el borde dibujado debajo).
@@ -99,6 +100,12 @@ function RestaurantDiscoveryCard({
           {frame === 'champion' ? (
             <span className={frameStyles.championRibbon} title="1.º de su ciudad el mes pasado en la Liga Adelia">
               🔥 Campeón
+            </span>
+          ) : null}
+          {matchedDish ? (
+            <span className={styles.dish} title={`En su carta: ${matchedDish}`}>
+              <UtensilsCrossed size={11} aria-hidden="true" />
+              <span>{matchedDish}</span>
             </span>
           ) : null}
           {restaurant.discoveryFeatured || hoursText ? (

@@ -92,6 +92,9 @@ export function mapApiRestaurant(raw: Record<string, unknown>): PublicDiscoveryR
     reservationMode: parseCompanyReservationMode(raw.reservationMode),
     canReserve: raw.canReserve === true,
     ...(parseDiscoverySchedule(raw.schedule) ? { schedule: parseDiscoverySchedule(raw.schedule) } : {}),
+    ...(Array.isArray(raw.matchedDishes) && raw.matchedDishes.length > 0
+      ? { matchedDishes: raw.matchedDishes.filter((dish): dish is string => typeof dish === 'string').slice(0, 2) }
+      : {}),
   }
 }
 

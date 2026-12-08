@@ -45,6 +45,8 @@ export interface PublicDiscoveryRestaurant {
   canReserve: boolean
   /** Horario de la semana: para «Abierto ahora», «Abre pronto» y «A las…». */
   schedule?: import('./openingHoursFilter').DiscoveryWeekSchedule
+  /** Al buscar un plato: los de su carta que coinciden (lo dice el servidor). */
+  matchedDishes?: string[]
 }
 
 export function getDiscoveryAverageRating(

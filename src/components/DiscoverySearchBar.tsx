@@ -55,7 +55,7 @@ function DiscoverySearchBar({
     <section className={styles.searchSection}>
       <div className={styles.searchRow}>
         <label className={styles.searchField}>
-          <span className={styles.srOnly}>Nombre del restaurante</span>
+          <span className={styles.srOnly}>Restaurante o plato</span>
           <input
             type="search"
             value={searchDraft}
@@ -66,7 +66,7 @@ function DiscoverySearchBar({
                 onSearch()
               }
             }}
-            placeholder="Nombre…"
+            placeholder="Local o plato…"
             className={styles.searchInput}
           />
         </label>

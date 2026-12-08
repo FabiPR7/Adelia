@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { MapPin } from 'lucide-react'
+import { MapPin, UtensilsCrossed } from 'lucide-react'
 import FavoriteButton from './FavoriteButton'
 import DiscoveryRatingBadge from './DiscoveryRatingBadge'
 import { getAmenityLabel, getPriceRangeSymbol, getVenueTypeLabel } from '../data/companyProfileFacilities'
@@ -37,6 +37,7 @@ function NearbyRestaurantFeedCard({
   const rating = formatDiscoveryRatingBadge(restaurant)
   const place = [restaurant.municipality, restaurant.location].filter(Boolean)[0] ?? ''
   const price = getPriceRangeSymbol(restaurant.priceRange)
+  const matchedDish = restaurant.matchedDishes?.[0] ?? ''
   const venue = restaurant.venueTypes.slice(0, 1).map(getVenueTypeLabel)[0] ?? ''
   const tags = [
     ...restaurant.amenities.slice(0, 2).map(getAmenityLabel),
@@ -101,6 +102,13 @@ function NearbyRestaurantFeedCard({
             ) : null}
             {price ? <span className={styles.price}>{price}</span> : null}
           </span>
+
+          {matchedDish ? (
+            <span className={styles.dish}>
+              <UtensilsCrossed size={13} aria-hidden="true" />
+              <span>En su carta: {matchedDish}</span>
+            </span>
+          ) : null}
 
           {tags.length > 0 ? (
             <span className={styles.tags}>
