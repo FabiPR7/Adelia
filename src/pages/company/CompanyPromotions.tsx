@@ -1031,8 +1031,11 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
               </tbody>
             </table>
             <div className={styles.tableFooter}>
-              {visiblePromotions.length} de {typeCounts[selectedType]}{' '}
-              {typeCounts[selectedType] === 1 ? 'promoción' : 'promociones'}
+              {/* Creadas de las que deja el plan (antes «3 de 3» parecía un tope). */}
+              {selectedTypeMax != null
+                ? `${selectedTypeCount} de ${selectedTypeMax} promociones que permite tu plan`
+                : `${selectedTypeCount} ${selectedTypeCount === 1 ? 'promoción' : 'promociones'}`}
+              {visiblePromotions.length < selectedTypeCount ? ` · mostrando ${visiblePromotions.length}` : ''}
             </div>
           </div>
         )}
