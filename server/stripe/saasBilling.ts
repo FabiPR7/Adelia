@@ -54,6 +54,26 @@ async function hasLiveStripeSubscription(stripe: Stripe, subscriptionId: string)
 }
 
 /**
+ * El cliente de Stripe guardado en el local, si sigue existiendo con la clave actual.
+ * Un cliente creado en modo prueba no existe en modo real (y al revés): entonces se
+ * paga como si fuera la primera vez, con el correo del local.
+ */
+async function existingStripeCustomerId(stripe: Stripe, customerId: string): Promise<string> {
+  if (!customerId) {
+    return ''
+  }
+  try {
+    const customer = await stripe.customers.retrieve(customerId)
+    return customer.deleted ? '' : customer.id
+  } catch (error) {
+    if ((error as { code?: unknown })?.code === 'resource_missing') {
+      return ''
+    }
+    throw error
+  }
+}
+
+/**
  * Abre el pago de Stripe para un restaurante ya dado de alta: Sala o Local,
  * mensual o anual (suscripción) o Local de por vida (pago único). El plan lo
  * concede el aviso de Stripe (webhook) o la confirmación al volver del pago,
@@ -107,7 +127,10 @@ export async function createSaasCheckoutSession(input: {
     companyId: input.companyId,
   }
 
-  const customerId = typeof company.stripeBillingCustomerId === 'string' ? company.stripeBillingCustomerId : ''
+  const customerId = await existingStripeCustomerId(
+    stripe,
+    typeof company.stripeBillingCustomerId === 'string' ? company.stripeBillingCustomerId : '',
+  )
   const contactEmail = typeof company.contactEmail === 'string' ? company.contactEmail.trim() : ''
   const trialDays = period !== 'lifetime' && !company.planTrialUsedAt ? SAAS_TRIAL_DAYS[input.planId] : 0
   const cancelUrl = input.returnTo === 'plans'
@@ -183,14 +206,17 @@ async function adeliaPortalConfigurationId(stripe: Stripe): Promise<string | nul
 /** Portal de Stripe: cambiar de plan o de periodo, tarjeta, facturas y baja. */
 export async function createSaasBillingPortalSession(companyId: string, appUrl?: string): Promise<string> {
   const companySnap = await adminDb.collection(COLLECTIONS.companies).doc(companyId).get()
-  const customerId = typeof companySnap.data()?.stripeBillingCustomerId === 'string'
-    ? companySnap.data()!.stripeBillingCustomerId as string
-    : ''
+  const stripe = createStripeClient()
+  const customerId = await existingStripeCustomerId(
+    stripe,
+    typeof companySnap.data()?.stripeBillingCustomerId === 'string'
+      ? companySnap.data()!.stripeBillingCustomerId as string
+      : '',
+  )
   if (!customerId) {
     throw new SaasCheckoutBlockedError('Todavía no tienes pagos con Stripe.')
   }
   const base = (appUrl || getAppBaseUrl()).replace(/\/$/, '')
-  const stripe = createStripeClient()
   const configuration = await adeliaPortalConfigurationId(stripe)
   const portal = await stripe.billingPortal.sessions.create({
     customer: customerId,

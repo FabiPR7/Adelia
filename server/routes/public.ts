@@ -50,6 +50,7 @@ import {
   readMaxClaimsPerCustomer,
 } from '../promotions/customerPromotionUses.ts'
 import { ensurePaymentMethodDomains } from '../stripe/paymentDomains.ts'
+import { isStripeAccountUnavailable } from '../stripe/connect.ts'
 import { companyMainPhoto } from '../utils/companyMainPhoto.ts'
 
 const router = Router()
@@ -497,6 +498,11 @@ router.post('/:slug/deposit-intent', async (req: Request<Record<string, string>>
   } catch (error) {
     if (error instanceof InputError) {
       res.status(400).json({ error: error.message })
+      return
+    }
+    if (isStripeAccountUnavailable(error)) {
+      // La cuenta guardada no existe con la clave actual (p. ej. se creó en modo prueba).
+      res.status(409).json({ error: 'Este restaurante aún no puede cobrar fianzas. Contacta con el local.' })
       return
     }
     console.error('Public deposit intent error:', error)
