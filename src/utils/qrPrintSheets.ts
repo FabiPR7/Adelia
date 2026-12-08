@@ -1,12 +1,10 @@
 /**
  * Carteles A4 para imprimir, iguales para todos los locales (solo cambian el
  * nombre y el código QR):
- * - Puerta o ventana: un QR grande con la foto de Adelia.
+ * - Puerta o ventana: un QR grande con los colores y el logo de Adelia.
  * - Mesas: 10 tarjetitas con el QR de la carta para recortar.
  * Se dibujan a 300 ppp y se descargan en PDF.
  */
-import heroPhotoUrl from '../assets/promo-hero-dining.webp'
-
 const LOGO_URL = '/adelia-logo.png'
 
 /** A4 a 300 ppp. */
@@ -18,10 +16,12 @@ const COLORS = {
   text: '#3d3229',
   muted: '#7a6b5d',
   brown: '#5c4a3a',
-  darkTile: '#33241c',
   accent: '#c2461f',
   accentInk: '#a63c18',
-  peach: '#f6c9a2',
+  accentLight: '#e2683f',
+  accentDeep: '#b13d18',
+  creamCard: '#fffaf5',
+  amberLight: '#ffd9a3',
 }
 
 const DISPLAY = "'Cormorant Garamond', Georgia, serif"
@@ -114,15 +114,6 @@ function spacedText(ctx: CanvasRenderingContext2D, text: string, cx: number, y: 
   })
 }
 
-function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, focusY = 0.45) {
-  const scale = Math.max(w / img.width, h / img.height)
-  const sw = w / scale
-  const sh = h / scale
-  const sx = (img.width - sw) / 2
-  const sy = Math.max(0, Math.min(img.height - sh, (img.height - sh) * focusY))
-  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
-}
-
 function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, x: number, y: number, size: number) {
   ctx.save()
   ctx.beginPath()
@@ -146,56 +137,57 @@ export interface DoorPosterInput {
 /** Cartel A4 para la puerta o la ventana. */
 export async function buildDoorPoster(input: DoorPosterInput): Promise<HTMLCanvasElement> {
   await loadFonts()
-  const [photo, logo, qr] = await Promise.all([
-    loadImage(heroPhotoUrl),
+  const [logo, qr] = await Promise.all([
     loadImage(LOGO_URL),
     qrImage(input.qrUrl, 1200, COLORS.text),
   ])
   const { canvas, ctx } = createPage()
   const cx = PAGE_W / 2
 
-  ctx.fillStyle = COLORS.cream
+  // Fondo terracota de Adelia, un poco más claro arriba.
+  const bg = ctx.createLinearGradient(0, 0, 0, PAGE_H)
+  bg.addColorStop(0, COLORS.accentLight)
+  bg.addColorStop(1, COLORS.accentDeep)
+  ctx.fillStyle = bg
   ctx.fillRect(0, 0, PAGE_W, PAGE_H)
 
-  // Foto de arriba, oscurecida abajo para que se lea el titular.
-  const photoH = 1560
-  drawCover(ctx, photo, 0, 0, PAGE_W, photoH, 0.35)
-  const shade = ctx.createLinearGradient(0, 0, 0, photoH)
-  shade.addColorStop(0, 'rgba(24, 14, 8, 0.55)')
-  shade.addColorStop(0.28, 'rgba(24, 14, 8, 0.05)')
-  shade.addColorStop(0.55, 'rgba(24, 14, 8, 0.25)')
-  shade.addColorStop(1, 'rgba(24, 14, 8, 0.88)')
-  ctx.fillStyle = shade
-  ctx.fillRect(0, 0, PAGE_W, photoH)
+  // Logo grande en un círculo crema.
+  const logoSize = 440
+  const logoY = 150
+  ctx.save()
+  ctx.shadowColor = 'rgba(80, 24, 8, 0.35)'
+  ctx.shadowBlur = 60
+  ctx.shadowOffsetY = 18
+  ctx.beginPath()
+  ctx.arc(cx, logoY + logoSize / 2, logoSize / 2 + 22, 0, Math.PI * 2)
+  ctx.fillStyle = COLORS.creamCard
+  ctx.fill()
+  ctx.restore()
+  drawLogo(ctx, logo, cx - logoSize / 2, logoY, logoSize)
 
-  // Marca arriba.
-  const logoSize = 190
-  ctx.font = `700 130px ${DISPLAY}`
-  const brandWidth = logoSize + 44 + ctx.measureText('Adelia').width
-  const brandX = cx - brandWidth / 2
-  drawLogo(ctx, logo, brandX, 150, logoSize)
-  ctx.fillStyle = '#ffffff'
-  ctx.textAlign = 'left'
-  ctx.fillText('Adelia', brandX + logoSize + 44, 150 + logoSize / 2 + 44)
+  ctx.fillStyle = COLORS.creamCard
+  ctx.font = `700 150px ${DISPLAY}`
+  ctx.textAlign = 'center'
+  ctx.fillText('Adelia', cx, logoY + logoSize + 190)
 
   // Titular.
-  ctx.fillStyle = COLORS.peach
-  ctx.font = `700 58px ${BODY}`
-  spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 1050, 14)
+  ctx.fillStyle = COLORS.amberLight
+  ctx.font = `700 56px ${BODY}`
+  spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 950, 14)
   ctx.fillStyle = '#ffffff'
-  fitText(ctx, 'Escanéame y descúbrenos', cx, 1250, PAGE_W - 280, 196, (px) => `700 ${px}px ${DISPLAY}`)
+  fitText(ctx, 'Escanéame y descúbrenos', cx, 1140, PAGE_W - 260, 196, (px) => `700 ${px}px ${DISPLAY}`)
 
-  // Tarjeta blanca con el nombre y el QR.
+  // Tarjeta crema con el nombre y el QR.
   const cardX = 210
-  const cardY = 1390
+  const cardY = 1260
   const cardW = PAGE_W - cardX * 2
-  const cardH = 1720
+  const cardH = 1840
   ctx.save()
-  ctx.shadowColor = 'rgba(61, 50, 41, 0.22)'
-  ctx.shadowBlur = 80
-  ctx.shadowOffsetY = 24
+  ctx.shadowColor = 'rgba(80, 24, 8, 0.35)'
+  ctx.shadowBlur = 90
+  ctx.shadowOffsetY = 28
   roundRect(ctx, cardX, cardY, cardW, cardH, 70)
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = COLORS.creamCard
   ctx.fill()
   ctx.restore()
 
@@ -204,20 +196,19 @@ export async function buildDoorPoster(input: DoorPosterInput): Promise<HTMLCanva
 
   const qrSize = 1160
   const qrY = cardY + 290
+  roundRect(ctx, cx - qrSize / 2 - 40, qrY - 40, qrSize + 80, qrSize + 80, 40)
+  ctx.fillStyle = '#ffffff'
+  ctx.fill()
   ctx.drawImage(qr, cx - qrSize / 2, qrY, qrSize, qrSize)
 
   ctx.fillStyle = COLORS.accentInk
-  fitText(ctx, 'Carta  ·  Promociones  ·  Horario  ·  Premios', cx, qrY + qrSize + 140, cardW - 160, 60, (px) => `600 ${px}px ${BODY}`)
-
-  // Ayuda y dirección.
+  fitText(ctx, 'Carta  ·  Promociones  ·  Horario  ·  Premios', cx, qrY + qrSize + 170, cardW - 160, 62, (px) => `700 ${px}px ${BODY}`)
   ctx.fillStyle = COLORS.muted
-  fitText(ctx, 'Abre la cámara del móvil y apunta al código', cx, cardY + cardH + 110, PAGE_W - 300, 50, (px) => `500 ${px}px ${BODY}`)
+  fitText(ctx, 'Abre la cámara del móvil y apunta al código', cx, qrY + qrSize + 260, cardW - 200, 46, (px) => `500 ${px}px ${BODY}`)
 
-  const footerY = PAGE_H - 230
-  ctx.fillStyle = COLORS.brown
-  ctx.fillRect(0, footerY, PAGE_W, PAGE_H - footerY)
-  ctx.fillStyle = COLORS.cream
-  fitText(ctx, input.displayUrl.replace(/^https?:\/\//, ''), cx, footerY + 135, PAGE_W - 300, 56, (px) => `600 ${px}px ${BODY}`)
+  // Dirección escrita, por si la cámara no funciona.
+  ctx.fillStyle = COLORS.creamCard
+  fitText(ctx, input.displayUrl.replace(/^https?:\/\//, ''), cx, PAGE_H - 200, PAGE_W - 300, 60, (px) => `600 ${px}px ${BODY}`)
 
   return canvas
 }
@@ -257,7 +248,10 @@ export async function buildMenuSheet(input: MenuSheetInput): Promise<HTMLCanvasE
       const h = tileH - inset * 2
 
       roundRect(ctx, x, y, w, h, 40)
-      ctx.fillStyle = COLORS.darkTile
+      const tileBg = ctx.createLinearGradient(x, y, x, y + h)
+      tileBg.addColorStop(0, COLORS.accentLight)
+      tileBg.addColorStop(1, COLORS.accentDeep)
+      ctx.fillStyle = tileBg
       ctx.fill()
 
       // QR en un cuadro blanco a la izquierda.
@@ -279,7 +273,7 @@ export async function buildMenuSheet(input: MenuSheetInput): Promise<HTMLCanvasE
       ctx.font = `700 54px ${DISPLAY}`
       const brandW = logoSize + 18 + ctx.measureText('Adelia').width
       drawLogo(ctx, logo, textCx - brandW / 2, y + 52, logoSize)
-      ctx.fillStyle = COLORS.cream
+      ctx.fillStyle = COLORS.creamCard
       ctx.textAlign = 'left'
       ctx.fillText('Adelia', textCx - brandW / 2 + logoSize + 18, y + 52 + logoSize / 2 + 18)
 
@@ -287,14 +281,14 @@ export async function buildMenuSheet(input: MenuSheetInput): Promise<HTMLCanvasE
       fitText(ctx, 'Mira nuestra', textCx, y + 230, textW, 76, (px) => `italic 700 ${px}px ${DISPLAY}`)
       fitText(ctx, 'carta', textCx, y + 310, textW, 92, (px) => `italic 700 ${px}px ${DISPLAY}`)
 
-      ctx.fillStyle = COLORS.peach
+      ctx.fillStyle = COLORS.amberLight
       fitText(ctx, input.restaurantName, textCx, y + 396, textW, 44, (px) => `700 ${px}px ${BODY}`)
       if (showBoard) {
-        ctx.fillStyle = '#d9c6b3'
+        ctx.fillStyle = COLORS.creamCard
         fitText(ctx, board, textCx, y + 448, textW, 34, (px) => `500 ${px}px ${BODY}`)
       }
 
-      ctx.fillStyle = '#c9b6a3'
+      ctx.fillStyle = COLORS.creamCard
       fitText(ctx, 'Promos y premios en Adelia', textCx, y + h - 46, textW, 32, (px) => `500 ${px}px ${BODY}`)
     }
   }
