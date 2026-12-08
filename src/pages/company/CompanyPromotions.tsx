@@ -29,7 +29,6 @@ import ImageUploader from '../../components/ImageUploader'
 import PromotionPhotoCollage from '../../components/promotions/PromotionPhotoCollage'
 import PromotionProductPicker from '../../components/promotions/PromotionProductPicker'
 import PromotionScanLanding from '../../components/promotions/PromotionScanLanding'
-import QrCustomizerModal from '../../components/QrCustomizerModal'
 import { useAuth } from '../../context/AuthContext'
 import { useCompanyDemo } from '../../context/CompanyDemoContext'
 import { getCompanyPlan, parseCompanyPlanId } from '../../data/companyPlans'
@@ -69,7 +68,7 @@ import {
   validatePromotionInput,
 } from '../../types/company'
 import { buildBrandedQrDataUrl } from '../../utils/bookingQr'
-import { getPublicPromotionLandingUrl, slugify, withQrMark } from '../../utils/helpers'
+import { getPublicPromotionLandingUrl, withQrMark } from '../../utils/helpers'
 import {
   buildPromotionProductRefs,
   formatPromotionOfferSummary,
@@ -158,7 +157,7 @@ function promotionSummary(promotion: CompanyPromotion): string {
 }
 
 function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
-  const { user, profile, company, refreshCompany } = useAuth()
+  const { user, profile, company } = useAuth()
   const demo = useCompanyDemo()
   const planId = parseCompanyPlanId(company?.planId)
   const [promotions, setPromotions] = useState<CompanyPromotion[]>([])
@@ -179,7 +178,6 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
   const [pinSaving, setPinSaving] = useState(false)
   const [pinError, setPinError] = useState<string | null>(null)
   const [pinSavedMessage, setPinSavedMessage] = useState<string | null>(null)
-  const [qrCustomizerOpen, setQrCustomizerOpen] = useState(false)
   const [scanPreviewOpen, setScanPreviewOpen] = useState(false)
   const [qrPreviewUrl, setQrPreviewUrl] = useState<string | null>(null)
   const qrScanCounts = useQrScanCounts(companyId)
@@ -193,7 +191,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
 
   // Escape cierra el panel lateral (salvo que haya otra ventana encima).
   useEffect(() => {
-    if (!drawerOpen || scanPreviewOpen || qrCustomizerOpen) {
+    if (!drawerOpen || scanPreviewOpen) {
       return
     }
 
@@ -204,7 +202,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawerOpen, scanPreviewOpen, qrCustomizerOpen, form, formSnapshot, confirmDiscard])
+  }, [drawerOpen, scanPreviewOpen, form, formSnapshot, confirmDiscard])
 
   const loadPromotions = useCallback(async (fresh = false) => {
     setLoading(true)
@@ -275,8 +273,9 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     }
 
     let cancelled = false
+    // Mismo diseño para todos los locales (ya no se personaliza).
     const renderOptions = resolveBrandedQrOptions(
-      company.qrBranding.promotion ?? defaultQrBrandingConfig(),
+      defaultQrBrandingConfig(),
       'promotion',
       qrBrandingContext,
     )
@@ -1488,14 +1487,6 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                     <button
                       type="button"
                       className={styles.secondaryButton}
-                      onClick={() => setQrCustomizerOpen(true)}
-                      disabled={!editingId || !promotionLandingUrl}
-                    >
-                      Personalizar QR
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.secondaryButton}
                       onClick={() => setScanPreviewOpen(true)}
                       disabled={!scanPreviewPromotion}
                     >
@@ -1595,19 +1586,6 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
         </div>
       ) : null}
 
-      {company && editingId && promotionLandingUrl ? (
-        <QrCustomizerModal
-          isOpen={qrCustomizerOpen}
-          kind="promotion"
-          url={withQrMark(promotionLandingUrl, 'promo')}
-          filename={`qr-promo-${slugify(form.title || 'promocion')}-${slugify(company.slug || company.name)}.png`}
-          companyId={companyId}
-          context={qrBrandingContext}
-          initialConfig={company.qrBranding.promotion ?? defaultQrBrandingConfig()}
-          onClose={() => setQrCustomizerOpen(false)}
-          onSaved={() => void refreshCompany()}
-        />
-      ) : null}
     </div>
   )
 }

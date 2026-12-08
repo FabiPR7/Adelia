@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, CalendarCheck, Download, QrCode, Tag, TrendingDown, TrendingUp } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { downloadBookingQrCode } from '../../utils/bookingQr'
 import { formatNumber } from '../../utils/formatNumber'
 import {
   getPublicBookingUrl,
@@ -10,7 +9,7 @@ import {
   slugify,
   withQrMark,
 } from '../../utils/helpers'
-import { resolveBrandedQrOptions } from '../../utils/qrBranding'
+import { buildDoorPoster, canvasToA4Pdf, downloadBlob } from '../../utils/qrPrintSheets'
 import styles from './QrScansPanel.module.css'
 
 export interface QrScanItem {
@@ -120,7 +119,7 @@ function QrTile({
       {onDownload ? (
         <button type="button" className={styles.download} onClick={onDownload} disabled={downloading}>
           <Download size={15} aria-hidden="true" />
-          {downloading ? 'Preparando…' : 'Descargar QR'}
+          {downloading ? 'Preparando…' : 'Cartel A4'}
         </button>
       ) : null}
     </article>
@@ -157,11 +156,13 @@ function QrScansPanel({
     if (!company || !bookingUrl) return
     setDownloading(true)
     try {
-      const options = resolveBrandedQrOptions(company.qrBranding.booking, 'booking', {
-        companyName: company.name,
-        companyLogoUrl: company.logoUrl,
+      // El mismo cartel A4 de la puerta que en «Mi restaurante».
+      const poster = await buildDoorPoster({
+        restaurantName: company.name,
+        qrUrl: bookingUrl,
+        displayUrl: getPublicBookingUrl(slug),
       })
-      await downloadBookingQrCode(bookingUrl, `qr-reservas-${slugify(company.slug || company.name)}.png`, options)
+      downloadBlob(await canvasToA4Pdf(poster), `cartel-puerta-${slugify(company.slug || company.name)}.pdf`)
     } catch {
       // Si falla, el botón vuelve a estar disponible.
     } finally {

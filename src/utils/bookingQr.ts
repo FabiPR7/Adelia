@@ -168,20 +168,3 @@ export async function buildBrandedQrDataUrl(
 
   return canvas.toDataURL('image/png')
 }
-
-export async function downloadBookingQrCode(
-  url: string,
-  filename: string,
-  renderOptions?: BrandedQrRenderOptions,
-  legacyOptions?: BrandedQrOptions,
-) {
-  const dataUrl = await buildBrandedQrDataUrl(url, renderOptions, legacyOptions)
-
-  const link = document.createElement('a')
-  link.href = dataUrl
-  link.download = filename
-  link.rel = 'noopener'
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-}

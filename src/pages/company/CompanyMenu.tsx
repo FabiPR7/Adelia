@@ -64,9 +64,7 @@ import { getMenuAllergenIcon, getMenuAllergenLabel, MENU_ALLERGEN_OPTIONS } from
 import { getFirestoreErrorMessage } from '../../services/firestore'
 import { getCompanyPromotions } from '../../services/promotions'
 import { copyTextToClipboard, getPublicMenuBoardUrl, slugify, withQrMark } from '../../utils/helpers'
-import { downloadBookingQrCode } from '../../utils/bookingQr'
-import { resolveBrandedQrOptions } from '../../utils/qrBranding'
-import QrCustomizerModal from '../../components/QrCustomizerModal'
+import { buildMenuSheet, canvasToA4Pdf, downloadBlob } from '../../utils/qrPrintSheets'
 import {
   createCompanyMenuBoard,
   createCompanyMenuNode,
@@ -219,7 +217,7 @@ function nodeToCopyForm(node: MenuNode, productNames: string[]): NodeFormState {
 }
 
 function CompanyMenu({ companyId }: CompanyMenuProps) {
-  const { user, profile, company, refreshCompany } = useAuth()
+  const { user, profile, company } = useAuth()
   const demo = useCompanyDemo()
   const planId = parseCompanyPlanId(company?.planId)
   const [boards, setBoards] = useState<MenuBoard[]>([])
@@ -247,7 +245,6 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
   const [menuShareCopied, setMenuShareCopied] = useState(false)
   const [isDownloadingMenuQr, setIsDownloadingMenuQr] = useState(false)
   const qrScanCounts = useQrScanCounts(companyId)
-  const [menuQrCustomizerOpen, setMenuQrCustomizerOpen] = useState(false)
   // Promociones activas que enseñan el producto que se va a borrar (siguen enseñándolo).
   const [deletePromoNames, setDeletePromoNames] = useState<string[]>([])
   // Cambiar de carta con el diseño sin guardar: se pregunta antes (antes se perdía sin avisar).
@@ -420,15 +417,18 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
     setError(null)
 
     try {
-      const filename = `qr-carta-${slugify(selectedBoard.name)}-${slugify(company.slug || company.name)}.png`
-      const renderOptions = resolveBrandedQrOptions(company.qrBranding.menu, 'menu', {
-        companyName: company.name,
-        companyLogoUrl: company.logoUrl,
-        menuBoardName: selectedBoard.name,
+      // Hoja A4 con 10 tarjetitas para recortar, igual para todos los locales.
+      const sheet = await buildMenuSheet({
+        restaurantName: company.name,
+        boardName: selectedBoard.name,
+        qrUrl: withQrMark(selectedBoardPublicUrl, 'carta'),
       })
-      await downloadBookingQrCode(withQrMark(selectedBoardPublicUrl, 'carta'), filename, renderOptions)
+      downloadBlob(
+        await canvasToA4Pdf(sheet),
+        `qr-mesas-${slugify(selectedBoard.name)}-${slugify(company.slug || company.name)}.pdf`,
+      )
     } catch {
-      setError('No se pudo generar el código QR de la carta.')
+      setError('No se pudo generar la hoja de QR de la carta.')
     } finally {
       setIsDownloadingMenuQr(false)
     }
@@ -1391,23 +1391,13 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                       </button>
                       <button
                         type="button"
-                        className={styles.iconBtn}
-                        onClick={() => setMenuQrCustomizerOpen(true)}
-                        disabled={shareDisabled}
-                        title={shareTitle ?? 'Personalizar QR'}
-                        aria-label="Personalizar QR de la carta"
-                      >
-                        <Palette size={16} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
                         className={styles.iconBtnLabel}
                         onClick={() => void handleDownloadMenuBoardQr()}
                         disabled={shareDisabled || isDownloadingMenuQr}
-                        title={shareTitle ?? 'Descargar el QR de la carta'}
+                        title={shareTitle ?? 'Hoja A4 con 10 QR de la carta para recortar y poner en las mesas'}
                       >
                         <QrCode size={16} aria-hidden="true" />
-                        {isDownloadingMenuQr ? 'Generando…' : 'QR'}
+                        {isDownloadingMenuQr ? 'Generando…' : 'QR mesas'}
                       </button>
                     </div>
                   </div>
@@ -2311,23 +2301,6 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
         onCancel={() => setDeleteNodeTarget(null)}
       />
 
-      {company && selectedBoard && selectedBoardPublicUrl ? (
-        <QrCustomizerModal
-          isOpen={menuQrCustomizerOpen}
-          kind="menu"
-          url={withQrMark(selectedBoardPublicUrl, 'carta')}
-          filename={`qr-carta-${slugify(selectedBoard.name)}-${slugify(company.slug || company.name)}.png`}
-          companyId={companyId}
-          context={{
-            companyName: company.name,
-            companyLogoUrl: company.logoUrl,
-            menuBoardName: selectedBoard.name,
-          }}
-          initialConfig={company.qrBranding.menu}
-          onClose={() => setMenuQrCustomizerOpen(false)}
-          onSaved={() => void refreshCompany()}
-        />
-      ) : null}
     </div>
   )
 }

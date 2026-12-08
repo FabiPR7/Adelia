@@ -84,7 +84,8 @@ import {
   validateCompanySchedule,
   validateReservationDepositSettings,
 } from '../../utils/companyValidation'
-import { buildBrandedQrDataUrl, downloadBookingQrCode } from '../../utils/bookingQr'
+import { buildBrandedQrDataUrl } from '../../utils/bookingQr'
+import { buildDoorPoster, canvasToA4Pdf, downloadBlob } from '../../utils/qrPrintSheets'
 import {
   Check,
   Copy,
@@ -101,7 +102,6 @@ import {
   Lock,
   Mail,
   MapPin,
-  Palette,
   Phone,
   QrCode,
   Store,
@@ -120,8 +120,7 @@ import {
 import {
   DEFAULT_DEPOSIT_CANCELLATION_HOURS,
 } from '../../utils/reservationDeposit'
-import { resolveBrandedQrOptions } from '../../utils/qrBranding'
-import QrCustomizerModal from '../../components/QrCustomizerModal'
+import { defaultQrBrandingConfig, resolveBrandedQrOptions } from '../../utils/qrBranding'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import CompanyStripeConnectPanel from './CompanyStripeConnectPanel'
 import type { CompanyStripeStatus } from '../../services/companyStripe'
@@ -452,7 +451,6 @@ const CompanySettings = forwardRef(function CompanySettings(
   const [linkCopied, setLinkCopied] = useState(false)
   const clientLinkInputRef = useRef<HTMLInputElement>(null)
   const [isDownloadingQr, setIsDownloadingQr] = useState(false)
-  const [qrCustomizerOpen, setQrCustomizerOpen] = useState(false)
   const [timeSlotMinutesInput, setTimeSlotMinutesInput] = useState('')
   const [visibilitySaving, setVisibilitySaving] = useState(false)
   const [deactivateDialogOpen, setDeactivateDialogOpen] = useState(false)
@@ -635,15 +633,15 @@ const CompanySettings = forwardRef(function CompanySettings(
   const [bookingQrPreviewUrl, setBookingQrPreviewUrl] = useState<string | null>(null)
   const qrScanCounts = useQrScanCounts(company?.id)
   const bookingUrlForQr = company ? withQrMark(getPublicBookingUrl(company.slug), 'reservas') : ''
-  const bookingQrConfig = company?.qrBranding.booking
 
   useEffect(() => {
-    if (!bookingUrlForQr || !bookingQrConfig || activeSection !== 'contact') {
+    if (!bookingUrlForQr || activeSection !== 'contact') {
       return
     }
 
     let cancelled = false
-    const renderOptions = resolveBrandedQrOptions(bookingQrConfig, 'booking', qrBrandingContext)
+    // Mismo diseño para todos los locales (ya no se personaliza).
+    const renderOptions = resolveBrandedQrOptions(defaultQrBrandingConfig(), 'booking', qrBrandingContext)
 
     void buildBrandedQrDataUrl(bookingUrlForQr, renderOptions)
       .then((dataUrl) => {
@@ -660,7 +658,7 @@ const CompanySettings = forwardRef(function CompanySettings(
     return () => {
       cancelled = true
     }
-  }, [bookingUrlForQr, bookingQrConfig, qrBrandingContext, activeSection])
+  }, [bookingUrlForQr, qrBrandingContext, activeSection])
 
   if (!company || !form) {
     return <p className={styles.loading}>Cargando configuración…</p>
@@ -1284,11 +1282,15 @@ const CompanySettings = forwardRef(function CompanySettings(
     setError(null)
 
     try {
-      const filename = `qr-reservas-${slugify(company.slug || company.name)}.png`
-      const renderOptions = resolveBrandedQrOptions(company.qrBranding.booking, 'booking', qrBrandingContext)
-      await downloadBookingQrCode(withQrMark(clientBookingUrl, 'reservas'), filename, renderOptions)
+      // Cartel A4 para la puerta, igual para todos: solo cambian el nombre y el QR.
+      const poster = await buildDoorPoster({
+        restaurantName: form?.name.trim() || company.name,
+        qrUrl: withQrMark(clientBookingUrl, 'reservas'),
+        displayUrl: clientBookingUrl,
+      })
+      downloadBlob(await canvasToA4Pdf(poster), `cartel-puerta-${slugify(company.slug || company.name)}.pdf`)
     } catch {
-      setError('No se pudo generar el código QR.')
+      setError('No se pudo generar el cartel.')
     } finally {
       setIsDownloadingQr(false)
     }
@@ -1482,7 +1484,7 @@ const CompanySettings = forwardRef(function CompanySettings(
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardHead}>
             <h3>Enlace de reservas</h3>
-            <p>Compártelo o imprime el QR para que reserven.</p>
+            <p>Compártelo o imprime el cartel para que te descubran.</p>
           </div>
           <div className={styles.shareLayout}>
             <div className={styles.shareMain}>
@@ -1520,19 +1522,11 @@ const CompanySettings = forwardRef(function CompanySettings(
                 <button
                   type="button"
                   className={styles.shareAction}
-                  onClick={() => setQrCustomizerOpen(true)}
-                >
-                  <Palette size={15} aria-hidden="true" />
-                  Personalizar QR
-                </button>
-                <button
-                  type="button"
-                  className={styles.shareAction}
                   onClick={() => void handleDownloadClientQr()}
                   disabled={isDownloadingQr}
                 >
                   <Download size={15} aria-hidden="true" />
-                  {isDownloadingQr ? 'Generando…' : 'Descargar QR'}
+                  {isDownloadingQr ? 'Generando…' : 'Cartel A4 para la puerta'}
                 </button>
               </div>
             </div>
@@ -2908,18 +2902,6 @@ const CompanySettings = forwardRef(function CompanySettings(
         isLoading={visibilitySaving}
         onConfirm={() => void applyVisibility(true)}
         onCancel={() => setDeactivateDialogOpen(false)}
-      />
-
-      <QrCustomizerModal
-        isOpen={qrCustomizerOpen}
-        kind="booking"
-        url={withQrMark(clientBookingUrl, 'reservas')}
-        filename={`qr-reservas-${slugify(company.slug || company.name)}.png`}
-        companyId={company.id}
-        context={qrBrandingContext}
-        initialConfig={company.qrBranding.booking}
-        onClose={() => setQrCustomizerOpen(false)}
-        onSaved={() => void refreshCompany()}
       />
     </div>
   )

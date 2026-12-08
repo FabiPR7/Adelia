@@ -70,12 +70,8 @@ import {
 } from '../utils/companyValidation'
 import { callCompanyApi } from './companyApi'
 import { adminApi } from './adminApi'
-import type { QrBrandingConfig, QrBrandingKind } from '../types/company'
 import { splitCustomerReservations, type CustomerReservationLists } from '../utils/customerReservationLists'
-import {
-  normalizeQrBrandingConfig,
-  parseCompanyQrBranding,
-} from '../utils/qrBranding'
+import { parseCompanyQrBranding } from '../utils/qrBranding'
 import { listUserFavoriteSlugs } from './userFavorites'
 import { panelCached } from '../utils/panelCache'
 
@@ -1507,20 +1503,6 @@ export async function updateCompanyFloorPlans(
 ): Promise<void> {
   rejectIfDemoCompanyWrite(companyId)
   await callCompanyApi(`/${encodeURIComponent(companyId)}/floor-plans`, 'PUT', { floorPlans }, 'No se pudieron guardar los mapas.')
-}
-
-export async function updateCompanyQrBranding(
-  companyId: string,
-  kind: QrBrandingKind,
-  config: QrBrandingConfig,
-): Promise<void> {
-  rejectIfDemoCompanyWrite(companyId)
-  await callCompanyApi(
-    `/${encodeURIComponent(companyId)}/qr-branding`,
-    'PUT',
-    { kind, config: normalizeQrBrandingConfig(config) },
-    'No se pudo guardar el diseño del QR.',
-  )
 }
 
 export async function replaceCompanyTables(
