@@ -9,7 +9,8 @@ import {
   slugify,
   withQrMark,
 } from '../../utils/helpers'
-import { buildDoorPoster, canvasToA4Pdf, downloadBlob } from '../../utils/qrPrintSheets'
+import { buildDoorPoster } from '../../utils/qrPrintSheets'
+import QrPrintStyleModal from '../QrPrintStyleModal'
 import styles from './QrScansPanel.module.css'
 
 export interface QrScanItem {
@@ -139,7 +140,7 @@ function QrScansPanel({
   periodLabel,
 }: QrScansPanelProps) {
   const { company } = useAuth()
-  const [downloading, setDownloading] = useState(false)
+  const [isPosterPickerOpen, setIsPosterPickerOpen] = useState(false)
 
   const slug = company?.slug ?? ''
   const bookingUrl = slug ? withQrMark(getPublicBookingUrl(slug), 'reservas') : ''
@@ -151,24 +152,6 @@ function QrScansPanel({
   const delta = previousTotal > 0 ? Math.round(((total - previousTotal) / previousTotal) * 100) : null
   const conversion = total > 0 ? Math.round((reservationsFromQr / total) * 100) : 0
   const maxDay = Math.max(1, ...daily.map((point) => point.qrScans))
-
-  const downloadBookingQr = async () => {
-    if (!company || !bookingUrl) return
-    setDownloading(true)
-    try {
-      // El mismo cartel A4 de la puerta que en «Mi restaurante».
-      const poster = await buildDoorPoster({
-        restaurantName: company.name,
-        qrUrl: bookingUrl,
-        displayUrl: getPublicBookingUrl(slug),
-      })
-      downloadBlob(await canvasToA4Pdf(poster), `cartel-puerta-${slugify(company.slug || company.name)}.pdf`)
-    } catch {
-      // Si falla, el botón vuelve a estar disponible.
-    } finally {
-      setDownloading(false)
-    }
-  }
 
   return (
     <section className={styles.panel} aria-labelledby="qr-scans-title">
@@ -235,8 +218,7 @@ function QrScansPanel({
           count={reservas}
           total={total}
           url={bookingUrl}
-          onDownload={company ? () => void downloadBookingQr() : undefined}
-          downloading={downloading}
+          onDownload={company ? () => setIsPosterPickerOpen(true) : undefined}
         />
         <QrTile
           icon={BookOpen}
@@ -257,6 +239,21 @@ function QrScansPanel({
           items={promos}
         />
       </div>
+      {isPosterPickerOpen && company && slug ? (
+        <QrPrintStyleModal
+          title="Cartel A4 para la puerta"
+          hint="Elige el estilo que más te guste y descárgalo para imprimir."
+          build={(style, scale) => buildDoorPoster({
+            restaurantName: company.name,
+            qrUrl: bookingUrl,
+            displayUrl: getPublicBookingUrl(slug),
+            style,
+            scale,
+          })}
+          filename={`cartel-puerta-${slugify(company.slug || company.name)}.pdf`}
+          onClose={() => setIsPosterPickerOpen(false)}
+        />
+      ) : null}
     </section>
   )
 }

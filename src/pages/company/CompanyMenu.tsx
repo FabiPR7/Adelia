@@ -64,7 +64,8 @@ import { getMenuAllergenIcon, getMenuAllergenLabel, MENU_ALLERGEN_OPTIONS } from
 import { getFirestoreErrorMessage } from '../../services/firestore'
 import { getCompanyPromotions } from '../../services/promotions'
 import { copyTextToClipboard, getPublicMenuBoardUrl, slugify, withQrMark } from '../../utils/helpers'
-import { buildMenuSheet, canvasToA4Pdf, downloadBlob } from '../../utils/qrPrintSheets'
+import { buildMenuSheet } from '../../utils/qrPrintSheets'
+import QrPrintStyleModal from '../../components/QrPrintStyleModal'
 import {
   createCompanyMenuBoard,
   createCompanyMenuNode,
@@ -243,7 +244,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
   const [newBoardName, setNewBoardName] = useState('')
   const [createBoardError, setCreateBoardError] = useState<string | null>(null)
   const [menuShareCopied, setMenuShareCopied] = useState(false)
-  const [isDownloadingMenuQr, setIsDownloadingMenuQr] = useState(false)
+  const [isMenuSheetPickerOpen, setIsMenuSheetPickerOpen] = useState(false)
   const qrScanCounts = useQrScanCounts(companyId)
   // Promociones activas que enseñan el producto que se va a borrar (siguen enseñándolo).
   const [deletePromoNames, setDeletePromoNames] = useState<string[]>([])
@@ -406,32 +407,6 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
     }
 
     setError('No se pudo copiar el enlace. Activa la carta e inténtalo de nuevo.')
-  }
-
-  const handleDownloadMenuBoardQr = async () => {
-    if (!selectedBoardPublicUrl || !selectedBoard || !company) {
-      return
-    }
-
-    setIsDownloadingMenuQr(true)
-    setError(null)
-
-    try {
-      // Hoja A4 con 10 tarjetitas para recortar, igual para todos los locales.
-      const sheet = await buildMenuSheet({
-        restaurantName: company.name,
-        boardName: selectedBoard.name,
-        qrUrl: withQrMark(selectedBoardPublicUrl, 'carta'),
-      })
-      downloadBlob(
-        await canvasToA4Pdf(sheet),
-        `qr-mesas-${slugify(selectedBoard.name)}-${slugify(company.slug || company.name)}.pdf`,
-      )
-    } catch {
-      setError('No se pudo generar la hoja de QR de la carta.')
-    } finally {
-      setIsDownloadingMenuQr(false)
-    }
   }
 
   const closeCreateBoardModal = () => {
@@ -1392,12 +1367,12 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                       <button
                         type="button"
                         className={styles.iconBtnLabel}
-                        onClick={() => void handleDownloadMenuBoardQr()}
-                        disabled={shareDisabled || isDownloadingMenuQr}
-                        title={shareTitle ?? 'Hoja A4 con 10 QR de la carta para recortar y poner en las mesas'}
+                        onClick={() => setIsMenuSheetPickerOpen(true)}
+                        disabled={shareDisabled}
+                        title={shareTitle ?? 'Hoja A4 con 12 QR de la carta para recortar y poner en las mesas'}
                       >
                         <QrCode size={16} aria-hidden="true" />
-                        {isDownloadingMenuQr ? 'Generando…' : 'QR mesas'}
+                        QR mesas
                       </button>
                     </div>
                   </div>
@@ -2301,6 +2276,21 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
         onCancel={() => setDeleteNodeTarget(null)}
       />
 
+      {isMenuSheetPickerOpen && company && selectedBoard && selectedBoardPublicUrl ? (
+        <QrPrintStyleModal
+          title="QR para las mesas"
+          hint="Hoja A4 con 12 QR de la carta para recortar. Elige el estilo."
+          build={(style, scale) => buildMenuSheet({
+            restaurantName: company.name,
+            boardName: selectedBoard.name,
+            qrUrl: withQrMark(selectedBoardPublicUrl, 'carta'),
+            style,
+            scale,
+          })}
+          filename={`qr-mesas-${slugify(selectedBoard.name)}-${slugify(company.slug || company.name)}.pdf`}
+          onClose={() => setIsMenuSheetPickerOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }

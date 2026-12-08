@@ -1,8 +1,8 @@
 /**
  * Carteles A4 para imprimir, iguales para todos los locales (solo cambian el
- * nombre y el código QR):
- * - Puerta o ventana: un QR grande con los colores y el logo de Adelia.
- * - Mesas: 10 tarjetitas con el QR de la carta para recortar.
+ * nombre y el código QR). Hay 3 estilos con los colores de Adelia para elegir:
+ * - Puerta o ventana: un QR grande.
+ * - Mesas: 12 tarjetitas con el QR de la carta para recortar.
  * Se dibujan a 300 ppp y se descargan en PDF.
  */
 const LOGO_URL = '/adelia-logo.png'
@@ -11,21 +11,29 @@ const LOGO_URL = '/adelia-logo.png'
 const PAGE_W = 2480
 const PAGE_H = 3508
 
+export type QrPrintStyle = 'crema' | 'negro' | 'contraste'
+
+export const QR_PRINT_STYLES: { id: QrPrintStyle; label: string }[] = [
+  { id: 'crema', label: 'Crema' },
+  { id: 'negro', label: 'Negro' },
+  { id: 'contraste', label: 'Beige y negro' },
+]
+
 const COLORS = {
   cream: '#faf7f2',
-  text: '#3d3229',
+  beige: '#f0e6d8',
+  sand: '#c4a882',
+  brownLight: '#8b7355',
   muted: '#7a6b5d',
-  brown: '#5c4a3a',
-  accent: '#c2461f',
-  accentInk: '#a63c18',
-  accentLight: '#e2683f',
-  accentDeep: '#b13d18',
-  creamCard: '#fffaf5',
-  amberLight: '#ffd9a3',
+  ink: '#1d1915',
+  white: '#ffffff',
 }
 
 const DISPLAY = "'Cormorant Garamond', Georgia, serif"
 const BODY = "'Inter', system-ui, sans-serif"
+const serif = (px: number) => `700 ${px}px ${DISPLAY}`
+const serifItalic = (px: number) => `italic 700 ${px}px ${DISPLAY}`
+const sans = (weight: number) => (px: number) => `${weight} ${px}px ${BODY}`
 
 async function loadFonts() {
   if (typeof document === 'undefined' || !document.fonts) return
@@ -48,23 +56,26 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-async function qrImage(url: string, size: number, dark: string): Promise<HTMLImageElement> {
+async function qrImage(url: string, size: number, dark: string, light: string): Promise<HTMLImageElement> {
   const { default: QRCode } = await import('qrcode')
   const dataUrl = await QRCode.toDataURL(url, {
     width: size,
     margin: 0,
     errorCorrectionLevel: 'M',
-    color: { dark, light: '#ffffff' },
+    color: { dark, light },
   })
   return loadImage(dataUrl)
 }
 
-function createPage(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+/** Página A4. `scale` < 1 sirve para las vistas previas pequeñas. */
+function createPage(scale = 1): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas')
-  canvas.width = PAGE_W
-  canvas.height = PAGE_H
+  canvas.width = Math.round(PAGE_W * scale)
+  canvas.height = Math.round(PAGE_H * scale)
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('No se pudo crear el cartel.')
+  ctx.scale(scale, scale)
+  ctx.imageSmoothingEnabled = scale < 1
   ctx.textBaseline = 'alphabetic'
   return { canvas, ctx }
 }
@@ -88,7 +99,6 @@ function fitText(
   maxWidth: number,
   size: number,
   font: (px: number) => string,
-  align: CanvasTextAlign = 'center',
 ) {
   let px = size
   ctx.font = font(px)
@@ -96,7 +106,7 @@ function fitText(
     px -= 2
     ctx.font = font(px)
   }
-  ctx.textAlign = align
+  ctx.textAlign = 'center'
   ctx.fillText(text, cx, y)
   return px
 }
@@ -114,16 +124,48 @@ function spacedText(ctx: CanvasRenderingContext2D, text: string, cx: number, y: 
   })
 }
 
-function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, x: number, y: number, size: number) {
+/** Logo redondo con un aro fino del color que toque. */
+function drawLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, cx: number, cy: number, size: number, ring?: string) {
   ctx.save()
   ctx.beginPath()
-  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2)
+  ctx.arc(cx, cy, size / 2, 0, Math.PI * 2)
   ctx.closePath()
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = COLORS.white
   ctx.fill()
   ctx.clip()
-  ctx.drawImage(logo, x, y, size, size)
+  ctx.drawImage(logo, cx - size / 2, cy - size / 2, size, size)
   ctx.restore()
+  if (ring) {
+    ctx.beginPath()
+    ctx.arc(cx, cy, size / 2 + size * 0.04, 0, Math.PI * 2)
+    ctx.strokeStyle = ring
+    ctx.lineWidth = Math.max(2, size * 0.02)
+    ctx.stroke()
+  }
+}
+
+/** Logo pequeño + «Adelia» en una línea, centrados en `cx`. */
+function drawBrandRow(
+  ctx: CanvasRenderingContext2D,
+  logo: HTMLImageElement,
+  cx: number,
+  baseline: number,
+  fontPx: number,
+  color: string,
+) {
+  const logoSize = fontPx * 1.25
+  const gap = fontPx * 0.3
+  ctx.font = serif(fontPx)
+  const width = logoSize + gap + ctx.measureText('Adelia').width
+  const left = cx - width / 2
+  drawLogo(ctx, logo, left + logoSize / 2, baseline - fontPx * 0.32, logoSize)
+  ctx.fillStyle = color
+  ctx.textAlign = 'left'
+  ctx.fillText('Adelia', left + logoSize + gap, baseline)
+}
+
+function shortUrl(url: string) {
+  return url.replace(/^https?:\/\//, '').replace(/\/$/, '')
 }
 
 export interface DoorPosterInput {
@@ -132,84 +174,143 @@ export interface DoorPosterInput {
   qrUrl: string
   /** Dirección que se lee abajo, por si la cámara no funciona. */
   displayUrl: string
+  style?: QrPrintStyle
+  /** Menor que 1 para las vistas previas. */
+  scale?: number
 }
+
+const SLOGAN = 'Escanéame y descúbrenos'
+const SERVICES = 'Carta  ·  Promociones  ·  Horario  ·  Premios'
+const HELP = 'Abre la cámara del móvil y apunta al código'
 
 /** Cartel A4 para la puerta o la ventana. */
 export async function buildDoorPoster(input: DoorPosterInput): Promise<HTMLCanvasElement> {
+  const style = input.style ?? 'crema'
   await loadFonts()
-  const [logo, qr] = await Promise.all([
-    loadImage(LOGO_URL),
-    qrImage(input.qrUrl, 1200, COLORS.text),
-  ])
-  const { canvas, ctx } = createPage()
+  const light = style === 'crema' ? COLORS.cream : COLORS.white
+  const [logo, qr] = await Promise.all([loadImage(LOGO_URL), qrImage(input.qrUrl, 1200, COLORS.ink, light)])
+  const { canvas, ctx } = createPage(input.scale)
   const cx = PAGE_W / 2
+  const name = input.restaurantName.trim()
+  const url = shortUrl(input.displayUrl)
 
-  // Fondo terracota de Adelia, un poco más claro arriba.
-  const bg = ctx.createLinearGradient(0, 0, 0, PAGE_H)
-  bg.addColorStop(0, COLORS.accentLight)
-  bg.addColorStop(1, COLORS.accentDeep)
-  ctx.fillStyle = bg
+  if (style === 'crema') {
+    ctx.fillStyle = COLORS.cream
+    ctx.fillRect(0, 0, PAGE_W, PAGE_H)
+    // Doble marco fino, como una carta de restaurante.
+    ctx.strokeStyle = COLORS.ink
+    ctx.lineWidth = 8
+    ctx.strokeRect(110, 110, PAGE_W - 220, PAGE_H - 220)
+    ctx.lineWidth = 3
+    ctx.strokeRect(146, 146, PAGE_W - 292, PAGE_H - 292)
+
+    drawLogo(ctx, logo, cx, 440, 300, COLORS.ink)
+    ctx.fillStyle = COLORS.ink
+    fitText(ctx, 'Adelia', cx, 760, 1200, 130, serif)
+    ctx.fillStyle = COLORS.brownLight
+    ctx.font = sans(700)(50)
+    spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 905, 14)
+    ctx.fillStyle = COLORS.ink
+    fitText(ctx, SLOGAN, cx, 1110, PAGE_W - 420, 190, serif)
+
+    ctx.fillStyle = COLORS.brownLight
+    fitText(ctx, name, cx, 1290, PAGE_W - 520, 120, serifItalic)
+
+    const qrSize = 1120
+    const qrY = 1400
+    ctx.strokeStyle = COLORS.ink
+    ctx.lineWidth = 5
+    ctx.strokeRect(cx - qrSize / 2 - 60, qrY - 60, qrSize + 120, qrSize + 120)
+    ctx.drawImage(qr, cx - qrSize / 2, qrY, qrSize, qrSize)
+
+    ctx.fillStyle = COLORS.ink
+    fitText(ctx, SERVICES, cx, qrY + qrSize + 230, PAGE_W - 520, 62, sans(600))
+    ctx.fillStyle = COLORS.muted
+    fitText(ctx, HELP, cx, qrY + qrSize + 320, PAGE_W - 520, 44, sans(500))
+    ctx.fillStyle = COLORS.ink
+    fitText(ctx, url, cx, PAGE_H - 260, PAGE_W - 520, 54, sans(600))
+    return canvas
+  }
+
+  if (style === 'negro') {
+    ctx.fillStyle = COLORS.ink
+    ctx.fillRect(0, 0, PAGE_W, PAGE_H)
+    ctx.strokeStyle = COLORS.sand
+    ctx.lineWidth = 4
+    ctx.strokeRect(120, 120, PAGE_W - 240, PAGE_H - 240)
+
+    drawLogo(ctx, logo, cx, 440, 300, COLORS.sand)
+    ctx.fillStyle = COLORS.cream
+    fitText(ctx, 'Adelia', cx, 760, 1200, 130, serif)
+    ctx.fillStyle = COLORS.sand
+    ctx.font = sans(700)(50)
+    spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 905, 14)
+    ctx.fillStyle = COLORS.cream
+    fitText(ctx, SLOGAN, cx, 1110, PAGE_W - 420, 190, serif)
+
+    const cardW = 1420
+    const cardX = cx - cardW / 2
+    const cardY = 1240
+    const cardH = 1720
+    roundRect(ctx, cardX, cardY, cardW, cardH, 60)
+    ctx.fillStyle = COLORS.white
+    ctx.fill()
+    ctx.fillStyle = COLORS.ink
+    fitText(ctx, name, cx, cardY + 190, cardW - 180, 120, serif)
+    const qrSize = 1140
+    const qrY = cardY + 270
+    ctx.drawImage(qr, cx - qrSize / 2, qrY, qrSize, qrSize)
+    ctx.fillStyle = COLORS.brownLight
+    fitText(ctx, SERVICES, cx, qrY + qrSize + 150, cardW - 160, 58, sans(600))
+    ctx.fillStyle = COLORS.muted
+    fitText(ctx, HELP, cx, qrY + qrSize + 235, cardW - 200, 42, sans(500))
+
+    ctx.fillStyle = COLORS.sand
+    fitText(ctx, url, cx, PAGE_H - 270, PAGE_W - 520, 54, sans(600))
+    return canvas
+  }
+
+  // Beige y negro: arriba negro con la marca, abajo beige con la tarjeta blanca.
+  const split = 1380
+  ctx.fillStyle = COLORS.beige
   ctx.fillRect(0, 0, PAGE_W, PAGE_H)
+  ctx.fillStyle = COLORS.ink
+  ctx.fillRect(0, 0, PAGE_W, split)
 
-  // Logo grande en un círculo crema.
-  const logoSize = 440
-  const logoY = 150
+  drawLogo(ctx, logo, cx, 330, 260, COLORS.sand)
+  ctx.fillStyle = COLORS.cream
+  fitText(ctx, 'Adelia', cx, 610, 1200, 120, serif)
+  ctx.fillStyle = COLORS.sand
+  ctx.font = sans(700)(48)
+  spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 745, 14)
+  ctx.fillStyle = COLORS.cream
+  fitText(ctx, SLOGAN, cx, 945, PAGE_W - 360, 190, serif)
+
+  const cardW = 1640
+  const cardX = cx - cardW / 2
+  const cardY = 1100
+  const cardH = 1980
   ctx.save()
-  ctx.shadowColor = 'rgba(80, 24, 8, 0.35)'
-  ctx.shadowBlur = 60
-  ctx.shadowOffsetY = 18
-  ctx.beginPath()
-  ctx.arc(cx, logoY + logoSize / 2, logoSize / 2 + 22, 0, Math.PI * 2)
-  ctx.fillStyle = COLORS.creamCard
-  ctx.fill()
-  ctx.restore()
-  drawLogo(ctx, logo, cx - logoSize / 2, logoY, logoSize)
-
-  ctx.fillStyle = COLORS.creamCard
-  ctx.font = `700 150px ${DISPLAY}`
-  ctx.textAlign = 'center'
-  ctx.fillText('Adelia', cx, logoY + logoSize + 190)
-
-  // Titular.
-  ctx.fillStyle = COLORS.amberLight
-  ctx.font = `700 56px ${BODY}`
-  spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 950, 14)
-  ctx.fillStyle = '#ffffff'
-  fitText(ctx, 'Escanéame y descúbrenos', cx, 1140, PAGE_W - 260, 196, (px) => `700 ${px}px ${DISPLAY}`)
-
-  // Tarjeta crema con el nombre y el QR.
-  const cardX = 210
-  const cardY = 1260
-  const cardW = PAGE_W - cardX * 2
-  const cardH = 1840
-  ctx.save()
-  ctx.shadowColor = 'rgba(80, 24, 8, 0.35)'
-  ctx.shadowBlur = 90
-  ctx.shadowOffsetY = 28
-  roundRect(ctx, cardX, cardY, cardW, cardH, 70)
-  ctx.fillStyle = COLORS.creamCard
+  ctx.shadowColor = 'rgba(29, 25, 21, 0.25)'
+  ctx.shadowBlur = 80
+  ctx.shadowOffsetY = 24
+  roundRect(ctx, cardX, cardY, cardW, cardH, 60)
+  ctx.fillStyle = COLORS.white
   ctx.fill()
   ctx.restore()
 
-  ctx.fillStyle = COLORS.text
-  fitText(ctx, input.restaurantName, cx, cardY + 200, cardW - 200, 150, (px) => `700 ${px}px ${DISPLAY}`)
-
-  const qrSize = 1160
-  const qrY = cardY + 290
-  roundRect(ctx, cx - qrSize / 2 - 40, qrY - 40, qrSize + 80, qrSize + 80, 40)
-  ctx.fillStyle = '#ffffff'
-  ctx.fill()
+  ctx.fillStyle = COLORS.ink
+  fitText(ctx, name, cx, cardY + 210, cardW - 200, 130, serif)
+  const qrSize = 1240
+  const qrY = cardY + 300
   ctx.drawImage(qr, cx - qrSize / 2, qrY, qrSize, qrSize)
-
-  ctx.fillStyle = COLORS.accentInk
-  fitText(ctx, 'Carta  ·  Promociones  ·  Horario  ·  Premios', cx, qrY + qrSize + 170, cardW - 160, 62, (px) => `700 ${px}px ${BODY}`)
+  ctx.fillStyle = COLORS.ink
+  fitText(ctx, SERVICES, cx, qrY + qrSize + 170, cardW - 180, 62, sans(600))
   ctx.fillStyle = COLORS.muted
-  fitText(ctx, 'Abre la cámara del móvil y apunta al código', cx, qrY + qrSize + 260, cardW - 200, 46, (px) => `500 ${px}px ${BODY}`)
+  fitText(ctx, HELP, cx, qrY + qrSize + 260, cardW - 220, 44, sans(500))
 
-  // Dirección escrita, por si la cámara no funciona.
-  ctx.fillStyle = COLORS.creamCard
-  fitText(ctx, input.displayUrl.replace(/^https?:\/\//, ''), cx, PAGE_H - 200, PAGE_W - 300, 60, (px) => `600 ${px}px ${BODY}`)
-
+  ctx.fillStyle = COLORS.ink
+  fitText(ctx, url, cx, PAGE_H - 230, PAGE_W - 400, 56, sans(600))
   return canvas
 }
 
@@ -218,27 +319,29 @@ export interface MenuSheetInput {
   /** Nombre de la carta («Carta», «Bebidas»…). */
   boardName: string
   qrUrl: string
+  style?: QrPrintStyle
+  scale?: number
 }
 
-/** Hoja A4 con 10 tarjetitas del QR de la carta, para recortar y poner en las mesas. */
+/** Hoja A4 con 12 tarjetitas del QR de la carta, para recortar y poner en las mesas. */
 export async function buildMenuSheet(input: MenuSheetInput): Promise<HTMLCanvasElement> {
+  const style = input.style ?? 'crema'
   await loadFonts()
-  const [logo, qr] = await Promise.all([
-    loadImage(LOGO_URL),
-    qrImage(input.qrUrl, 560, COLORS.text),
-  ])
-  const { canvas, ctx } = createPage()
+  const light = style === 'crema' ? COLORS.cream : COLORS.white
+  const [logo, qr] = await Promise.all([loadImage(LOGO_URL), qrImage(input.qrUrl, 520, COLORS.ink, light)])
+  const { canvas, ctx } = createPage(input.scale)
 
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = COLORS.white
   ctx.fillRect(0, 0, PAGE_W, PAGE_H)
 
-  const cols = 2
-  const rows = 5
+  const cols = 3
+  const rows = 4
   const tileW = PAGE_W / cols
   const tileH = PAGE_H / rows
-  const inset = 44
+  const inset = 30
   const board = input.boardName.trim()
-  const showBoard = board && !/^carta$/i.test(board)
+  const subtitle = board && !/^carta$/i.test(board) ? board : 'Promos y premios en Adelia'
+  const name = input.restaurantName.trim()
 
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
@@ -246,50 +349,65 @@ export async function buildMenuSheet(input: MenuSheetInput): Promise<HTMLCanvasE
       const y = row * tileH + inset
       const w = tileW - inset * 2
       const h = tileH - inset * 2
+      const cx = x + w / 2
+      const textW = w - 80
 
-      roundRect(ctx, x, y, w, h, 40)
-      const tileBg = ctx.createLinearGradient(x, y, x, y + h)
-      tileBg.addColorStop(0, COLORS.accentLight)
-      tileBg.addColorStop(1, COLORS.accentDeep)
-      ctx.fillStyle = tileBg
-      ctx.fill()
+      const qrSize = 410
+      const boxPad = 24
+      const boxY = y + 222
+      let titleColor: string = COLORS.ink
+      let brandColor: string = COLORS.ink
+      let nameColor: string = COLORS.ink
+      let subColor: string = COLORS.muted
 
-      // QR en un cuadro blanco a la izquierda.
-      const box = h - 80
-      const boxX = x + 40
-      const boxY = y + 40
-      roundRect(ctx, boxX, boxY, box, box, 28)
-      ctx.fillStyle = '#ffffff'
-      ctx.fill()
-      const qrSize = box - 56
-      ctx.drawImage(qr, boxX + 28, boxY + 28, qrSize, qrSize)
-
-      // Textos a la derecha.
-      const textX = boxX + box + 50
-      const textW = x + w - 40 - textX
-      const textCx = textX + textW / 2
-
-      const logoSize = 70
-      ctx.font = `700 54px ${DISPLAY}`
-      const brandW = logoSize + 18 + ctx.measureText('Adelia').width
-      drawLogo(ctx, logo, textCx - brandW / 2, y + 52, logoSize)
-      ctx.fillStyle = COLORS.creamCard
-      ctx.textAlign = 'left'
-      ctx.fillText('Adelia', textCx - brandW / 2 + logoSize + 18, y + 52 + logoSize / 2 + 18)
-
-      ctx.fillStyle = '#ffffff'
-      fitText(ctx, 'Mira nuestra', textCx, y + 230, textW, 76, (px) => `italic 700 ${px}px ${DISPLAY}`)
-      fitText(ctx, 'carta', textCx, y + 310, textW, 92, (px) => `italic 700 ${px}px ${DISPLAY}`)
-
-      ctx.fillStyle = COLORS.amberLight
-      fitText(ctx, input.restaurantName, textCx, y + 396, textW, 44, (px) => `700 ${px}px ${BODY}`)
-      if (showBoard) {
-        ctx.fillStyle = COLORS.creamCard
-        fitText(ctx, board, textCx, y + 448, textW, 34, (px) => `500 ${px}px ${BODY}`)
+      if (style === 'crema') {
+        roundRect(ctx, x, y, w, h, 28)
+        ctx.fillStyle = COLORS.cream
+        ctx.fill()
+        ctx.strokeStyle = COLORS.ink
+        ctx.lineWidth = 4
+        ctx.stroke()
+        roundRect(ctx, x + 18, y + 18, w - 36, h - 36, 16)
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+      } else if (style === 'negro') {
+        roundRect(ctx, x, y, w, h, 28)
+        ctx.fillStyle = COLORS.ink
+        ctx.fill()
+        roundRect(ctx, cx - qrSize / 2 - boxPad, boxY, qrSize + boxPad * 2, qrSize + boxPad * 2, 22)
+        ctx.fillStyle = COLORS.white
+        ctx.fill()
+        titleColor = COLORS.cream
+        brandColor = COLORS.cream
+        nameColor = COLORS.cream
+        subColor = COLORS.sand
+      } else {
+        ctx.save()
+        roundRect(ctx, x, y, w, h, 28)
+        ctx.clip()
+        ctx.fillStyle = COLORS.beige
+        ctx.fillRect(x, y, w, h)
+        ctx.fillStyle = COLORS.ink
+        ctx.fillRect(x, y, w, 300)
+        ctx.restore()
+        roundRect(ctx, cx - qrSize / 2 - boxPad, boxY, qrSize + boxPad * 2, qrSize + boxPad * 2, 22)
+        ctx.fillStyle = COLORS.white
+        ctx.fill()
+        titleColor = COLORS.cream
+        brandColor = COLORS.sand
+        subColor = COLORS.brownLight
       }
 
-      ctx.fillStyle = COLORS.creamCard
-      fitText(ctx, 'Promos y premios en Adelia', textCx, y + h - 46, textW, 32, (px) => `500 ${px}px ${BODY}`)
+      drawBrandRow(ctx, logo, cx, y + 92, 44, brandColor)
+      ctx.fillStyle = titleColor
+      fitText(ctx, 'Mira nuestra carta', cx, y + 186, textW, 74, serifItalic)
+
+      ctx.drawImage(qr, cx - qrSize / 2, boxY + boxPad, qrSize, qrSize)
+
+      ctx.fillStyle = nameColor
+      fitText(ctx, name, cx, y + h - 82, textW, 42, sans(700))
+      ctx.fillStyle = subColor
+      fitText(ctx, subtitle, cx, y + h - 36, textW, 28, sans(500))
     }
   }
 

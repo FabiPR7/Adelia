@@ -85,7 +85,8 @@ import {
   validateReservationDepositSettings,
 } from '../../utils/companyValidation'
 import { buildBrandedQrDataUrl } from '../../utils/bookingQr'
-import { buildDoorPoster, canvasToA4Pdf, downloadBlob } from '../../utils/qrPrintSheets'
+import { buildDoorPoster } from '../../utils/qrPrintSheets'
+import QrPrintStyleModal from '../../components/QrPrintStyleModal'
 import {
   Check,
   Copy,
@@ -450,7 +451,7 @@ const CompanySettings = forwardRef(function CompanySettings(
   const [removeMapConfirm, setRemoveMapConfirm] = useState<{ removedName: string; fallbackName: string } | null>(null)
   const [linkCopied, setLinkCopied] = useState(false)
   const clientLinkInputRef = useRef<HTMLInputElement>(null)
-  const [isDownloadingQr, setIsDownloadingQr] = useState(false)
+  const [isPosterPickerOpen, setIsPosterPickerOpen] = useState(false)
   const [timeSlotMinutesInput, setTimeSlotMinutesInput] = useState('')
   const [visibilitySaving, setVisibilitySaving] = useState(false)
   const [deactivateDialogOpen, setDeactivateDialogOpen] = useState(false)
@@ -1273,29 +1274,6 @@ const CompanySettings = forwardRef(function CompanySettings(
   }))
   const averageSeats = tables.length ? totalSeats / tables.length : 0
 
-  const handleDownloadClientQr = async () => {
-    if (!company) {
-      return
-    }
-
-    setIsDownloadingQr(true)
-    setError(null)
-
-    try {
-      // Cartel A4 para la puerta, igual para todos: solo cambian el nombre y el QR.
-      const poster = await buildDoorPoster({
-        restaurantName: form?.name.trim() || company.name,
-        qrUrl: withQrMark(clientBookingUrl, 'reservas'),
-        displayUrl: clientBookingUrl,
-      })
-      downloadBlob(await canvasToA4Pdf(poster), `cartel-puerta-${slugify(company.slug || company.name)}.pdf`)
-    } catch {
-      setError('No se pudo generar el cartel.')
-    } finally {
-      setIsDownloadingQr(false)
-    }
-  }
-
   return (
     <div className={styles.form}>
       {(error || success) && (
@@ -1522,11 +1500,11 @@ const CompanySettings = forwardRef(function CompanySettings(
                 <button
                   type="button"
                   className={styles.shareAction}
-                  onClick={() => void handleDownloadClientQr()}
-                  disabled={isDownloadingQr}
+                  onClick={() => setIsPosterPickerOpen(true)}
+                  disabled={!company}
                 >
                   <Download size={15} aria-hidden="true" />
-                  {isDownloadingQr ? 'Generando…' : 'Cartel A4 para la puerta'}
+                  Cartel A4 para la puerta
                 </button>
               </div>
             </div>
@@ -1543,6 +1521,22 @@ const CompanySettings = forwardRef(function CompanySettings(
             </div>
           </div>
         </div>
+
+        {isPosterPickerOpen && company ? (
+          <QrPrintStyleModal
+            title="Cartel A4 para la puerta"
+            hint="Elige el estilo que más te guste y descárgalo para imprimir."
+            build={(style, scale) => buildDoorPoster({
+              restaurantName: form?.name.trim() || company.name,
+              qrUrl: withQrMark(clientBookingUrl, 'reservas'),
+              displayUrl: clientBookingUrl,
+              style,
+              scale,
+            })}
+            filename={`cartel-puerta-${slugify(company.slug || company.name)}.pdf`}
+            onClose={() => setIsPosterPickerOpen(false)}
+          />
+        ) : null}
 
         {renderSectionSave('contact', 'Guardar contacto', handleSaveContact)}
       </section>
