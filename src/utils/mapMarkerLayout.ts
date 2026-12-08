@@ -68,3 +68,30 @@ export function countPromotionsByCompany(promotions: Array<{ companyId: string }
 
   return counts
 }
+
+/**
+ * Junta los puntos que en pantalla quedan a menos de `radiusPx` del primero de
+ * su grupo. Se recorre en el orden recibido, así el más importante (el primero)
+ * es el que «atrae» a los de alrededor. Devuelve los índices de cada grupo.
+ */
+export function clusterScreenPoints(points: ScreenPoint[], radiusPx: number): number[][] {
+  const assigned = new Array<boolean>(points.length).fill(false)
+  const groups: number[][] = []
+
+  points.forEach((point, index) => {
+    if (assigned[index]) {
+      return
+    }
+    assigned[index] = true
+    const group = [index]
+    for (let other = index + 1; other < points.length; other += 1) {
+      if (!assigned[other] && Math.hypot(point.x - points[other].x, point.y - points[other].y) < radiusPx) {
+        assigned[other] = true
+        group.push(other)
+      }
+    }
+    groups.push(group)
+  })
+
+  return groups
+}

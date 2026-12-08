@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
+import { X } from 'lucide-react'
 import { addCleanBaseMap } from '../utils/cleanBaseMap'
 import { densestClusterPoints } from '../utils/geo'
 import { adelinaCoinUrl } from '../constants/adelina'
@@ -14,41 +15,37 @@ import {
   restaurantsForDiscoveryMap,
   type PublicDiscoveryRestaurant,
 } from '../utils/publicDiscovery'
-import {
-  MAP_MARKER_DIMENSIONS,
-  markerSizeForGap,
-  nearestNeighborDistances,
-  promoTierForCount,
-  type MapMarkerSize,
-  type MapPromoTier,
-} from '../utils/mapMarkerLayout'
+import { clusterScreenPoints } from '../utils/mapMarkerLayout'
+import { cardHoursCaption, type CardHoursTone } from '../utils/openingHoursFilter'
+import { cardFrameFor, frameRarity, type FrameRarity } from '../data/cardFrames'
 import styles from './NearbyRestaurantsMap.module.css'
-import frameStyles from './cardFrames.module.css'
-import { cardFrameFor } from '../data/cardFrames'
 import 'leaflet/dist/leaflet.css'
 
-const SIZE_CLASS: Record<MapMarkerSize, string> = {
-  large: '',
-  medium: styles.sizeMedium,
-  small: styles.sizeSmall,
+type MapRestaurant = PublicDiscoveryRestaurant & { distanceKm?: number }
+
+/** Tamaño del pin redondo (todos iguales). */
+const PIN_SIZE = 44
+/** Pines a menos de esto en pantalla se juntan en una burbuja con número. */
+const CLUSTER_RADIUS_PX = 50
+/** Con este zoom ya no se agrupa: se ven todos aunque se toquen. */
+const NO_CLUSTER_ZOOM = 17
+
+/** Color del borde fino según la rareza del marco que lleva el local. */
+const FRAME_RING: Record<FrameRarity, string> = {
+  common: '#b8875a',
+  rare: '#5b8fd6',
+  epic: '#9b5de5',
+  legendary: '#e0a81e',
 }
 
-const PROMO_CLASS: Record<MapPromoTier, string> = {
-  0: '',
-  1: styles.promoTier1,
-  2: styles.promoTier2,
-  3: styles.promoTier3,
-}
-
-interface PlacedMarker {
-  marker: L.Marker
-  restaurant: PublicDiscoveryRestaurant & { distanceKm?: number }
-  selected: boolean
-  featured: boolean
+const TONE_CLASS: Record<CardHoursTone, string> = {
+  open: styles.toneOpen,
+  soon: styles.toneSoon,
+  closed: styles.toneClosed,
 }
 
 /** Icono «utensils-crossed» de lucide, en texto porque los marcadores de Leaflet son HTML. */
-const UTENSILS_ICON_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8"/><path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7"/><path d="m2.1 21.8 6.4-6.3"/><path d="m19 5-7 7"/></svg>'
+const UTENSILS_ICON_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8"/><path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7"/><path d="m2.1 21.8 6.4-6.3"/><path d="m19 5-7 7"/></svg>'
 
 interface NearbyRestaurantsMapProps {
   restaurants: PublicDiscoveryRestaurant[]
@@ -56,10 +53,11 @@ interface NearbyRestaurantsMapProps {
   homeCoords: GeoCoordinates | null
   locating: boolean
   locationError: string | null
+  /** Local resaltado (por ejemplo, el de la ficha abierta). */
   selectedSlug?: string | null
   /** Solo el mapa: quien lo usa pone su propia cabecera y controles. */
   bare?: boolean
-  /** Promociones activas por id de restaurante: cuantas más, más destaca en el mapa. */
+  /** Promociones activas por id de restaurante: se ven como un número en el pin. */
   promoCounts?: Record<string, number>
   onRequestGps: () => void
   onOpenRestaurant: (restaurant: PublicDiscoveryRestaurant) => void
@@ -73,6 +71,17 @@ function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;')
 }
 
+function photoFor(restaurant: PublicDiscoveryRestaurant): string {
+  return restaurant.photoUrl.trim()
+    ? optimizeCloudinaryUrl(restaurant.photoUrl, CLOUDINARY_DISPLAY.photoThumb)
+    : ''
+}
+
+function frameRingFor(restaurant: PublicDiscoveryRestaurant): string | null {
+  const frame = cardFrameFor(restaurant)
+  return frame === 'none' ? null : FRAME_RING[frameRarity(frame)]
+}
+
 function createYouIcon(): L.DivIcon {
   return L.divIcon({
     className: styles.youMarker,
@@ -82,55 +91,35 @@ function createYouIcon(): L.DivIcon {
   })
 }
 
-function createRestaurantCardIcon(
-  restaurant: PublicDiscoveryRestaurant & { distanceKm?: number },
-  variant: 'default' | 'featured' | 'selected',
-  size: MapMarkerSize,
-  promoCount: number,
-): L.DivIcon {
-  const promoTier = promoTierForCount(promoCount)
-  // Marco de Compite (bronce, plata, oro, diamante o campeón), igual que en Explorar.
-  const frame = cardFrameFor(restaurant)
-  const frameClass = frame !== 'none' ? ` ${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''
-  const dimensions = MAP_MARKER_DIMENSIONS[size]
-  const promoBadgeHtml = promoTier >= 2
-    ? `<span class="${styles.promoBadge}" title="${promoCount} promociones">${promoCount}</span>`
-    : ''
-  const photo = restaurant.photoUrl.trim()
-    ? optimizeCloudinaryUrl(restaurant.photoUrl, CLOUDINARY_DISPLAY.photoThumb)
-    : ''
-  const name = escapeHtml(restaurant.name)
-  const rating = formatDiscoveryRatingBadge(restaurant)
+function createPinIcon(restaurant: MapRestaurant, active: boolean, promoCount: number): L.DivIcon {
+  const photo = photoFor(restaurant)
+  const ring = frameRingFor(restaurant)
+  const hours = cardHoursCaption(restaurant.schedule)
   const photoHtml = photo
-    ? `<img class="${styles.cardPhotoImg}" src="${escapeHtml(photo)}" alt="" draggable="false" />`
-    : `<span class="${styles.cardFallback}">${UTENSILS_ICON_SVG}</span>`
-  const ratingHtml = rating
-    ? `<span class="${styles.cardRating}"><img class="${styles.cardCoin}" src="${adelinaCoinUrl}" alt="" draggable="false" /><b>${escapeHtml(rating)}</b></span>`
+    ? `<img src="${escapeHtml(photo)}" alt="" draggable="false" />`
+    : `<span class="${styles.pinFallback}">${UTENSILS_ICON_SVG}</span>`
+  const dotHtml = hours
+    ? `<span class="${styles.pinStatus} ${TONE_CLASS[hours.tone]}" aria-hidden="true"></span>`
+    : ''
+  const promoHtml = promoCount > 0
+    ? `<span class="${styles.pinPromo}" title="${promoCount} ${promoCount === 1 ? 'promoción' : 'promociones'}">${promoCount}</span>`
     : ''
 
   return L.divIcon({
-    className: [
-      styles.restaurantCard,
-      SIZE_CLASS[size],
-      PROMO_CLASS[promoTier],
-      variant === 'selected' ? styles.restaurantCardSelected : '',
-    ].filter(Boolean).join(' '),
-    html: `
-      <article class="${styles.cardInner}">
-        ${promoBadgeHtml}
-        <div class="${styles.cardStack}${frameClass}">
-          <div class="${styles.cardPhoto}">
-            ${photoHtml}
-            <span class="${styles.cardName}">${name}</span>
-            ${ratingHtml}
-            ${typeof restaurant.distanceKm === 'number' ? `<span class="${styles.cardDistance}">${escapeHtml(formatDistanceKm(restaurant.distanceKm))}</span>` : ''}
-          </div>
-        </div>
-        <span class="${styles.cardPointer}" aria-hidden="true"></span>
-      </article>
-    `,
-    iconSize: dimensions.size,
-    iconAnchor: dimensions.anchor,
+    className: [styles.pin, active ? styles.pinActive : ''].filter(Boolean).join(' '),
+    html: `<span class="${styles.pinPhoto}"${ring ? ` style="--pin-ring:${ring}"` : ''} data-framed="${ring ? 'true' : 'false'}">${photoHtml}</span>${dotHtml}${promoHtml}`,
+    iconSize: [PIN_SIZE, PIN_SIZE],
+    iconAnchor: [PIN_SIZE / 2, PIN_SIZE / 2],
+  })
+}
+
+function createClusterIcon(count: number): L.DivIcon {
+  const size = count >= 10 ? 52 : 46
+  return L.divIcon({
+    className: styles.cluster,
+    html: `<span class="${styles.clusterBubble}">${count}</span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
   })
 }
 
@@ -148,15 +137,11 @@ function NearbyRestaurantsMap({
 }: NearbyRestaurantsMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
-  const layerGroupRef = useRef<L.LayerGroup | null>(null)
-  const onOpenRef = useRef(onOpenRestaurant)
-  const restaurantsRef = useRef(restaurants)
+  const baseLayerRef = useRef<L.LayerGroup | null>(null)
+  const pinLayerRef = useRef<L.LayerGroup | null>(null)
   const lastFitKeyRef = useRef('')
-  const placedMarkersRef = useRef<PlacedMarker[]>([])
-  const restyleMarkersRef = useRef<() => void>(() => {})
-
-  onOpenRef.current = onOpenRestaurant
-  restaurantsRef.current = restaurants
+  const redrawPinsRef = useRef<() => void>(() => {})
+  const [activeSlug, setActiveSlug] = useState<string | null>(null)
 
   const origin = userCoords ?? homeCoords
   const originKind = userCoords ? 'gps' : homeCoords ? 'home' : null
@@ -165,6 +150,15 @@ function NearbyRestaurantsMap({
     () => restaurantsForDiscoveryMap(restaurants, origin),
     [origin, restaurants],
   )
+
+  const active = activeSlug ? nearby.find((item) => item.slug === activeSlug) ?? null : null
+
+  // Si el local de la tarjeta deja de estar en el mapa (por un filtro), se cierra.
+  useEffect(() => {
+    if (activeSlug && !nearby.some((item) => item.slug === activeSlug)) {
+      setActiveSlug(null)
+    }
+  }, [activeSlug, nearby])
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) {
@@ -181,14 +175,17 @@ function NearbyRestaurantsMap({
     })
     map.on('click focus', () => map.scrollWheelZoom.enable())
     map.on('mouseout blur', () => map.scrollWheelZoom.disable())
+    // Tocar el fondo del mapa cierra la tarjeta.
+    map.on('click', () => setActiveSlug(null))
 
     // Mapa limpio: solo nuestros restaurantes, sin tiendas ni negocios.
     const redrawBaseMap = addCleanBaseMap(map)
 
-    layerGroupRef.current = L.layerGroup().addTo(map)
+    baseLayerRef.current = L.layerGroup().addTo(map)
+    pinLayerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
-    // Al cambiar el zoom cambia la separación en pantalla: se recalcula el tamaño de cada tarjeta.
-    map.on('zoomend', () => restyleMarkersRef.current())
+    // Al cambiar el zoom cambia lo que se pisa: se vuelven a agrupar los pines.
+    map.on('zoomend', () => redrawPinsRef.current())
 
     // También el dibujo del mapa (si no, puede quedarse en gris como pasaba en «Perfil»).
     const resize = window.setTimeout(redrawBaseMap, 80)
@@ -197,18 +194,20 @@ function NearbyRestaurantsMap({
       window.clearTimeout(resize)
       map.remove()
       mapRef.current = null
-      layerGroupRef.current = null
+      baseLayerRef.current = null
+      pinLayerRef.current = null
     }
   }, [])
 
+  // Tu posición y el encuadre: solo cuando cambian los locales o tu zona.
   useEffect(() => {
     const map = mapRef.current
-    const layerGroup = layerGroupRef.current
-    if (!map || !layerGroup) {
+    const baseLayer = baseLayerRef.current
+    if (!map || !baseLayer) {
       return
     }
 
-    layerGroup.clearLayers()
+    baseLayer.clearLayers()
 
     if (!origin && nearby.length === 0) {
       lastFitKeyRef.current = ''
@@ -220,15 +219,14 @@ function NearbyRestaurantsMap({
     }
 
     if (origin) {
-      const youMarker = L.marker([origin.lat, origin.lng], {
+      L.marker([origin.lat, origin.lng], {
         icon: createYouIcon(),
         interactive: false,
         zIndexOffset: 1200,
       }).bindTooltip(originKind === 'gps' ? 'Estás aquí' : 'Tu zona', {
         direction: 'top',
         offset: [0, -10],
-      })
-      layerGroup.addLayer(youMarker)
+      }).addTo(baseLayer)
 
       L.circle([origin.lat, origin.lng], {
         radius: 900,
@@ -237,83 +235,20 @@ function NearbyRestaurantsMap({
         opacity: 0.35,
         fillColor: '#2563eb',
         fillOpacity: 0.08,
-      }).addTo(layerGroup)
+        interactive: false,
+      }).addTo(baseLayer)
     }
 
-    const points: L.LatLngExpression[] = origin ? [[origin.lat, origin.lng]] : []
-    const placed: PlacedMarker[] = []
-
-    nearby.forEach((restaurant, index) => {
-      const selected = restaurant.slug === selectedSlug
-      const featured = index < 3
-      const promoCount = promoCounts?.[restaurant.id] ?? 0
-      const marker = L.marker(
-        [restaurant.latitude as number, restaurant.longitude as number],
-        {
-          icon: createRestaurantCardIcon(
-            restaurant,
-            selected ? 'selected' : featured ? 'featured' : 'default',
-            'large',
-            promoCount,
-          ),
-          riseOnHover: true,
-          // Los que tienen más promociones quedan por encima de los demás.
-          zIndexOffset: selected ? 900 : 220 + promoTierForCount(promoCount) * 120 + (featured ? 40 : 0),
-        },
-      )
-
-      marker.on('click', () => {
-        const current = restaurantsRef.current.find((item) => item.slug === restaurant.slug)
-        if (current) {
-          onOpenRef.current(current)
-        }
-      })
-      layerGroup.addLayer(marker)
-      placed.push({ marker, restaurant, selected, featured })
-      points.push([restaurant.latitude as number, restaurant.longitude as number])
-    })
-
-    placedMarkersRef.current = placed
-    restyleMarkersRef.current = () => {
-      const current = placedMarkersRef.current
-      if (current.length === 0) {
-        return
-      }
-
-      const gaps = nearestNeighborDistances(
-        current.map(({ marker }) => map.latLngToContainerPoint(marker.getLatLng())),
-      )
-
-      current.forEach(({ marker, restaurant, selected, featured }, index) => {
-        const size = selected ? 'large' : markerSizeForGap(gaps[index])
-        marker.setIcon(
-          createRestaurantCardIcon(
-            restaurant,
-            selected ? 'selected' : featured ? 'featured' : 'default',
-            size,
-            promoCounts?.[restaurant.id] ?? 0,
-          ),
-        )
-        marker.unbindTooltip()
-        if (size === 'small') {
-          marker.bindTooltip(restaurant.name, {
-            direction: 'top',
-            offset: [0, -MAP_MARKER_DIMENSIONS.small.size[1]],
-          })
-        }
-      })
-    }
-    restyleMarkersRef.current()
+    const points: L.LatLngTuple[] = origin ? [[origin.lat, origin.lng]] : []
+    nearby.forEach((item) => points.push([item.latitude as number, item.longitude as number]))
 
     const fitKey = `${origin ? `${origin.lat},${origin.lng}` : 'no-origin'}|${nearby.map((item) => item.slug).join(',')}`
     const shouldFit = lastFitKeyRef.current !== fitKey
 
     const frameTimer = window.setTimeout(() => {
       map.invalidateSize()
-      if (!shouldFit) {
-        return
-      }
-      if (points.length === 0) {
+      if (!shouldFit || points.length === 0) {
+        redrawPinsRef.current()
         return
       }
       // Se marca al encuadrar, no antes: si el efecto se repite y cancela
@@ -335,15 +270,83 @@ function NearbyRestaurantsMap({
         return
       }
       map.fitBounds(L.latLngBounds(fitPoints), {
-        paddingTopLeft: [20, 72],
-        paddingBottomRight: [20, 28],
+        padding: [36, 36],
         maxZoom: 15,
         animate: true,
       })
     }, 80)
 
     return () => window.clearTimeout(frameTimer)
-  }, [nearby, origin, originKind, selectedSlug, promoCounts])
+  }, [nearby, origin, originKind])
+
+  // Pines y burbujas: se rehacen al cambiar el zoom, los locales o el elegido.
+  useEffect(() => {
+    const map = mapRef.current
+    const pinLayer = pinLayerRef.current
+    if (!map || !pinLayer) {
+      return
+    }
+
+    redrawPinsRef.current = () => {
+      pinLayer.clearLayers()
+      if (nearby.length === 0) {
+        return
+      }
+
+      // El elegido y el resaltado nunca se meten en una burbuja.
+      const loose = nearby.filter((item) => item.slug !== activeSlug && item.slug !== selectedSlug)
+      const radius = map.getZoom() >= NO_CLUSTER_ZOOM ? 0 : CLUSTER_RADIUS_PX
+      const groups = clusterScreenPoints(
+        loose.map((item) => map.latLngToLayerPoint([item.latitude as number, item.longitude as number])),
+        radius,
+      )
+
+      const addPin = (item: MapRestaurant, highlighted: boolean) => {
+        const marker = L.marker([item.latitude as number, item.longitude as number], {
+          icon: createPinIcon(item, highlighted, promoCounts?.[item.id] ?? 0),
+          riseOnHover: true,
+          title: item.name,
+          zIndexOffset: highlighted ? 1000 : 200,
+        })
+        marker.on('click', (event) => {
+          L.DomEvent.stopPropagation(event)
+          setActiveSlug(item.slug)
+        })
+        pinLayer.addLayer(marker)
+      }
+
+      groups.forEach((group) => {
+        if (group.length === 1) {
+          addPin(loose[group[0]], false)
+          return
+        }
+        const members = group.map((index) => loose[index])
+        const bounds = L.latLngBounds(
+          members.map((item) => [item.latitude as number, item.longitude as number] as L.LatLngTuple),
+        )
+        const marker = L.marker(bounds.getCenter(), {
+          icon: createClusterIcon(members.length),
+          title: `${members.length} locales`,
+          zIndexOffset: 400,
+        })
+        marker.on('click', (event) => {
+          L.DomEvent.stopPropagation(event)
+          // Acercar hasta que se separen (o al zoom donde ya no se agrupa).
+          map.fitBounds(bounds, { padding: [60, 60], maxZoom: NO_CLUSTER_ZOOM, animate: true })
+        })
+        pinLayer.addLayer(marker)
+      })
+
+      for (const slug of [selectedSlug, activeSlug]) {
+        const item = slug ? nearby.find((entry) => entry.slug === slug) : null
+        if (item) {
+          addPin(item, true)
+        }
+      }
+    }
+
+    redrawPinsRef.current()
+  }, [nearby, activeSlug, selectedSlug, promoCounts])
 
   const hasOrigin = Boolean(origin)
   const subtitle = nearby.length === 0
@@ -356,6 +359,10 @@ function NearbyRestaurantsMap({
         : `${nearby.length} ${nearby.length === 1 ? 'local' : 'locales'} cerca de tu zona.`
       : `${nearby.length} ${nearby.length === 1 ? 'local' : 'locales'} en el mapa.`
 
+  const activeHours = active ? cardHoursCaption(active.schedule) : null
+  const activeRating = active ? formatDiscoveryRatingBadge(active) : ''
+  const activePhoto = active ? photoFor(active) : ''
+
   const mapCard = (
     <div className={`${styles.mapCard} ${bare ? styles.mapCardFill : ''}`}>
       <div
@@ -363,6 +370,46 @@ function NearbyRestaurantsMap({
         className={`${styles.map} ${bare ? styles.mapFill : ''}`}
         aria-label="Mapa con tu ubicación y restaurantes cercanos"
       />
+
+      {active ? (
+        <div className={styles.sheet} role="dialog" aria-label={active.name}>
+          <div className={styles.sheetPhoto}>
+            {activePhoto ? (
+              <img src={activePhoto} alt="" draggable={false} />
+            ) : (
+              <span className={styles.pinFallback} dangerouslySetInnerHTML={{ __html: UTENSILS_ICON_SVG }} />
+            )}
+          </div>
+          <div className={styles.sheetBody}>
+            <p className={styles.sheetName}>{active.name}</p>
+            <p className={styles.sheetMeta}>
+              {activeRating ? (
+                <span className={styles.sheetRating}>
+                  <img src={adelinaCoinUrl} alt="" draggable={false} />
+                  {activeRating}
+                </span>
+              ) : null}
+              {activeHours ? (
+                <span className={`${styles.sheetStatus} ${TONE_CLASS[activeHours.tone]}`}>{activeHours.text}</span>
+              ) : null}
+              {typeof active.distanceKm === 'number' ? (
+                <span>{formatDistanceKm(active.distanceKm)}</span>
+              ) : null}
+            </p>
+          </div>
+          <button type="button" className={styles.sheetOpen} onClick={() => onOpenRestaurant(active)}>
+            Ver local
+          </button>
+          <button
+            type="button"
+            className={styles.sheetClose}
+            onClick={() => setActiveSlug(null)}
+            aria-label="Cerrar"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
 
       {!bare && !hasOrigin && nearby.length === 0 ? (
         <div className={styles.overlay}>

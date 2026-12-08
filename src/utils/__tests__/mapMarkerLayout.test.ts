@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clusterScreenPoints,
   countPromotionsByCompany,
   markerSizeForGap,
   nearestNeighborDistances,
@@ -44,5 +45,25 @@ describe('countPromotionsByCompany', () => {
     expect(
       countPromotionsByCompany([{ companyId: 'a' }, { companyId: 'b' }, { companyId: 'a' }]),
     ).toEqual({ a: 2, b: 1 })
+  })
+})
+
+describe('clusterScreenPoints', () => {
+  it('groups points that would overlap and leaves the rest alone', () => {
+    const groups = clusterScreenPoints(
+      [
+        { x: 0, y: 0 },
+        { x: 20, y: 10 },
+        { x: 200, y: 0 },
+        { x: 30, y: -20 },
+      ],
+      50,
+    )
+
+    expect(groups).toEqual([[0, 1, 3], [2]])
+  })
+
+  it('keeps every point alone when the radius is zero', () => {
+    expect(clusterScreenPoints([{ x: 0, y: 0 }, { x: 0, y: 0 }], 0)).toEqual([[0], [1]])
   })
 })
