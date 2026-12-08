@@ -16,8 +16,7 @@ Revisión punto por punto de seguridad, arquitectura, base de datos y rendimient
 - ✅ Rutas públicas a propósito (catálogo, buscador, ficha, reservar sin cuenta,
   cancelar con su código, ciudades, mapas). Las que escriben llevan captcha y límite.
 - ✅ Correos de reserva (`/api/reservations/:id/...`): comprueban permisos dentro.
-- ✅ Webhooks de pago: Stripe valida la firma (`constructEvent`) y Lemon Squeezy con
-  HMAC y comparación segura (`timingSafeEqual`).
+- ✅ Webhooks de pago: Stripe valida la firma (`constructEvent`).
 
 ### 1.2 Inyecciones y datos de entrada
 - ✅ No hay SQL: la base de datos es Firestore, sin consultas de texto que inyectar.

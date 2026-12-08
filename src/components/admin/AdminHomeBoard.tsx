@@ -273,11 +273,6 @@ function AdminHomeBoard({ onOpenCompany, onNavigate }: AdminHomeBoardProps) {
               </li>
             ))}
           </ul>
-          {totals.subscriptionsPending > 0 ? (
-            <p className={`${styles.notice} ${styles.noticeInfo}`} style={{ marginTop: '0.8rem' }}>
-              {totals.subscriptionsPending} pago(s) de Lemon esperando a que el local se registre.
-            </p>
-          ) : null}
         </section>
       </div>
 

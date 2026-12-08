@@ -66,12 +66,6 @@ export interface RemotePlan {
   caps: Record<string, RemoteCapValue>
 }
 
-export interface RemoteBilling {
-  checkoutUrl: string | null
-  storeId: string | null
-  variants: Record<string, { plan: 'basic' | 'premium'; period: 'monthly' | 'annual' }> | null
-}
-
 export interface RemoteCompanyLevel {
   level: number
   title: string
@@ -106,7 +100,6 @@ export interface RemoteCatalog {
   rewards: RemoteRewards
   penalties: RemotePenalties
   plans: Map<string, RemotePlan> | null
-  billing: RemoteBilling
   companyLevels: RemoteCompanyLevel[] | null
   companyMissions: RemoteCompanyMission[] | null
   companyConfig: RemoteCompanyConfig
@@ -133,7 +126,6 @@ function emptyCatalog(): RemoteCatalog {
     rewards: { levelRewards: null, lootPools: null, lootBands: null, reviewBoostXp: null, reviewBoostAdelinas: null, walkInCooldownHours: null },
     penalties: { rates: null, lockStrikes: null },
     plans: null,
-    billing: { checkoutUrl: null, storeId: null, variants: null },
     companyLevels: null,
     companyMissions: null,
     companyConfig: emptyCompanyConfig(),
@@ -286,28 +278,6 @@ export function parseRemotePlan(id: string, data: Record<string, unknown>): Remo
   }
 }
 
-export function parseRemoteBilling(data: Record<string, unknown> | undefined): RemoteBilling {
-  const billing = emptyCatalog().billing
-  if (!data) {
-    return billing
-  }
-  billing.checkoutUrl = text(data.checkoutUrl)
-  billing.storeId = text(data.storeId)
-  if (data.variants && typeof data.variants === 'object') {
-    const variants: NonNullable<RemoteBilling['variants']> = {}
-    for (const [variantId, value] of Object.entries(data.variants as Record<string, unknown>)) {
-      const entry = value as Record<string, unknown> | null
-      const plan = entry?.plan
-      const period = entry?.period
-      if ((plan === 'basic' || plan === 'premium') && (period === 'monthly' || period === 'annual')) {
-        variants[variantId] = { plan, period }
-      }
-    }
-    billing.variants = Object.keys(variants).length > 0 ? variants : null
-  }
-  return billing
-}
-
 export function parseRemoteCompanyLevel(id: string, data: Record<string, unknown>): RemoteCompanyLevel | null {
   const level = finite(data.level) ?? Number(id)
   const title = text(data.title) ?? text(data.name)
@@ -360,12 +330,11 @@ export function parseRemoteCompanyConfig(data: Record<string, unknown> | undefin
 }
 
 async function loadCatalog(): Promise<RemoteCatalog> {
-  const [itemsSnap, plansSnap, rewardsSnap, penaltiesSnap, billingSnap, companyLevelsSnap, companyMissionsSnap, companyConfigSnap] = await Promise.all([
+  const [itemsSnap, plansSnap, rewardsSnap, penaltiesSnap, companyLevelsSnap, companyMissionsSnap, companyConfigSnap] = await Promise.all([
     adminDb.collection(COLLECTIONS.inventoryItems).limit(200).get(),
     adminDb.collection(COLLECTIONS.planCatalog).limit(20).get(),
     adminDb.collection(COLLECTIONS.gameConfig).doc('rewards').get(),
     adminDb.collection(COLLECTIONS.gameConfig).doc('penalties').get(),
-    adminDb.collection(COLLECTIONS.appConfig).doc('billing').get(),
     adminDb.collection(COLLECTIONS.companyLevelCatalog).limit(40).get(),
     adminDb.collection(COLLECTIONS.companyMissionCatalog).limit(200).get(),
     adminDb.collection(COLLECTIONS.gameConfig).doc('company').get(),
@@ -402,7 +371,6 @@ async function loadCatalog(): Promise<RemoteCatalog> {
     rewards: parseRemoteRewards(rewardsSnap.data()),
     penalties: parseRemotePenalties(penaltiesSnap.data()),
     plans: plans.size > 0 ? plans : null,
-    billing: parseRemoteBilling(billingSnap.data()),
   }
 }
 

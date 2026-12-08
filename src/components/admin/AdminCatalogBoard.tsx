@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import styles from './AdminCatalog.module.css'
-import CatalogBilling from './catalog/CatalogBilling'
 import { CatalogCompanyGame, CatalogCustomerGame } from './catalog/CatalogGame'
 import CatalogItems from './catalog/CatalogItems'
 import CatalogPlans from './catalog/CatalogPlans'
 import { CatalogPenalties, CatalogRewards } from './catalog/CatalogRewards'
 
-type CatalogTab = 'plans' | 'items' | 'rewards' | 'penalties' | 'customers' | 'companies' | 'billing'
+type CatalogTab = 'plans' | 'items' | 'rewards' | 'penalties' | 'customers' | 'companies'
 
 const TABS: Array<{ id: CatalogTab; label: string }> = [
   { id: 'plans', label: 'Planes y precios' },
@@ -15,7 +14,6 @@ const TABS: Array<{ id: CatalogTab; label: string }> = [
   { id: 'penalties', label: 'Penalizaciones' },
   { id: 'customers', label: 'Niveles de comensales' },
   { id: 'companies', label: 'Gamificación de locales' },
-  { id: 'billing', label: 'Cobro' },
 ]
 
 /**
@@ -55,7 +53,6 @@ function AdminCatalogBoard() {
       {tab === 'penalties' ? <CatalogPenalties /> : null}
       {tab === 'customers' ? <CatalogCustomerGame /> : null}
       {tab === 'companies' ? <CatalogCompanyGame /> : null}
-      {tab === 'billing' ? <CatalogBilling /> : null}
     </div>
   )
 }

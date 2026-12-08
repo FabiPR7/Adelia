@@ -12,7 +12,7 @@ Plataforma completa de gestión de restaurantes con sistema de reservas, gamific
 - 📊 **Dashboard Administrativo** con KPIs y analytics en tiempo real
 - 📅 **Sistema de Reservas** con prevención de overbooking (transacciones atómicas)
 - 🎮 **Gamificación** para fidelizar clientes
-- 💳 **Planes con Lemon Squeezy** y fianzas de reserva con Stripe Connect
+- 💳 **Planes con Stripe** y fianzas de reserva con Stripe Connect
 - 📱 **Gestión de Menús** con importación/exportación Excel
 - 📍 **Geolocalización** con mapas interactivos
 - 📧 **Sistema de Notificaciones** email/push
@@ -62,7 +62,7 @@ Prácticas de seguridad aplicadas (revisadas internamente, sin auditoría extern
 - **Firebase Cloud Functions** (Node.js)
 - **Firebase Admin SDK** para operaciones privilegiadas
 - **Express** como API, desplegada como Cloud Function
-- **Lemon Squeezy** para los planes y **Stripe Connect** para las fianzas
+- **Stripe** para los planes y **Stripe Connect** para las fianzas
 - **reCAPTCHA v3** para anti-bot
 - **Transacciones Atómicas** de Firestore
 
@@ -129,8 +129,8 @@ adelia/
 ├── server/                 # API Express
 │   ├── routes/
 │   ├── gamification/
-│   ├── lemonsqueezy/       # Planes de restaurante
-│   └── stripe/             # Fianzas (Connect)
+│   ├── billing/            # Libro de cobros de los planes
+│   └── stripe/             # Planes y fianzas (Connect)
 ├── functions/              # Cloud Functions: API, triggers y tareas programadas
 │   └── src/
 ├── .github/
@@ -213,7 +213,7 @@ npm run deploy:rules
 El diseño busca alinearse con OWASP Top 10 y con los principios de GDPR
 (minimización de datos, trazabilidad de accesos). **No hay ninguna certificación
 externa (SOC 2, ISO 27001, PCI DSS) obtenida**; los pagos con tarjeta se delegan
-en Lemon Squeezy y Stripe, por lo que la aplicación no almacena datos de tarjeta.
+en Stripe, por lo que la aplicación no almacena datos de tarjeta.
 
 ---
 

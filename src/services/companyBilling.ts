@@ -18,8 +18,6 @@ export interface CompanyBillingStatus {
   planBilling: 'monthly' | 'annual' | 'perpetual' | null
   paymentState?: 'past_due' | 'unpaid' | null
   paymentFailedAt?: string | null
-  /** Portal de Lemon Squeezy (solo planes antiguos que aún se cobran allí). */
-  portalUrl?: string | null
   /** Tiene cliente en Stripe: «Gestionar mi plan» abre el portal de Stripe. */
   stripePortal?: boolean
   /** Ya usó la prueba gratis de Local. */

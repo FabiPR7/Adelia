@@ -41,11 +41,6 @@ import {
   COMPANY_WEEKLY_SLOT_COUNT,
 } from '../src/data/companyGamificationCatalog.ts'
 import { CANCELLATION_PENALTY_RATES, PROMO_LOCK_STRIKES } from '../src/data/cancellationPenalties.ts'
-import {
-  LEMONSQUEEZY_CHECKOUT_URL,
-  LEMONSQUEEZY_STORE_ID,
-  LEMONSQUEEZY_VARIANT_IDS,
-} from '../src/data/lemonSqueezyCheckout.ts'
 
 const write = process.argv.includes('--write')
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -125,23 +120,11 @@ docs.push({
   },
 })
 
-const variants: Record<string, { plan: string; period: string }> = {}
-for (const [plan, periods] of Object.entries(LEMONSQUEEZY_VARIANT_IDS)) {
-  for (const [period, variantId] of Object.entries(periods)) {
-    variants[variantId] = { plan, period }
-  }
-}
-docs.push({
-  collection: 'appConfig',
-  id: 'billing',
-  data: { checkoutUrl: LEMONSQUEEZY_CHECKOUT_URL, storeId: LEMONSQUEEZY_STORE_ID, variants },
-})
-
 console.log(`${write ? 'ESCRIBIENDO' : 'SIMULACIÓN'} en la base "${databaseId}": ${docs.length} documentos`)
 console.log(`  planCatalog: ${planIds.length} (${COMPANY_PLANS.map((plan) => `${plan.name} ${plan.priceMonthly} €`).join(', ')})`)
 console.log(`  inventoryItems: ${INVENTORY_ITEMS.length}`)
 console.log(`  companyLevelCatalog: ${COMPANY_LEVELS.length}, companyMissionCatalog: ${COMPANY_WEEKLY_MISSIONS.length + COMPANY_MONTHLY_MISSIONS.length + COMPANY_HISTORICAL_MISSIONS.length}`)
-console.log('  gameConfig/rewards, gameConfig/company, gameConfig/penalties, appConfig/billing, appConfig/planCapabilities')
+console.log('  gameConfig/rewards, gameConfig/company, gameConfig/penalties, appConfig/planCapabilities')
 
 if (!write) {
   console.log('\nNo se ha escrito nada. Repite con --write para aplicarlo.')

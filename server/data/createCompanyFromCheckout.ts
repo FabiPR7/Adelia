@@ -9,7 +9,6 @@ import { InputError, asEmail, asOptionalTrimmed, asPlainText } from '../security
 import { requireSpanishPhone } from '../security/phone.ts'
 import { createStripeClient, isStripeConfigured } from '../stripe/config.ts'
 import { parseSaasCheckoutPlanId, SAAS_CHECKOUT_META } from '../stripe/saasCatalog.ts'
-import { offerPendingPlanClaim } from '../lemonsqueezy/pendingClaim.ts'
 import { defaultSchedule, slugToAuthEmail, slugify } from '../utils.ts'
 
 function requirePassword(value: unknown): string {
@@ -321,11 +320,10 @@ export async function completePaidCompanySignup(input: CompanySignupProfile & {
 /**
  * Alta de restaurante sin checkout de Stripe.
  *
- * El plan siempre se crea como `free`. El plan de pago (Sala / Local) solo lo
- * concede el webhook de Lemon Squeezy: si el pago llegó antes del alta, quedó
- * en `lemonSqueezyPending/{email}` y aquí se manda un enlace a ese correo para
- * activarlo (el correo del alta nadie lo ha comprobado todavía). El `input.plan` del formulario es
- * solo cosmético (copys del asistente), nunca concede plan.
+ * El plan siempre se crea como `free`. El plan de pago (Sala / Local) se paga
+ * después con Stripe desde el panel y solo lo concede el servidor al confirmar el
+ * pago. El `input.plan` del formulario solo elige qué pago abrir al terminar el
+ * alta; nunca concede plan.
  */
 export async function completeFreeCompanySignup(
   input: CompanySignupProfile & { plan?: string },
@@ -348,10 +346,6 @@ export async function completeFreeCompanySignup(
     { acceptedLegalVersion, acceptedLegalAt: Timestamp.now() },
     { merge: true },
   )
-
-  await offerPendingPlanClaim(profile.contactEmail, created.companyId).catch((error) => {
-    console.error('Lemon Squeezy pending plan claim error:', error)
-  })
 
   return created
 }

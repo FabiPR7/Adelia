@@ -13,7 +13,7 @@ import {
   getCompanyPlan,
   isPaidCompanyPlan,
 } from '../data/companyPlans'
-import { PLAN_SIGNUP_SLUG, type BillingPeriod } from '../data/lemonSqueezyCheckout'
+import { PLAN_SIGNUP_SLUG, type BillingPeriod } from '../data/planSignup'
 import { startPlanCheckout, type PlanCheckoutPeriod } from '../services/companyBilling'
 import { friendlyErrorMessage } from '../utils/friendlyError'
 import styles from './CompanyPlansPage.module.css'

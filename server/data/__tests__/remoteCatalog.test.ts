@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  parseRemoteBilling,
   parseRemoteItem,
   parseRemotePenalties,
   parseRemotePlan,
@@ -15,7 +14,6 @@ import {
   rewardsForMission,
 } from '../../gamification/inventoryItems.ts'
 import { cancellationPenaltyRates, promoLockStrikes } from '../../gamification/penaltyConfig.ts'
-import { lemonVariant } from '../../lemonsqueezy/config.ts'
 import { SAAS_CHECKOUT_PLANS } from '../../stripe/saasCatalog.ts'
 
 afterEach(() => setRemoteCatalogForTests(null))
@@ -25,7 +23,6 @@ describe('remote catalog parsing', () => {
     expect(parseRemoteItem('x', { kind: 5 })).toBeNull()
     expect(parseRemotePlan('basic', { priceMonthly: 10 })).toBeNull()
     expect(parseRemotePenalties({ rates: [{ strike: 1 }, 'x'], lockStrikes: -2 })).toEqual({ rates: null, lockStrikes: null })
-    expect(parseRemoteBilling({ variants: { 1: { plan: 'enterprise', period: 'monthly' } } }).variants).toBeNull()
   })
 
   it('keeps valid caps and drops invalid ones', () => {
@@ -47,7 +44,6 @@ describe('with the code fallback (empty database)', () => {
     expect(missionLootDifficulty('historical', 3000)).toBe('legendary')
     expect(rewardsForLevel(2)).toEqual([{ itemId: 'mesa_1', quantity: 1 }])
     expect(getInventoryItem('mesa_3_15')?.spendBand).toBe(15)
-    expect(lemonVariant('2088081')).toEqual({ plan: 'basic', period: 'monthly' })
     expect(SAAS_CHECKOUT_PLANS.basic.amountCents).toBe(3999)
   })
 })
@@ -58,7 +54,6 @@ describe('with Firestore data', () => {
       plans: new Map([
         ['basic', { id: 'basic', name: 'Sala Plus', priceMonthly: 44.5, priceAnnual: null, caps: { menus: 7, active_maps: 'unlimited', promos_offer: 1, promos_limited: 2 } }],
       ]),
-      billing: { checkoutUrl: null, storeId: null, variants: { 999: { plan: 'premium', period: 'annual' } } },
     })
 
     expect(planMaxMenus('basic')).toBe(7)
@@ -68,8 +63,6 @@ describe('with Firestore data', () => {
     expect(planMaxMenus('premium')).toBe(5)
     expect(SAAS_CHECKOUT_PLANS.basic.name).toBe('Sala Plus')
     expect(SAAS_CHECKOUT_PLANS.basic.amountCents).toBe(4450)
-    expect(lemonVariant('999')).toEqual({ plan: 'premium', period: 'annual' })
-    expect(lemonVariant('2088081')).toBeNull()
   })
 
   it('uses items, rewards and penalties from the database', () => {

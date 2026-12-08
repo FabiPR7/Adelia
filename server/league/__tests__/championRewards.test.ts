@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { championResumeDate, championRewardMessage, monthlyRewardCents, planDiscountForRank } from '../championRewards.ts'
+import { championRewardMessage, monthlyRewardCents, planDiscountForRank } from '../championRewards.ts'
 
 describe('premio de Compite en el plan', () => {
-  it('vuelve a cobrar un mes después, sin pasarse de 31 días (Lemon Squeezy)', () => {
-    expect(championResumeDate(new Date('2026-12-01T00:00:00Z')).toISOString()).toBe('2027-01-01T00:00:00.000Z')
-    const fromJan31 = championResumeDate(new Date('2027-01-31T00:00:00Z'))
-    expect(fromJan31.getTime() - Date.parse('2027-01-31T00:00:00Z')).toBeLessThanOrEqual(31 * 24 * 60 * 60 * 1000)
-  })
-
   it('reparte 100 / 50 / 25 % por puesto con una liga grande', () => {
     expect(planDiscountForRank(1, 40)).toBe(100)
     expect(planDiscountForRank(3, 40)).toBe(100)

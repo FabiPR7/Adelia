@@ -68,8 +68,8 @@ function CompanyPlan() {
     : (company?.pendingPlanAt as Date | null | undefined) ?? null
   const included = useMemo(() => includedPlanCapabilities(currentPlanId), [currentPlanId])
   const isPaid = currentPlanId === 'basic' || currentPlanId === 'premium'
-  // Se gestiona en el portal de Stripe; los planes antiguos, en el de Lemon Squeezy.
-  const canManage = Boolean(billing?.stripePortal || billing?.portalUrl)
+  // Se gestiona en el portal de Stripe.
+  const canManage = Boolean(billing?.stripePortal)
   const paymentState = billing?.paymentState ?? null
   const trialEndsAt = billing?.trialEndsAt ? new Date(billing.trialEndsAt) : null
 
@@ -126,10 +126,6 @@ function CompanyPlan() {
         setError(friendlyErrorMessage(err, 'No se pudo abrir la gestión del plan.'))
         setOpening(false)
       }
-      return
-    }
-    if (billing?.portalUrl) {
-      window.open(billing.portalUrl, '_blank', 'noopener,noreferrer')
     }
   }
 
@@ -292,7 +288,7 @@ function CompanyPlan() {
                   : isPaid
                     ? billing?.stripePortal
                       ? 'Se abre la página segura de Stripe. Los cambios se ven aquí al volver.'
-                      : 'Se abre Lemon Squeezy en una pestaña nueva. Entra con el correo con el que pagaste.'
+                      : 'Tu plan lo gestiona Adelia. Escríbenos si quieres cambiarlo o darlo de baja.'
                     : 'Estás en Mesa (gratis). Pasa a Sala o Local para desbloquear más funciones.'
               }
               icon={Settings2}

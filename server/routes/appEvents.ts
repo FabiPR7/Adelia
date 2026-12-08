@@ -196,7 +196,7 @@ const ONCE_PER_DEVICE = new Set(['qr_scan', 'restaurant_view', 'favorite_add', '
 const DEDUPE_TTL_MS = 2 * 24 * 60 * 60 * 1000
 
 function dedupeSecret(): string {
-  return process.env.EVENT_DEDUPE_SECRET || process.env.RECAPTCHA_SECRET_KEY || process.env.LEMONSQUEEZY_WEBHOOK_SECRET || 'adelia-eventos'
+  return process.env.EVENT_DEDUPE_SECRET || process.env.RECAPTCHA_SECRET_KEY || 'adelia-eventos'
 }
 
 async function keepOncePerDevice(req: Request, events: ParsedEvent[]): Promise<ParsedEvent[]> {

@@ -63,7 +63,6 @@ export interface AdminStats {
     deactivatedCompanies: number
     featuredCompanies: number
     paidCompanies: number
-    subscriptionsPending: number
     reservations: number
     confirmed: number
     completed: number
@@ -108,9 +107,8 @@ export interface AdminCompanySummary {
     planStartedAt: string | null
     planLastPaidAt: string | null
     pendingPlanId: string | null
-    lemonSubscriptionId: string | null
-    lemonPortalUrl: string | null
-    lemonPending: boolean
+    /** Cobra el plan con una suscripción de Stripe. */
+    stripeSubscription: boolean
   }
   slug: string
   deactivated: boolean

@@ -1,6 +1,4 @@
-import { doc, getDoc } from 'firebase/firestore'
 import { adminApi, type AdminCatalogOp } from './adminApi'
-import { db } from '../config/firebase'
 import {
   applyCompanyCatalog,
   COMPANY_HISTORICAL_MISSIONS,
@@ -29,12 +27,6 @@ import {
   type InventoryItemDefinition,
   type RewardsConfig,
 } from '../data/inventoryItems'
-import {
-  applyBillingConfig,
-  LEMONSQUEEZY_CHECKOUT_URL,
-  LEMONSQUEEZY_STORE_ID,
-  LEMONSQUEEZY_VARIANT_IDS,
-} from '../data/lemonSqueezyCheckout'
 import {
   applyGameConfig,
   CONFIRMED_RESERVATION_XP,
@@ -116,58 +108,6 @@ export async function savePenaltyConfig(config: {
 }
 
 // ─── Facturación ─────────────────────────────────────────────────────────
-
-export interface BillingVariant {
-  variantId: string
-  plan: 'basic' | 'premium'
-  period: 'monthly' | 'annual'
-}
-
-export interface BillingConfig {
-  checkoutUrl: string
-  storeId: string
-  variants: BillingVariant[]
-}
-
-export async function loadBillingConfig(): Promise<BillingConfig> {
-  const snap = await getDoc(doc(db, 'appConfig', 'billing'))
-  const data = snap.exists() ? snap.data() : {}
-  const stored: BillingVariant[] = data.variants && typeof data.variants === 'object'
-    ? Object.entries(data.variants as Record<string, { plan?: string; period?: string }>).flatMap(([variantId, value]) => (
-        (value?.plan === 'basic' || value?.plan === 'premium') && (value?.period === 'monthly' || value?.period === 'annual')
-          ? [{ variantId, plan: value.plan, period: value.period }]
-          : []
-      ))
-    : []
-
-  const fallback: BillingVariant[] = Object.entries(LEMONSQUEEZY_VARIANT_IDS).flatMap(([plan, periods]) => (
-    Object.entries(periods).map(([period, variantId]) => ({
-      variantId,
-      plan: plan as BillingVariant['plan'],
-      period: period as BillingVariant['period'],
-    }))
-  ))
-
-  return {
-    checkoutUrl: typeof data.checkoutUrl === 'string' && data.checkoutUrl ? data.checkoutUrl : LEMONSQUEEZY_CHECKOUT_URL,
-    storeId: typeof data.storeId === 'string' && data.storeId ? data.storeId : LEMONSQUEEZY_STORE_ID,
-    variants: stored.length > 0 ? stored : fallback,
-  }
-}
-
-export async function saveBillingConfig(config: BillingConfig): Promise<void> {
-  const variants = Object.fromEntries(
-    config.variants
-      .filter((variant) => variant.variantId.trim())
-      .map((variant) => [variant.variantId.trim(), { plan: variant.plan, period: variant.period }]),
-  )
-  await adminApi.catalogBatch([{
-    type: 'set',
-    path: 'appConfig/billing',
-    data: { checkoutUrl: config.checkoutUrl.trim(), storeId: config.storeId.trim(), variants },
-  }])
-  applyBillingConfig({ checkoutUrl: config.checkoutUrl.trim(), storeId: config.storeId.trim() })
-}
 
 // ─── Gamificación de restaurantes ────────────────────────────────────────
 

@@ -39,7 +39,6 @@ import AdminFraudBoard from '../components/admin/AdminFraudBoard'
 import AdminBroadcastBoard from '../components/admin/AdminBroadcastBoard'
 import AdminAuditBoard from '../components/admin/AdminAuditBoard'
 import AdminTabs from '../components/admin/AdminTabs'
-import CatalogBilling from '../components/admin/catalog/CatalogBilling'
 import { CatalogCompanyGame, CatalogCustomerGame } from '../components/admin/catalog/CatalogGame'
 import CatalogItems from '../components/admin/catalog/CatalogItems'
 import CatalogPlans from '../components/admin/catalog/CatalogPlans'
@@ -81,7 +80,7 @@ const VIEW_HINT: Record<AdminView, string> = {
   home: 'Ingresos, crecimiento y actividad de toda la plataforma.',
   reports: 'Ingresos, facturas, reservas, clientes y restaurantes entre las fechas que elijas, con mapa por país y ciudad.',
   companies: 'Altas, fichas, planes, actividad y desactivación de locales.',
-  plans: 'Suscripciones, precios, límites de cada plan y cobro con Lemon Squeezy.',
+  plans: 'Suscripciones, precios y límites de cada plan.',
   customers: 'Fichas de clientes: nivel, XP, Adelinás, objetos, reservas y bloqueos.',
   game: 'Misiones, niveles, objetos, recompensas y penalizaciones de clientes y restaurantes.',
   notify: 'Mensajes dentro de Adelia para un cliente, un local o todos.',
@@ -468,7 +467,6 @@ function AdminDashboard() {
                   ),
                 },
                 { id: 'catalog', label: 'Precios y límites', render: () => <CatalogPlans /> },
-                { id: 'billing', label: 'Cobro con Lemon', render: () => <CatalogBilling /> },
               ]}
             />
           ) : null}

@@ -108,7 +108,7 @@ export default function CatalogPlans() {
     <>
       <Card
         title="Planes y precios"
-        hint="Lo que ve el restaurante en la página de planes y lo que cobra el servidor. El cobro real lo hace Lemon Squeezy: si cambias un precio aquí, cámbialo también allí."
+        hint="Lo que ve el restaurante en la página de planes y lo que cobra el servidor. El cobro lo hace Stripe con el precio que ya tiene creado: si cambias un precio aquí, cámbialo también en Stripe."
       >
         <div className={styles.tabs} role="tablist" aria-label="Plan">
           {visiblePlans.map((entry) => (

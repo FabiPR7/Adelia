@@ -511,7 +511,7 @@ function AdminReportsBoard() {
             </header>
             {invoices.length === 0 ? (
               <p className={styles.empty}>
-                No hay cobros en este periodo. Los cobros se apuntan desde ahora, con cada pago o devolución que avise Lemon Squeezy.
+                No hay cobros en este periodo. Cada pago, fallo o devolución de un plan se apunta solo cuando Stripe avisa.
               </p>
             ) : (
               <div className={styles.tableWrap}>

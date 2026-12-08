@@ -14,7 +14,6 @@ import {
   computeCancellationXpLoss,
   PROMO_LOCK_STRIKES,
 } from '../cancellationPenalties'
-import { applyBillingConfig, LEMONSQUEEZY_CHECKOUT_URL } from '../lemonSqueezyCheckout'
 
 describe('catalog from Firestore overrides the code fallback', () => {
   it('applies plan prices, order and capabilities in place', () => {
@@ -51,13 +50,10 @@ describe('catalog from Firestore overrides the code fallback', () => {
     expect(REVIEW_BOOST_XP).toBe(7)
   })
 
-  it('applies penalties and billing config', () => {
+  it('applies penalties', () => {
     applyPenaltyConfig({ rates: [{ strike: 1, percent: 50, minXp: 10 }], lockStrikes: 2 })
     expect(PROMO_LOCK_STRIKES).toBe(2)
     expect(computeCancellationXpLoss(100, 1)).toBe(50)
-
-    applyBillingConfig({ checkoutUrl: 'https://example.test/checkout' })
-    expect(LEMONSQUEEZY_CHECKOUT_URL).toBe('https://example.test/checkout')
   })
 
   it('ignores empty catalogs so a blank database never wipes the fallback', () => {

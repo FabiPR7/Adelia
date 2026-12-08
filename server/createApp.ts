@@ -45,7 +45,6 @@ import customerProfileUpdateRouter from './routes/customerProfileUpdate.ts'
 import companyGamificationRouter from './routes/companyGamification.ts'
 import companyNotificationsRouter from './routes/companyNotifications.ts'
 import { handleStripeWebhook } from './routes/stripeWebhook.ts'
-import { handleLemonSqueezyWebhook } from './routes/lemonSqueezyWebhook.ts'
 import appEventsRouter from './routes/appEvents.ts'
 import adminRouter from './routes/admin.ts'
 import publicCatalogRouter from './routes/publicCatalog.ts'
@@ -83,14 +82,6 @@ export function createApp() {
     express.raw({ type: 'application/json', limit: '1mb' }),
     (req, res) => {
       void handleStripeWebhook(req, res)
-    },
-  )
-
-  app.post(
-    '/api/lemonsqueezy/webhook',
-    express.raw({ type: '*/*', limit: '1mb' }),
-    (req, res) => {
-      void handleLemonSqueezyWebhook(req, res)
     },
   )
 

@@ -94,7 +94,7 @@ function AdminPlansBoard({ companies, isSaving, onOpenCompany, onMarkPaid }: Adm
       </div>
 
       <p className={styles.note}>
-        Las suscripciones pagadas con Lemon Squeezy se renuevan solas y su estado aparece en la ficha de cada
+        Las suscripciones pagadas con Stripe se renuevan solas y su estado aparece en la ficha de cada
         local. «Marcar cobrado a mano» es solo para locales que te pagan por otra vía.
       </p>
 

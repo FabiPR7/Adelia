@@ -13,7 +13,7 @@ import {
   type SaasCheckoutPlanId,
 } from './saasCatalog.ts'
 import { getOrCreateSaasPrice, getOrCreateSpainVatRate } from './saasPrices.ts'
-import { cancelLemonSubscription } from '../lemonsqueezy/config.ts'
+import { recordStripeLifetimePayment, recordStripePlanInvoice, recordStripePlanRefund } from '../billing/ledger.ts'
 import { syncCompanyFromStripeSubscription } from './saasPlanChanges.ts'
 import { applyPlanFeatureLimits } from '../company/enforcePlanLimits.ts'
 import { sendPlanPaymentFailedEmail, sendPlanPaymentReceiptEmail } from '../email/planPaymentConfirmation.ts'
@@ -448,19 +448,6 @@ async function cancelReplacedStripeSubscription(
   }
 }
 
-/** Si aún pagaba en Lemon Squeezy, se cancela allí: el plan pasa a cobrarlo Stripe. */
-async function cancelReplacedLemonSubscription(data: FirebaseFirestore.DocumentData): Promise<void> {
-  const subscriptionId = typeof data.lemonSqueezySubscriptionId === 'string' ? data.lemonSqueezySubscriptionId : ''
-  if (!subscriptionId) {
-    return
-  }
-  try {
-    await cancelLemonSubscription(subscriptionId)
-  } catch (error) {
-    console.error('No se pudo cancelar la suscripción de Lemon Squeezy', subscriptionId, error)
-  }
-}
-
 /**
  * Da el plan pagado a partir de un Checkout de Stripe completado. Se llama desde
  * el webhook y al volver del pago (confirmación); es idempotente.
@@ -544,7 +531,6 @@ async function upsertSaasSubscriptionFromCheckout(
       { merge: true },
     )
     await cancelReplacedStripeSubscription(previousSubscriptionId, '')
-    await cancelReplacedLemonSubscription(company)
   } else {
     let trialing = false
     if (subscriptionId) {
@@ -575,10 +561,6 @@ async function upsertSaasSubscriptionFromCheckout(
       { merge: true },
     )
     await cancelReplacedStripeSubscription(previousSubscriptionId, subscriptionId)
-    if (company.lemonSqueezySubscriptionId) {
-      await cancelReplacedLemonSubscription(company)
-      await companyRef.set({ lemonSqueezySubscriptionId: FieldValue.delete() }, { merge: true })
-    }
   }
   await applyPlanFeatureLimits(companyId, planId)
 
@@ -614,25 +596,31 @@ export async function confirmSaasCheckoutForCompany(companyId: string, sessionId
 /**
  * Devolución completa de una cuota (mensual o anual) de la suscripción actual:
  * ese periodo ya no está pagado, así que se da de baja la suscripción (no se
- * vuelve a cobrar) y el restaurante pasa a Mesa. Igual que con Lemon Squeezy.
+ * vuelve a cobrar) y el restaurante pasa a Mesa.
  * Una devolución de una suscripción antigua o de una fianza no toca el plan.
  */
-async function cancelSubscriptionOnFullRefund(paymentIntentId: string): Promise<void> {
-  const stripe = createStripeClient()
-  let invoiceId = ''
+/** Factura a la que pertenece un cobro (vacío si no es de una factura). */
+async function invoiceIdForPaymentIntent(paymentIntentId: string): Promise<string> {
+  if (!paymentIntentId) {
+    return ''
+  }
   try {
-    const payments = await stripe.invoicePayments.list({
+    const payments = await createStripeClient().invoicePayments.list({
       payment: { type: 'payment_intent', payment_intent: paymentIntentId },
       limit: 1,
     })
-    invoiceId = stripeObjectId(payments.data[0]?.invoice)
+    return stripeObjectId(payments.data[0]?.invoice)
   } catch {
-    return
+    return ''
   }
+}
+
+async function cancelSubscriptionOnFullRefund(paymentIntentId: string): Promise<void> {
+  const invoiceId = await invoiceIdForPaymentIntent(paymentIntentId)
   if (!invoiceId) {
     return
   }
-  const invoice = await stripe.invoices.retrieve(invoiceId)
+  const invoice = await createStripeClient().invoices.retrieve(invoiceId)
   const subscriptionId = invoiceSubscriptionId(invoice)
   if (!subscriptionId) {
     return
@@ -878,24 +866,75 @@ async function flagCompanyPaymentFailed(invoice: Stripe.Invoice): Promise<void> 
   }
 }
 
+/** Local de una factura: por sus datos o, si no los trae, por su suscripción. */
+async function resolveInvoiceCompanyId(invoice: Stripe.Invoice): Promise<string> {
+  const direct = invoiceCompanyId(invoice)
+  if (direct) {
+    return direct
+  }
+  const subscriptionId = invoiceSubscriptionId(invoice)
+  if (!subscriptionId) {
+    return ''
+  }
+  const matches = await adminDb
+    .collection(COLLECTIONS.companies)
+    .where('stripeSubscriptionId', '==', subscriptionId)
+    .limit(1)
+    .get()
+  return matches.empty ? '' : matches.docs[0].id
+}
+
+/** Solo las facturas de los planes (no otras cosas de la cuenta de Stripe). */
+async function isPlanInvoice(invoice: Stripe.Invoice, companyId: string): Promise<boolean> {
+  if (!companyId) {
+    return false
+  }
+  const raw = invoice as unknown as Record<string, unknown>
+  const subscriptionDetails = raw.subscription_details as { metadata?: Record<string, string> } | undefined
+  const parent = raw.parent as { subscription_details?: { metadata?: Record<string, string> } } | undefined
+  const planId = parseSaasCheckoutPlanId(subscriptionDetails?.metadata?.planId)
+    ?? parseSaasCheckoutPlanId(parent?.subscription_details?.metadata?.planId)
+    ?? parseSaasCheckoutPlanId(invoice.lines?.data?.[0]?.metadata?.planId)
+    ?? parseSaasCheckoutPlanId(invoice.metadata?.planId)
+  return Boolean(planId) || Boolean(invoiceSubscriptionId(invoice))
+}
+
 export async function handleSaasStripeEvent(event: Stripe.Event): Promise<void> {
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
-    await upsertSaasSubscriptionFromCheckout(event.data.object as Stripe.Checkout.Session)
+    const session = event.data.object as Stripe.Checkout.Session
+    await upsertSaasSubscriptionFromCheckout(session)
+    // El pago único (de por vida) no tiene factura: se apunta aquí en el libro de cobros.
+    if (session.mode === 'payment' && session.metadata?.type === SAAS_CHECKOUT_META) {
+      const companyId = session.metadata.companyId?.trim() || session.client_reference_id?.trim() || ''
+      await recordStripeLifetimePayment(session, companyId)
+    }
     return
   }
 
   if (event.type === 'charge.refunded') {
-    await revokeLifetimeOnRefund(event.data.object as Stripe.Charge)
+    const charge = event.data.object as Stripe.Charge
+    await revokeLifetimeOnRefund(charge)
+    await recordStripePlanRefund(charge, await invoiceIdForPaymentIntent(stripeObjectId(charge.payment_intent)))
     return
   }
 
   if (event.type === 'invoice.paid') {
-    await markCompanyPaidFromInvoice(event.data.object as Stripe.Invoice)
+    const invoice = event.data.object as Stripe.Invoice
+    await markCompanyPaidFromInvoice(invoice)
+    const companyId = await resolveInvoiceCompanyId(invoice)
+    if (await isPlanInvoice(invoice, companyId)) {
+      await recordStripePlanInvoice(invoice, 'paid', companyId, event.livemode)
+    }
     return
   }
 
   if (event.type === 'invoice.payment_failed') {
-    await flagCompanyPaymentFailed(event.data.object as Stripe.Invoice)
+    const invoice = event.data.object as Stripe.Invoice
+    await flagCompanyPaymentFailed(invoice)
+    const companyId = await resolveInvoiceCompanyId(invoice)
+    if (await isPlanInvoice(invoice, companyId)) {
+      await recordStripePlanInvoice(invoice, 'failed', companyId, event.livemode)
+    }
     return
   }
 

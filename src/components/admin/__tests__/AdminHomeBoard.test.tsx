@@ -23,7 +23,7 @@ vi.mock('../../../services/adminApi', () => ({
       generatedAt: '2026-11-11T10:00:00Z',
       totals: {
         customers: 120, blockedCustomers: 2, phoneVerified: 60, companies: 10, activeCompanies: 9,
-        deactivatedCompanies: 1, featuredCompanies: 3, paidCompanies: 4, subscriptionsPending: 1,
+        deactivatedCompanies: 1, featuredCompanies: 3, paidCompanies: 4,
         reservations: 300, confirmed: 200, completed: 80, cancelled: 20, upcoming: 40, promotionClaims: 15, reviews: 33,
       },
       revenue: { mrr: 199.96, perpetual: 1, conversion: 0.4 },
@@ -47,6 +47,5 @@ describe('AdminHomeBoard', () => {
     expect(screen.getByText('Bar Uno')).toBeTruthy()
     // 30 días a 2 reservas frente a 30 días a 1: +100 %.
     expect(screen.getByText(/\+100% vs periodo anterior/)).toBeTruthy()
-    expect(screen.getByText(/1 pago\(s\) de Lemon/)).toBeTruthy()
   })
 })

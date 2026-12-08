@@ -1,5 +1,4 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
-import { freshLemonPortalUrl } from '../lemonsqueezy/overdueCancellations.ts'
 import type Stripe from 'stripe'
 import { adminAuth, adminDb } from '../firebase-admin.ts'
 import { COLLECTIONS } from '../data/collections.ts'
@@ -15,7 +14,6 @@ import {
 } from './saasCatalog.ts'
 import { getOrCreateSaasPrice } from './saasPrices.ts'
 import { applyPlanFeatureLimits } from '../company/enforcePlanLimits.ts'
-import { cancelLemonSubscription } from '../lemonsqueezy/config.ts'
 
 type StoredPlanId = 'free' | 'basic' | 'premium' | 'premium_plus'
 type ChangeKind = 'none' | 'start_paid' | 'upgrade_now' | 'downgrade_later' | 'cancel_later'
@@ -235,7 +233,6 @@ export async function applyDuePendingPlan(companyId: string): Promise<void> {
             planStartedAt: FieldValue.delete(),
             planLastPaidAt: FieldValue.delete(),
             stripeSubscriptionId: FieldValue.delete(),
-            lemonSqueezySubscriptionId: FieldValue.delete(),
           }
         : {}),
       ...pendingWrites(null, null),
@@ -254,10 +251,7 @@ export async function readCompanyBillingStatus(companyId: string) {
   const pendingPlanAt = readTimestamp(data.pendingPlanAt)
   const planStartedAt = readTimestamp(data.planStartedAt)
   const stripeSubscriptionId = typeof data.stripeSubscriptionId === 'string' ? data.stripeSubscriptionId : ''
-  const lemonSubscriptionId = typeof data.lemonSqueezySubscriptionId === 'string' ? data.lemonSqueezySubscriptionId : ''
-  // El enlace guardado del aviso caduca: se pide uno nuevo (o null → portal general).
-  const lemonPortalUrl = lemonSubscriptionId ? await freshLemonPortalUrl(lemonSubscriptionId) : null
-  const hasSubscription = stripeSubscriptionId.length > 0 || lemonSubscriptionId.length > 0
+  const hasSubscription = stripeSubscriptionId.length > 0
   let currentPeriodEnd = pendingPlanAt
   let trialEndsAt: Date | null = null
 
@@ -299,8 +293,6 @@ export async function readCompanyBillingStatus(companyId: string) {
       : data.planBilling === 'perpetual' ? 'perpetual' : isAnnual ? 'annual' : 'monthly',
     paymentState,
     paymentFailedAt: readTimestamp(data.planPaymentFailedAt)?.toISOString() ?? null,
-    // Portal de Lemon Squeezy (solo planes antiguos que aún se cobran allí).
-    portalUrl: lemonPortalUrl || null,
     // Con cliente en Stripe, el panel abre el portal de Stripe (cambiar, tarjeta, facturas, baja).
     stripePortal: typeof data.stripeBillingCustomerId === 'string' && data.stripeBillingCustomerId.length > 0,
     trialUsed: Boolean(data.planTrialUsedAt),
@@ -705,26 +697,6 @@ export async function cancelCompanyStripeSubscription(companyId: string): Promis
 /** La cuenta no se ha tocado: el restaurante debe resolver el cobro antes de borrarla. */
 export class CompanyDeletionBlockedError extends Error {}
 
-const LEMON_CANCEL_BLOCKED_MESSAGE =
-  'Tu plan de pago sigue activo y no hemos podido cancelarlo. Cancélalo en Lemon Squeezy desde tu zona de Plan y vuelve a intentarlo. No se ha borrado nada.'
-
-async function cancelCompanyLemonSubscription(data: FirebaseFirestore.DocumentData): Promise<void> {
-  const subscriptionId = typeof data.lemonSqueezySubscriptionId === 'string' ? data.lemonSqueezySubscriptionId : ''
-  // Si ya está cancelada a fin de ciclo, Lemon Squeezy no volverá a cobrar.
-  if (!subscriptionId || parseStoredPlanId(data.planId) === 'free' || data.pendingPlanId === 'free') {
-    return
-  }
-  let cancelled = false
-  try {
-    cancelled = await cancelLemonSubscription(subscriptionId)
-  } catch (error) {
-    console.error('Lemon Squeezy cancel error:', error)
-  }
-  if (!cancelled) {
-    throw new CompanyDeletionBlockedError(LEMON_CANCEL_BLOCKED_MESSAGE)
-  }
-}
-
 export async function deleteCompanyAccount(companyId: string): Promise<void> {
   const companyRef = adminDb.collection(COLLECTIONS.companies).doc(companyId)
   const companySnap = await companyRef.get()
@@ -749,7 +721,6 @@ export async function deleteCompanyAccount(companyId: string): Promise<void> {
   }
 
   // Primero los cobros: si fallan, no se borra nada y se puede reintentar.
-  await cancelCompanyLemonSubscription(companyData)
   await cancelCompanyStripeSubscription(companyId)
 
   const ownerUid = typeof companyData.ownerUid === 'string' ? companyData.ownerUid : ''

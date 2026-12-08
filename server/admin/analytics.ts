@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { madridDateTime, madridYmd } from '../utils/madridDateTime.ts'
-import { BILLING_LEDGER } from '../lemonsqueezy/ledger.ts'
+import { BILLING_LEDGER } from '../billing/ledger.ts'
 
 /**
  * Informes del panel de administración entre dos fechas (días de Madrid).

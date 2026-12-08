@@ -7,7 +7,6 @@ import { Timestamp } from 'firebase-admin/firestore'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { adminDb } from '../server/firebase-admin.ts'
 import { cleanupRateLimits } from './middleware/rateLimiter'
-import { resolveOverdueLemonCancellations } from '../server/lemonsqueezy/overdueCancellations.ts'
 import { refreshRecentDailyStats } from '../server/admin/dailyStats.ts'
 import { evaluateAllCompanyFrames } from '../server/league/frameNightly.ts'
 import { madridYmd } from '../server/utils/madridDateTime.ts'
@@ -139,7 +138,7 @@ export const cleanupRateLimitsScheduled = onSchedule(
     console.log('Starting Firestore junk cleanup...')
 
     const monthAgo = Timestamp.fromMillis(Date.now() - 30 * 24 * 60 * 60 * 1000)
-    const [rateLimits, resetTokens, stripeEvents, lemonEvents, appEvents, eventDedupe, uniqueCompanies, overduePlans, statsDays, oldLogins, oldJobs] =
+    const [rateLimits, resetTokens, stripeEvents, appEvents, eventDedupe, uniqueCompanies, statsDays, oldLogins, oldJobs] =
       await Promise.all([
         cleanupRateLimits().catch((error) => {
           console.error('Rate limit cleanup failed:', error)
@@ -147,17 +146,11 @@ export const cleanupRateLimitsScheduled = onSchedule(
         }),
         deleteExpiredQuery('passwordResetTokens', 'expiresAt', Timestamp.now()),
         deleteExpiredQuery('stripeEvents', 'expireAt', Timestamp.now()),
-        deleteExpiredQuery('lemonSqueezyEvents', 'expireAt', Timestamp.now()),
         deleteExpiredQuery('appEvents', 'expireAt', Timestamp.now()),
         // Huellas de «1 vez al día por dispositivo» de los contadores (no identifican a nadie).
         deleteExpiredQuery('eventDedupe', 'expireAt', Timestamp.now()),
         rollupAppEventUniques().catch((error) => {
           console.error('App event uniques rollup failed:', error)
-          return 0
-        }),
-        // Respaldo por si no llegó el aviso de fin de una suscripción cancelada.
-        resolveOverdueLemonCancellations().catch((error) => {
-          console.error('Overdue Lemon cancellations failed:', error)
           return 0
         }),
         // Resumen diario para el panel de administración (adminStats/{día}).
@@ -172,14 +165,14 @@ export const cleanupRateLimitsScheduled = onSchedule(
 
     console.log(
       `Cleanup completed: rateLimits=${rateLimits.deleted} resetTokens=${resetTokens} ` +
-        `stripeEvents=${stripeEvents} lemonEvents=${lemonEvents} appEvents=${appEvents} eventDedupe=${eventDedupe} ` +
-        `uniquesRolledUp=${uniqueCompanies} overduePlans=${overduePlans} statsDays=${statsDays} ` +
+        `stripeEvents=${stripeEvents} appEvents=${appEvents} eventDedupe=${eventDedupe} ` +
+        `uniquesRolledUp=${uniqueCompanies} statsDays=${statsDays} ` +
         `oldLogins=${oldLogins} oldJobs=${oldJobs}`,
     )
 
     return {
       success: true,
-      deleted: rateLimits.deleted + resetTokens + stripeEvents + lemonEvents + appEvents + oldLogins + oldJobs,
+      deleted: rateLimits.deleted + resetTokens + stripeEvents + appEvents + oldLogins + oldJobs,
       timestamp: new Date().toISOString(),
     }
   },

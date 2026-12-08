@@ -112,16 +112,14 @@ function AdminCompanyActivity({ companyId, onChanged }: AdminCompanyActivityProp
       <div className={styles.row} style={{ margin: '0.8rem 0' }}>
         <span className={styles.chip}>{summary.promotionClaims} promociones canjeadas</span>
         <span className={styles.chip}>{summary.reviews.count} reseñas</span>
-        {billing.lemonSubscriptionId ? (
-          <span className={`${styles.chip} ${styles.chipGood}`}>Cobro automático con Lemon</span>
+        {billing.planBilling === 'perpetual' && billing.planId !== 'free' ? (
+          <span className={`${styles.chip} ${styles.chipGood}`}>De por vida</span>
+        ) : billing.stripeSubscription ? (
+          <span className={`${styles.chip} ${styles.chipGood}`}>Cobro automático con Stripe</span>
         ) : billing.planId !== 'free' ? (
           <span className={`${styles.chip} ${styles.chipWarn}`}>Cobro manual</span>
         ) : null}
-        {billing.lemonPending ? <span className={`${styles.chip} ${styles.chipWarn}`}>Pago pendiente de vincular</span> : null}
         {billing.pendingPlanId ? <span className={styles.chip}>Cambio de plan programado: {billing.pendingPlanId}</span> : null}
-        {billing.lemonPortalUrl ? (
-          <a className={styles.chip} href={billing.lemonPortalUrl} target="_blank" rel="noreferrer">Portal de facturación</a>
-        ) : null}
       </div>
 
       {summary.recent.length > 0 ? (

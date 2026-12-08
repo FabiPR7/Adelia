@@ -6,7 +6,6 @@ const saves = vi.hoisted(() => ({
   saveInventoryItem: vi.fn().mockResolvedValue(undefined),
   saveRewardsConfig: vi.fn().mockResolvedValue(undefined),
   savePenaltyConfig: vi.fn().mockResolvedValue(undefined),
-  saveBillingConfig: vi.fn().mockResolvedValue(undefined),
   saveCompanyGame: vi.fn().mockResolvedValue(undefined),
   saveCustomerGame: vi.fn().mockResolvedValue(undefined),
 }))
@@ -15,14 +14,6 @@ vi.mock('../../../config/firebase', () => ({ db: {}, auth: {} }))
 vi.mock('../../../services/adminCatalog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../services/adminCatalog')>()),
   ...saves,
-  loadBillingConfig: vi.fn().mockResolvedValue({
-    checkoutUrl: 'https://example.test/buy',
-    storeId: '1',
-    variants: [
-      { variantId: '10', plan: 'basic', period: 'monthly' },
-      { variantId: '11', plan: 'premium', period: 'monthly' },
-    ],
-  }),
 }))
 
 import AdminCatalogBoard from '../AdminCatalogBoard'
@@ -86,21 +77,12 @@ describe('AdminCatalogBoard', () => {
     expect(saves.saveRewardsConfig).not.toHaveBeenCalled()
   })
 
-  it('saves penalties and billing', async () => {
+  it('saves penalties', async () => {
     render(<AdminCatalogBoard />)
     openTab('Penalizaciones')
     fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '20' } })
     fireEvent.click(saveButton())
     await waitFor(() => expect(saves.savePenaltyConfig).toHaveBeenCalledWith(expect.objectContaining({ lockStrikes: 5 })))
-
-    openTab('Cobro')
-    const url = await screen.findByDisplayValue('https://example.test/buy')
-    fireEvent.change(url, { target: { value: 'http://inseguro.test' } })
-    fireEvent.click(saveButton())
-    expect(await screen.findByText(/https:\/\//)).toBeInTheDocument()
-    fireEvent.change(url, { target: { value: 'https://example.test/live' } })
-    fireEvent.click(saveButton())
-    await waitFor(() => expect(saves.saveBillingConfig).toHaveBeenCalledWith(expect.objectContaining({ checkoutUrl: 'https://example.test/live' })))
   })
 
   it('rejects level tables that do not grow and saves company game data', async () => {

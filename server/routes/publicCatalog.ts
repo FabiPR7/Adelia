@@ -23,7 +23,6 @@ const CONFIG_DOCS = [
   ['gameConfig', 'rewards'],
   ['gameConfig', 'penalties'],
   ['gameConfig', 'company'],
-  ['appConfig', 'billing'],
   ['appConfig', 'planCapabilities'],
 ] as const
 const CACHE_MS = 5 * 60_000

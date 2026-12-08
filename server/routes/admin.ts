@@ -96,7 +96,7 @@ router.get('/stats', async (req: Request, res: Response) => {
     const [
       customers, blockedCustomers, phoneVerified, companyCount, deactivated, featured,
       reservationsTotal, confirmed, completed, cancelled, upcoming,
-      promotionClaims, reviews, subscriptionsPending,
+      promotionClaims, reviews,
     ] = await Promise.all([
       count(users.where('role', '==', 'customer')),
       count(users.where('role', '==', 'customer').where('blocked', '==', true)),
@@ -111,7 +111,6 @@ router.get('/stats', async (req: Request, res: Response) => {
       count(reservations.where('status', '==', 'confirmed').where('startTime', '>=', now)),
       count(adminDb.collection('promotionClaims')),
       count(adminDb.collection('reviewIndex')),
-      count(companies.where('lemonSqueezyPending', '==', true)),
     ])
 
     const plans = await Promise.all(PLAN_IDS.map(async (planId) => {
@@ -165,7 +164,6 @@ router.get('/stats', async (req: Request, res: Response) => {
         deactivatedCompanies: deactivated,
         featuredCompanies: featured,
         paidCompanies,
-        subscriptionsPending,
         reservations: reservationsTotal,
         confirmed,
         completed,
@@ -528,9 +526,7 @@ router.get('/companies/:id/summary', async (req: Request, res: Response) => {
         planStartedAt: toIso(company.planStartedAt),
         planLastPaidAt: toIso(company.planLastPaidAt),
         pendingPlanId: typeof company.pendingPlanId === 'string' ? company.pendingPlanId : null,
-        lemonSubscriptionId: typeof company.lemonSqueezySubscriptionId === 'string' ? company.lemonSqueezySubscriptionId : null,
-        lemonPortalUrl: typeof company.lemonSqueezyPortalUrl === 'string' ? company.lemonSqueezyPortalUrl : null,
-        lemonPending: company.lemonSqueezyPending === true,
+        stripeSubscription: typeof company.stripeSubscriptionId === 'string' && company.stripeSubscriptionId.length > 0,
       },
       slug: typeof index.slug === 'string' ? index.slug : '',
       deactivated: company.deactivated === true,

@@ -9,16 +9,14 @@
  *
  * Con Stripe se da como saldo a favor del cliente (lo que vale un mes de su plan, IVA
  * incluido, por el porcentaje): Stripe lo resta solo de su próximo cobro, sea mensual o
- * anual. Las suscripciones viejas de Lemon Squeezy (hasta el 31 de diciembre) solo
- * pueden recibir el mes entero, pausándolas en modo «free».
+ * anual.
  *
  * Cada premio se apunta una sola vez en `championRewards/{mes}_{local}`.
  */
 import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { COLLECTIONS } from '../data/collections.ts'
-import { getLemonSqueezyApiKey } from '../lemonsqueezy/config.ts'
-import { isPerpetualCompany } from '../lemonsqueezy/syncCompany.ts'
+import { isPerpetualCompany } from '../billing/perpetual.ts'
 import { createStripeClient, isStripeConfigured } from '../stripe/config.ts'
 import { saasPlanFromLookupKey, saasPriceAmountCents } from '../stripe/saasCatalog.ts'
 
@@ -69,42 +67,12 @@ export interface PlanRewardResult {
   amountCents?: number
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const LIVE_STRIPE_STATUSES = new Set(['active', 'trialing', 'past_due'])
-
-/** Fecha en la que la suscripción vuelve a cobrar: un mes después de hoy. */
-export function championResumeDate(now = new Date()): Date {
-  const resume = new Date(now.getTime())
-  resume.setUTCMonth(resume.getUTCMonth() + 1)
-  // Si el mes siguiente es más corto (31 → 30), setUTCMonth se pasa de día: lo dejamos en 31 días.
-  return resume.getTime() - now.getTime() > 31 * DAY_MS ? new Date(now.getTime() + 31 * DAY_MS) : resume
-}
 
 /** Lo que vale un mes de plan con IVA, por el porcentaje (en céntimos). */
 export function monthlyRewardCents(monthlyNetCents: number, taxPercent: number, percent: number): number {
   const gross = Math.round(monthlyNetCents * (1 + Math.max(0, taxPercent) / 100))
   return Math.round((gross * percent) / 100)
-}
-
-async function pauseLemonSubscriptionFree(subscriptionId: string, apiKey: string, resumesAt: Date): Promise<void> {
-  const response = await fetch(`https://api.lemonsqueezy.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, {
-    method: 'PATCH',
-    headers: {
-      Accept: 'application/vnd.api+json',
-      'Content-Type': 'application/vnd.api+json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      data: {
-        type: 'subscriptions',
-        id: subscriptionId,
-        attributes: { pause: { mode: 'free', resumes_at: resumesAt.toISOString() } },
-      },
-    }),
-  })
-  if (!response.ok) {
-    throw new Error(`Lemon Squeezy respondió ${response.status} al pausar la suscripción.`)
-  }
 }
 
 /** Da el premio como saldo a favor en Stripe. Devuelve los céntimos dados, o null si no hay plan de pago vivo. */
@@ -168,7 +136,6 @@ export async function grantLeaguePlanReward(
   }
 
   let status: ChampionRewardStatus = 'error'
-  let resumesAt: Date | null = null
   let amountCents: number | undefined
   let provider = ''
   let detail = ''
@@ -176,7 +143,6 @@ export async function grantLeaguePlanReward(
     const companySnap = await adminDb.collection(COLLECTIONS.companies).doc(companyId).get()
     const company = companySnap.data() ?? {}
     const stripeSubscriptionId = typeof company.stripeSubscriptionId === 'string' ? company.stripeSubscriptionId : ''
-    const lemonSubscriptionId = typeof company.lemonSqueezySubscriptionId === 'string' ? company.lemonSqueezySubscriptionId : ''
     if (isPerpetualCompany(company)) {
       status = 'lifetime'
     } else if (stripeSubscriptionId) {
@@ -192,19 +158,6 @@ export async function grantLeaguePlanReward(
           status = 'applied'
         }
       }
-    } else if (lemonSubscriptionId) {
-      provider = 'lemonsqueezy'
-      const apiKey = getLemonSqueezyApiKey()
-      if (percent < 100) {
-        // Lemon Squeezy no deja descontar parte de un cobro ya programado: a mano.
-        status = 'pending_manual'
-      } else if (!apiKey) {
-        status = 'pending_api_key'
-      } else {
-        resumesAt = championResumeDate()
-        await pauseLemonSubscriptionFree(lemonSubscriptionId, apiKey, resumesAt)
-        status = 'applied'
-      }
     } else {
       status = 'no_paid_plan'
     }
@@ -219,7 +172,6 @@ export async function grantLeaguePlanReward(
       status,
       ...(provider ? { provider } : {}),
       ...(amountCents !== undefined ? { amountCents } : {}),
-      ...(resumesAt ? { resumesAt: Timestamp.fromDate(resumesAt) } : {}),
       ...(detail ? { detail: detail.slice(0, 300) } : {}),
       updatedAt: Timestamp.now(),
     },

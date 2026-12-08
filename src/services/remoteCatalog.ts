@@ -1,7 +1,6 @@
 import { collection, doc, getDoc, getDocs, limit, query } from 'firebase/firestore'
 import { db } from '../config/firebase'
 import { bundleDoc, bundleQuery, fetchCatalogBundle } from './catalogBundle'
-import { applyBillingConfig } from '../data/lemonSqueezyCheckout'
 import { applyPenaltyConfig } from '../data/cancellationPenalties'
 import { applyCompanyCatalog, type CompanyCatalogData } from '../data/companyGamificationCatalog'
 import { applyPlanCatalog, type CompanyPlanCatalogDoc } from '../data/companyPlans'
@@ -21,7 +20,7 @@ import {
 /**
  * Catálogo editable desde Firestore: planes (`planCatalog`), ítems
  * (`inventoryItems`), recompensas y penalizaciones (`gameConfig/rewards`,
- * `gameConfig/penalties`) y facturación (`appConfig/billing`). Lo escrito en el
+ * `gameConfig/penalties`). Lo escrito en el
  * código solo es el respaldo para cuando la base de datos está vacía o no
  * responde. Misiones y niveles los carga `gameCatalog.ts`.
  */
@@ -271,7 +270,6 @@ async function readCatalogSources() {
       bundleQuery(bundle, 'inventoryItems'),
       bundleDoc(bundle, 'gameConfig/rewards'),
       bundleDoc(bundle, 'gameConfig/penalties'),
-      bundleDoc(bundle, 'appConfig/billing'),
       bundleDoc(bundle, 'appConfig/planCapabilities'),
       bundleQuery(bundle, 'companyLevelCatalog'),
       bundleQuery(bundle, 'companyMissionCatalog'),
@@ -283,7 +281,6 @@ async function readCatalogSources() {
     getDocs(query(collection(db, 'inventoryItems'), limit(200))),
     getDoc(doc(db, 'gameConfig', 'rewards')),
     getDoc(doc(db, 'gameConfig', 'penalties')),
-    getDoc(doc(db, 'appConfig', 'billing')),
     getDoc(doc(db, 'appConfig', 'planCapabilities')),
     getDocs(query(collection(db, 'companyLevelCatalog'), limit(40))),
     getDocs(query(collection(db, 'companyMissionCatalog'), limit(200))),
@@ -293,7 +290,7 @@ async function readCatalogSources() {
 
 async function hydrateRemoteCatalog(): Promise<void> {
   const [
-    plansSnap, itemsSnap, rewardsSnap, penaltiesSnap, billingSnap, capabilitiesSnap,
+    plansSnap, itemsSnap, rewardsSnap, penaltiesSnap, capabilitiesSnap,
     companyLevelsSnap, companyMissionsSnap, companyConfigSnap,
   ] = await readCatalogSources()
 
@@ -342,9 +339,4 @@ async function hydrateRemoteCatalog(): Promise<void> {
     companyMissionsSnap.docs,
     companyConfigSnap.exists() ? (companyConfigSnap.data() as Raw) : undefined,
   ))
-
-  if (billingSnap.exists()) {
-    const data = billingSnap.data() as Raw
-    applyBillingConfig({ checkoutUrl: text(data.checkoutUrl), storeId: text(data.storeId) })
-  }
 }
