@@ -12,7 +12,7 @@ function savedStyle(): QrPrintStyle {
   } catch {
     // Sin acceso al almacenamiento: estilo por defecto.
   }
-  return 'crema'
+  return 'beige'
 }
 
 interface QrPrintStyleModalProps {

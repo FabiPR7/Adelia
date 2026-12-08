@@ -1,6 +1,6 @@
 /**
  * Carteles A4 para imprimir, iguales para todos los locales (solo cambian el
- * nombre y el código QR). Hay 3 estilos con los colores de Adelia para elegir:
+ * nombre y el código QR). Hay 3 estilos claros (beige, amarillo pastel y blanco) para elegir:
  * - Puerta o ventana: un QR grande.
  * - Mesas: 12 tarjetitas con el QR de la carta para recortar.
  * Se dibujan a 300 ppp y se descargan en PDF.
@@ -11,12 +11,12 @@ const LOGO_URL = '/adelia-logo.png'
 const PAGE_W = 2480
 const PAGE_H = 3508
 
-export type QrPrintStyle = 'crema' | 'negro' | 'contraste'
+export type QrPrintStyle = 'beige' | 'amarillo' | 'mezcla'
 
 export const QR_PRINT_STYLES: { id: QrPrintStyle; label: string }[] = [
-  { id: 'crema', label: 'Crema' },
-  { id: 'negro', label: 'Negro' },
-  { id: 'contraste', label: 'Beige y negro' },
+  { id: 'beige', label: 'Beige y blanco' },
+  { id: 'amarillo', label: 'Amarillo pastel' },
+  { id: 'mezcla', label: 'Beige y amarillo' },
 ]
 
 const COLORS = {
@@ -25,8 +25,39 @@ const COLORS = {
   sand: '#c4a882',
   brownLight: '#8b7355',
   muted: '#7a6b5d',
-  ink: '#1d1915',
+  ink: '#2e2620',
   white: '#ffffff',
+}
+
+/** Fondos claros: degradado suave entre dos tonos y un brillo en las esquinas. */
+interface Palette {
+  from: string
+  to: string
+  glow: string
+  line: string
+  label: string
+}
+
+const PALETTES: Record<QrPrintStyle, Palette> = {
+  beige: { from: '#eedfca', to: '#ffffff', glow: 'rgba(226, 212, 192, 0.75)', line: '#d9c6ab', label: '#8b7355' },
+  amarillo: { from: '#fce9a8', to: '#fffbec', glow: 'rgba(252, 224, 130, 0.6)', line: '#ecd48e', label: '#97761f' },
+  mezcla: { from: '#ecdcc4', to: '#fce7a0', glow: 'rgba(255, 255, 255, 0.45)', line: '#dcc49c', label: '#8b7355' },
+}
+
+function paintSoftBackground(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, palette: Palette) {
+  const base = ctx.createLinearGradient(x, y, x + w * 0.35, y + h)
+  base.addColorStop(0, palette.from)
+  base.addColorStop(1, palette.to)
+  ctx.fillStyle = base
+  ctx.fillRect(x, y, w, h)
+  const radius = Math.max(w, h) * 0.55
+  for (const [gx, gy] of [[x + w, y], [x, y + h]] as const) {
+    const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, radius)
+    glow.addColorStop(0, palette.glow)
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(x, y, w, h)
+  }
 }
 
 const DISPLAY = "'Cormorant Garamond', Georgia, serif"
@@ -185,132 +216,57 @@ const HELP = 'Abre la cámara del móvil y apunta al código'
 
 /** Cartel A4 para la puerta o la ventana. */
 export async function buildDoorPoster(input: DoorPosterInput): Promise<HTMLCanvasElement> {
-  const style = input.style ?? 'crema'
+  const palette = PALETTES[input.style ?? 'beige'] ?? PALETTES.beige
   await loadFonts()
-  const light = style === 'crema' ? COLORS.cream : COLORS.white
-  const [logo, qr] = await Promise.all([loadImage(LOGO_URL), qrImage(input.qrUrl, 1200, COLORS.ink, light)])
+  const [logo, qr] = await Promise.all([loadImage(LOGO_URL), qrImage(input.qrUrl, 1200, COLORS.ink, COLORS.white)])
   const { canvas, ctx } = createPage(input.scale)
   const cx = PAGE_W / 2
   const name = input.restaurantName.trim()
   const url = shortUrl(input.displayUrl)
 
-  if (style === 'crema') {
-    ctx.fillStyle = COLORS.cream
-    ctx.fillRect(0, 0, PAGE_W, PAGE_H)
-    // Doble marco fino, como una carta de restaurante.
-    ctx.strokeStyle = COLORS.ink
-    ctx.lineWidth = 8
-    ctx.strokeRect(110, 110, PAGE_W - 220, PAGE_H - 220)
-    ctx.lineWidth = 3
-    ctx.strokeRect(146, 146, PAGE_W - 292, PAGE_H - 292)
+  paintSoftBackground(ctx, 0, 0, PAGE_W, PAGE_H, palette)
 
-    drawLogo(ctx, logo, cx, 440, 300, COLORS.ink)
-    ctx.fillStyle = COLORS.ink
-    fitText(ctx, 'Adelia', cx, 760, 1200, 130, serif)
-    ctx.fillStyle = COLORS.brownLight
-    ctx.font = sans(700)(50)
-    spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 905, 14)
-    ctx.fillStyle = COLORS.ink
-    fitText(ctx, SLOGAN, cx, 1110, PAGE_W - 420, 190, serif)
+  // Marco fino a juego.
+  ctx.strokeStyle = palette.line
+  ctx.lineWidth = 5
+  roundRect(ctx, 110, 110, PAGE_W - 220, PAGE_H - 220, 60)
+  ctx.stroke()
 
-    ctx.fillStyle = COLORS.brownLight
-    fitText(ctx, name, cx, 1290, PAGE_W - 520, 120, serifItalic)
-
-    const qrSize = 1120
-    const qrY = 1400
-    ctx.strokeStyle = COLORS.ink
-    ctx.lineWidth = 5
-    ctx.strokeRect(cx - qrSize / 2 - 60, qrY - 60, qrSize + 120, qrSize + 120)
-    ctx.drawImage(qr, cx - qrSize / 2, qrY, qrSize, qrSize)
-
-    ctx.fillStyle = COLORS.ink
-    fitText(ctx, SERVICES, cx, qrY + qrSize + 230, PAGE_W - 520, 62, sans(600))
-    ctx.fillStyle = COLORS.muted
-    fitText(ctx, HELP, cx, qrY + qrSize + 320, PAGE_W - 520, 44, sans(500))
-    ctx.fillStyle = COLORS.ink
-    fitText(ctx, url, cx, PAGE_H - 260, PAGE_W - 520, 54, sans(600))
-    return canvas
-  }
-
-  if (style === 'negro') {
-    ctx.fillStyle = COLORS.ink
-    ctx.fillRect(0, 0, PAGE_W, PAGE_H)
-    ctx.strokeStyle = COLORS.sand
-    ctx.lineWidth = 4
-    ctx.strokeRect(120, 120, PAGE_W - 240, PAGE_H - 240)
-
-    drawLogo(ctx, logo, cx, 440, 300, COLORS.sand)
-    ctx.fillStyle = COLORS.cream
-    fitText(ctx, 'Adelia', cx, 760, 1200, 130, serif)
-    ctx.fillStyle = COLORS.sand
-    ctx.font = sans(700)(50)
-    spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 905, 14)
-    ctx.fillStyle = COLORS.cream
-    fitText(ctx, SLOGAN, cx, 1110, PAGE_W - 420, 190, serif)
-
-    const cardW = 1420
-    const cardX = cx - cardW / 2
-    const cardY = 1240
-    const cardH = 1720
-    roundRect(ctx, cardX, cardY, cardW, cardH, 60)
-    ctx.fillStyle = COLORS.white
-    ctx.fill()
-    ctx.fillStyle = COLORS.ink
-    fitText(ctx, name, cx, cardY + 190, cardW - 180, 120, serif)
-    const qrSize = 1140
-    const qrY = cardY + 270
-    ctx.drawImage(qr, cx - qrSize / 2, qrY, qrSize, qrSize)
-    ctx.fillStyle = COLORS.brownLight
-    fitText(ctx, SERVICES, cx, qrY + qrSize + 150, cardW - 160, 58, sans(600))
-    ctx.fillStyle = COLORS.muted
-    fitText(ctx, HELP, cx, qrY + qrSize + 235, cardW - 200, 42, sans(500))
-
-    ctx.fillStyle = COLORS.sand
-    fitText(ctx, url, cx, PAGE_H - 270, PAGE_W - 520, 54, sans(600))
-    return canvas
-  }
-
-  // Beige y negro: arriba negro con la marca, abajo beige con la tarjeta blanca.
-  const split = 1380
-  ctx.fillStyle = COLORS.beige
-  ctx.fillRect(0, 0, PAGE_W, PAGE_H)
+  drawLogo(ctx, logo, cx, 430, 300, palette.line)
   ctx.fillStyle = COLORS.ink
-  ctx.fillRect(0, 0, PAGE_W, split)
+  fitText(ctx, 'Adelia', cx, 750, 1200, 130, serif)
+  ctx.fillStyle = palette.label
+  ctx.font = sans(700)(50)
+  spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 890, 14)
+  ctx.fillStyle = COLORS.ink
+  fitText(ctx, SLOGAN, cx, 1090, PAGE_W - 420, 190, serif)
 
-  drawLogo(ctx, logo, cx, 330, 260, COLORS.sand)
-  ctx.fillStyle = COLORS.cream
-  fitText(ctx, 'Adelia', cx, 610, 1200, 120, serif)
-  ctx.fillStyle = COLORS.sand
-  ctx.font = sans(700)(48)
-  spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 745, 14)
-  ctx.fillStyle = COLORS.cream
-  fitText(ctx, SLOGAN, cx, 945, PAGE_W - 360, 190, serif)
-
-  const cardW = 1640
+  // Tarjeta blanca con el nombre y el QR.
+  const cardW = 1560
   const cardX = cx - cardW / 2
-  const cardY = 1100
-  const cardH = 1980
+  const cardY = 1220
+  const cardH = 1830
   ctx.save()
-  ctx.shadowColor = 'rgba(29, 25, 21, 0.25)'
+  ctx.shadowColor = 'rgba(92, 74, 58, 0.16)'
   ctx.shadowBlur = 80
   ctx.shadowOffsetY = 24
-  roundRect(ctx, cardX, cardY, cardW, cardH, 60)
+  roundRect(ctx, cardX, cardY, cardW, cardH, 64)
   ctx.fillStyle = COLORS.white
   ctx.fill()
   ctx.restore()
 
   ctx.fillStyle = COLORS.ink
-  fitText(ctx, name, cx, cardY + 210, cardW - 200, 130, serif)
-  const qrSize = 1240
-  const qrY = cardY + 300
+  fitText(ctx, name, cx, cardY + 200, cardW - 200, 130, serif)
+  const qrSize = 1180
+  const qrY = cardY + 290
   ctx.drawImage(qr, cx - qrSize / 2, qrY, qrSize, qrSize)
-  ctx.fillStyle = COLORS.ink
-  fitText(ctx, SERVICES, cx, qrY + qrSize + 170, cardW - 180, 62, sans(600))
+  ctx.fillStyle = palette.label
+  fitText(ctx, SERVICES, cx, qrY + qrSize + 160, cardW - 180, 60, sans(600))
   ctx.fillStyle = COLORS.muted
-  fitText(ctx, HELP, cx, qrY + qrSize + 260, cardW - 220, 44, sans(500))
+  fitText(ctx, HELP, cx, qrY + qrSize + 250, cardW - 220, 44, sans(500))
 
   ctx.fillStyle = COLORS.ink
-  fitText(ctx, url, cx, PAGE_H - 230, PAGE_W - 400, 56, sans(600))
+  fitText(ctx, url, cx, PAGE_H - 250, PAGE_W - 520, 54, sans(600))
   return canvas
 }
 
@@ -325,10 +281,9 @@ export interface MenuSheetInput {
 
 /** Hoja A4 con 12 tarjetitas del QR de la carta, para recortar y poner en las mesas. */
 export async function buildMenuSheet(input: MenuSheetInput): Promise<HTMLCanvasElement> {
-  const style = input.style ?? 'crema'
+  const palette = PALETTES[input.style ?? 'beige'] ?? PALETTES.beige
   await loadFonts()
-  const light = style === 'crema' ? COLORS.cream : COLORS.white
-  const [logo, qr] = await Promise.all([loadImage(LOGO_URL), qrImage(input.qrUrl, 520, COLORS.ink, light)])
+  const [logo, qr] = await Promise.all([loadImage(LOGO_URL), qrImage(input.qrUrl, 520, COLORS.ink, COLORS.white)])
   const { canvas, ctx } = createPage(input.scale)
 
   ctx.fillStyle = COLORS.white
@@ -355,48 +310,28 @@ export async function buildMenuSheet(input: MenuSheetInput): Promise<HTMLCanvasE
       const qrSize = 410
       const boxPad = 24
       const boxY = y + 222
-      let titleColor: string = COLORS.ink
-      let brandColor: string = COLORS.ink
-      let nameColor: string = COLORS.ink
-      let subColor: string = COLORS.muted
 
-      if (style === 'crema') {
-        roundRect(ctx, x, y, w, h, 28)
-        ctx.fillStyle = COLORS.cream
-        ctx.fill()
-        ctx.strokeStyle = COLORS.ink
-        ctx.lineWidth = 4
-        ctx.stroke()
-        roundRect(ctx, x + 18, y + 18, w - 36, h - 36, 16)
-        ctx.lineWidth = 1.5
-        ctx.stroke()
-      } else if (style === 'negro') {
-        roundRect(ctx, x, y, w, h, 28)
-        ctx.fillStyle = COLORS.ink
-        ctx.fill()
-        roundRect(ctx, cx - qrSize / 2 - boxPad, boxY, qrSize + boxPad * 2, qrSize + boxPad * 2, 22)
-        ctx.fillStyle = COLORS.white
-        ctx.fill()
-        titleColor = COLORS.cream
-        brandColor = COLORS.cream
-        nameColor = COLORS.cream
-        subColor = COLORS.sand
-      } else {
-        ctx.save()
-        roundRect(ctx, x, y, w, h, 28)
-        ctx.clip()
-        ctx.fillStyle = COLORS.beige
-        ctx.fillRect(x, y, w, h)
-        ctx.fillStyle = COLORS.ink
-        ctx.fillRect(x, y, w, 300)
-        ctx.restore()
-        roundRect(ctx, cx - qrSize / 2 - boxPad, boxY, qrSize + boxPad * 2, qrSize + boxPad * 2, 22)
-        ctx.fillStyle = COLORS.white
-        ctx.fill()
-        titleColor = COLORS.cream
-        brandColor = COLORS.sand
-        subColor = COLORS.brownLight
-      }
+      ctx.save()
+      roundRect(ctx, x, y, w, h, 28)
+      ctx.clip()
+      paintSoftBackground(ctx, x, y, w, h, palette)
+      ctx.restore()
+      roundRect(ctx, x + 14, y + 14, w - 28, h - 28, 18)
+      ctx.strokeStyle = palette.line
+      ctx.lineWidth = 3
+      ctx.stroke()
+      ctx.save()
+      ctx.shadowColor = 'rgba(92, 74, 58, 0.14)'
+      ctx.shadowBlur = 24
+      ctx.shadowOffsetY = 6
+      roundRect(ctx, cx - qrSize / 2 - boxPad, boxY, qrSize + boxPad * 2, qrSize + boxPad * 2, 22)
+      ctx.fillStyle = COLORS.white
+      ctx.fill()
+      ctx.restore()
+      const titleColor = COLORS.ink
+      const brandColor = COLORS.ink
+      const nameColor = COLORS.ink
+      const subColor = palette.label
 
       drawBrandRow(ctx, logo, cx, y + 92, 44, brandColor)
       ctx.fillStyle = titleColor
