@@ -308,16 +308,33 @@ function RestaurantInfiniteCarousel({
         <div className={styles.group} ref={groupRef}>
           {renderGroup('a')}
         </div>
-        {/* Copias para dar la vuelta: ni el lector de pantalla ni el tabulador entran en ellas. */}
-        <div className={styles.group} aria-hidden="true" inert>
+        {/* Copias para dar la vuelta: se pueden pulsar (casi siempre se ve una copia),
+            pero el lector de pantalla y el tabulador no entran en ellas. Antes eran
+            `inert` y por eso al pulsar una tarjeta del carrusel no pasaba nada. */}
+        <div className={styles.group} aria-hidden="true" ref={skipTabInClone}>
           {renderGroup('b')}
         </div>
-        <div className={styles.group} aria-hidden="true" inert>
+        <div className={styles.group} aria-hidden="true" ref={skipTabInClone}>
           {renderGroup('c')}
         </div>
       </div>
     </div>
   )
+}
+
+/** Las copias del carrusel no entran en el tabulador (sí se pueden pulsar). */
+function skipTabInClone(node: HTMLDivElement | null): (() => void) | void {
+  if (!node) return
+  const apply = () => {
+    node.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]').forEach((element) => {
+      element.setAttribute('tabindex', '-1')
+    })
+  }
+  apply()
+  // Las tarjetas cambian (favoritos, marcos…): se vuelve a aplicar.
+  const observer = new MutationObserver(apply)
+  observer.observe(node, { childList: true, subtree: true })
+  return () => observer.disconnect()
 }
 
 export default RestaurantInfiniteCarousel

@@ -1132,3 +1132,192 @@
     radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--pt-metal-soft) 35%, transparent), transparent 55%),
     var(--pt-surface);
 }
+
+/* «Ver horario» junto al estado de arriba: baja al bloque de horario. */
+.heroHoursLink {
+  margin-left: 0.5rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.18s ease;
+}
+
+.heroHoursLink:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.heroHoursLink:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Horario: bloque propio, con la semana a la vista y hoy marcado. */
+.hours {
+  margin-top: 1.25rem;
+  padding: 1rem 1rem 0.85rem;
+  border-radius: 16px;
+  background: var(--color-sand-wash, rgba(196, 168, 130, 0.12));
+  scroll-margin-top: 90px;
+}
+
+.hoursHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.55rem;
+  color: var(--landing-accent);
+}
+
+.hoursHead h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-brown);
+}
+
+.hoursOpen,
+.hoursClosed {
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.hoursOpen {
+  background: #e3f6e8;
+  color: #1e7a3c;
+}
+
+.hoursClosed {
+  background: #f6e7e3;
+  color: #a2402c;
+}
+
+.hoursWeek {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0.7rem 0 0;
+}
+
+.hoursWeek > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  color: var(--color-brown);
+}
+
+.hoursWeek dt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.hoursWeek dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.hoursToday {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(50, 30, 22, 0.08);
+}
+
+.hoursToday dd {
+  color: var(--color-brown);
+  font-weight: 600;
+}
+
+.hoursTodayTag {
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--landing-accent);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hoursSingle {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: var(--color-brown);
+}
+
+/* Página web: botón claro si la tiene; si no, una línea discreta. */
+.websiteButton {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  margin-top: 0.85rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid rgba(107, 83, 68, 0.18);
+  background: #fff;
+  color: var(--color-brown);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.websiteButton svg {
+  flex: 0 0 auto;
+  color: var(--landing-accent);
+}
+
+.websiteButton small {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.websiteButton:hover {
+  border-color: var(--landing-accent);
+}
+
+.websiteButton:active {
+  transform: translateY(1px);
+}
+
+.websiteButton:focus-visible {
+  outline: 2px solid var(--landing-accent);
+  outline-offset: 2px;
+}
+
+.websiteNone {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.85rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 14px;
+  border: 1px dashed rgba(107, 83, 68, 0.22);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.websiteNone svg {
+  flex: 0 0 auto;
+  opacity: 0.7;
+}

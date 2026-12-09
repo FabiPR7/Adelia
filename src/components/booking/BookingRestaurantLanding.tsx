@@ -175,6 +175,7 @@ export default function BookingRestaurantLanding({
   const todaySchedule = formatTodaySchedule(company)
   const openNow = formatOpenNow(company)
   const weekLines = company.schedule ? weekScheduleLines(company.schedule) : []
+  const todayKey = SCHEDULE_KEYS[madridWeekday(new Date())]
   const reservationNote = booking.note
   // Sin reservas: el botón se ve apagado y al pulsarlo lo explica (igual que la app).
   const [noReservationsOpen, setNoReservationsOpen] = useState(false)
@@ -300,6 +301,9 @@ export default function BookingRestaurantLanding({
               <li>
                 <Clock size={15} aria-hidden="true" />
                 <span className={openNow.open ? styles.openNow : undefined}>{openNow.text}</span>
+                {weekLines.length > 0 ? (
+                  <a href="#horario" className={styles.heroHoursLink}>Ver horario</a>
+                ) : null}
               </li>
             ) : null}
             {locationLine ? (
@@ -467,28 +471,31 @@ export default function BookingRestaurantLanding({
               Reservar mesa
             </button>
 
-            <ul className={styles.contactList}>
-              {todaySchedule ? (
-                <li>
+            {todaySchedule || weekLines.length > 0 ? (
+              <section id="horario" className={styles.hours} aria-label="Horario">
+                <div className={styles.hoursHead}>
                   <Clock size={18} aria-hidden="true" />
-                  <span>
-                    {todaySchedule}
-                    {weekLines.length > 0 ? (
-                      <details className={styles.weekSchedule}>
-                        <summary>Horario de la semana</summary>
-                        <dl>
-                          {weekLines.map((line) => (
-                            <div key={line.key}>
-                              <dt>{line.label}</dt>
-                              <dd>{line.text}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </details>
-                    ) : null}
-                  </span>
-                </li>
-              ) : null}
+                  <h3>Horario</h3>
+                  {openNow ? (
+                    <span className={openNow.open ? styles.hoursOpen : styles.hoursClosed}>{openNow.text}</span>
+                  ) : null}
+                </div>
+                {weekLines.length > 0 ? (
+                  <dl className={styles.hoursWeek}>
+                    {weekLines.map((line) => (
+                      <div key={line.key} className={line.key === todayKey ? styles.hoursToday : undefined}>
+                        <dt>{line.label}{line.key === todayKey ? <span className={styles.hoursTodayTag}>hoy</span> : null}</dt>
+                        <dd>{line.text}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className={styles.hoursSingle}>{todaySchedule}</p>
+                )}
+              </section>
+            ) : null}
+
+            <ul className={styles.contactList}>
               {locationLine ? (
                 <li>
                   <MapPin size={18} aria-hidden="true" />
@@ -507,15 +514,26 @@ export default function BookingRestaurantLanding({
                   <a href={`mailto:${company.contactEmail}`}>{company.contactEmail}</a>
                 </li>
               ) : null}
-              {company.website ? (
-                <li>
-                  <Globe size={18} aria-hidden="true" />
-                  <a href={company.website} target="_blank" rel="noopener noreferrer nofollow">
-                    {websiteLabel(company.website)}
-                  </a>
-                </li>
-              ) : null}
             </ul>
+
+            {/* Página web: botón si la tiene; si no, se dice para que nadie la busque. */}
+            {company.website ? (
+              <a
+                className={styles.websiteButton}
+                href={company.website}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+              >
+                <Globe size={17} aria-hidden="true" />
+                <span>Ver página web</span>
+                <small>{websiteLabel(company.website)}</small>
+              </a>
+            ) : (
+              <p className={styles.websiteNone}>
+                <Globe size={17} aria-hidden="true" />
+                Este local no tiene página web
+              </p>
+            )}
 
             {locationLine ? (
               <button type="button" className={styles.routeButton} onClick={() => setRouteMapOpen(true)}>
