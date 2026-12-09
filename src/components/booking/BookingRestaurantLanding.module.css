@@ -92,6 +92,24 @@
   outline-offset: 2px;
 }
 
+.backText {
+  margin-left: 0.3rem;
+}
+
+/* Con tema y en móvil: botón redondo solo con la flecha, como en la app, para que se vea la esquina. */
+@media (max-width: 640px) {
+  .themed .backButton {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+    font-size: 1rem;
+  }
+
+  .themed .backText {
+    display: none;
+  }
+}
+
 .heroContent {
   position: absolute;
   inset: auto 0 0;

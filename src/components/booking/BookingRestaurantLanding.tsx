@@ -244,8 +244,17 @@ export default function BookingRestaurantLanding({
           </nav>
         ) : null}
         {backHref ? (
-          <Link to={backHref} className={styles.backButton} data-tour="tour-restaurant-back">
-            {backLabel}
+          <Link
+            to={backHref}
+            className={styles.backButton}
+            data-tour="tour-restaurant-back"
+            aria-label={backLabel.replace(/^←\s*/, '')}
+          >
+            {/* Con tema y en móvil solo se ve la flecha, para no tapar la esquina del tema. */}
+            <span aria-hidden="true">←</span>
+            <span className={styles.backText} aria-hidden="true">
+              {backLabel.replace(/^←\s*/, '')}
+            </span>
           </Link>
         ) : null}
 
