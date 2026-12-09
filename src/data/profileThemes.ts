@@ -501,6 +501,18 @@ const CORNER_FIT: Record<string, { x: number; y: number }> = {
   ribbon: { x: 0.01, y: 0.025 },
   elegant: { x: 0.057, y: 0.101 },
   chef: { x: 0.03, y: 0.045 },
+  new_year: { x: 0.017, y: 0.093 },
+  bronze: { x: 0, y: 0.001 },
+  silver: { x: 0.009, y: 0.023 },
+  gold: { x: 0.004, y: 0.064 },
+  diamond: { x: 0.011, y: 0.008 },
+  place_1: { x: 0.023, y: 0.069 },
+  place_2: { x: 0.026, y: 0.034 },
+  place_3: { x: 0.02, y: 0.113 },
+  wreath: { x: 0.019, y: 0.032 },
+  grand_trophy: { x: 0.026, y: 0.067 },
+  confetti: { x: 0.007, y: 0.038 },
+  valentine: { x: 0.001, y: 0.018 },
 }
 
 export function cornerFit(theme: { id: string }): { x: number; y: number } {
