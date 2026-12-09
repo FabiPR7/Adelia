@@ -59,6 +59,8 @@
 .cardWrap {
   display: flex;
   justify-content: center;
+  /* Ancho propio: en móvil la tarjeta mide «min(92px, 100%)» y sin esto se quedaba en 0 (marcos sin ilustración). */
+  width: 100%;
   padding-top: 1.6rem;
   transition: filter 0.2s ease, opacity 0.2s ease;
 }
