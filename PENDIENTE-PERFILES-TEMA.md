@@ -1,6 +1,6 @@
 # Perfiles con tema: lo que estamos haciendo y lo que falta
 
-Última actualización: 27 de noviembre de 2026.
+Última actualización: 9 de diciembre de 2026.
 
 ## Qué estamos haciendo
 
@@ -39,9 +39,9 @@ El local ve cómo queda en **Compite → Perfil competidor**: arriba su tarjeta 
 
 **Coste:** 4 imágenes × 7 créditos = **28 créditos por perfil**. Para los 28 que faltan, unos **800 créditos**.
 
-**Estado de los créditos:** quedan 24, que no llegan para un perfil entero. Fabi añadirá créditos. Mientras tanto, esto está en pausa.
+**Estado (9-dic-2026):** hechos 12 perfiles más (20 de 36). Los otros 13 que quedan de esta tanda (Estrella Fugaz, Laurel de Leyenda, Noche de Calabazas, Terraza de Verano, Dragón Picante, Fiesta del Taco, Maestro del Sushi, Horno de Leña, Rey de la Brasa, Alquimista del Café, Señor de las Tapas, Tesoro del Mar, Huerto Secreto) **ya tienen esquina, pieza y separador** en `public/themes/<id>/`; solo les falta la **escena** (13 × 7 = 91 créditos) y darlos de alta. Las peticiones están en `scripts/themes/prompts.json` (`<id>_scene`) , los colores en `scripts/themes/theme-meta.json` y se dan de alta con `node scripts/themes/register-themes.cjs` (solo añade los que tienen las 4 imágenes). Sin hacer aún: Reino del Dulce, Coctelería de Medianoche y Espuma Dorada (28 créditos cada uno). La cuenta «fabianycarolina» se quedó a 2 créditos; la de Fabi (@fabianpr) se renueva el 23-dic-2026.
 
-## Hechos (8 de 36)
+## Hechos (20 de 36)
 
 | Marco | Tema |
 |---|---|
@@ -59,27 +59,27 @@ El local ve cómo queda en **Compite → Perfil competidor**: arriba su tarjeta 
 Las ideas de cada tema son orientativas: se afinan al pedir las imágenes.
 
 **De nivel**
-- [ ] Bronce del Fogón: bronce cálido, brasas suaves.
-- [ ] Plata del Maître: plata pulida, sala clásica con mantel blanco.
-- [ ] Local Dorado: oro con destellos.
-- [ ] Diamante de la Ciudad: cristal tornasolado y skyline de noche.
+- [x] Bronce del Fogón: bronce cálido, brasas suaves.
+- [x] Plata del Maître: plata pulida, sala clásica con mantel blanco.
+- [x] Local Dorado: oro con destellos.
+- [x] Diamante de la Ciudad: cristal tornasolado y skyline de noche.
 
 **De logros**
-- [ ] Fiesta sin Fin: confeti, serpentinas y fiesta.
+- [x] Fiesta sin Fin: confeti, serpentinas y fiesta.
 - [ ] Estrella Fugaz: estrellas y cielo nocturno.
 - [ ] Laurel de Leyenda: laurel dorado, aire clásico.
 
 **De podio**
-- [ ] Oro del Trono: trono y oro macizo.
-- [ ] Filo de Plata: plata con filo de espada.
-- [ ] Bronce Guerrero: bronce y escudo.
-- [ ] Gloria del Podio: corona de laurel y podio.
-- [ ] Copa de los Reyes: gran copa real.
+- [x] Oro del Trono: trono y oro macizo.
+- [x] Filo de Plata: plata con filo de espada.
+- [x] Bronce Guerrero: bronce y escudo.
+- [x] Gloria del Podio: corona de laurel y podio.
+- [x] Copa de los Reyes: gran copa real.
 
 **De temporada**
 - [ ] Noche de Calabazas (Halloween)
-- [ ] Brindis de Medianoche (Año Nuevo)
-- [ ] Cena de Enamorados (San Valentín)
+- [x] Brindis de Medianoche (Año Nuevo)
+- [x] Cena de Enamorados (San Valentín)
 - [ ] Terraza de Verano
 
 **De cocina**

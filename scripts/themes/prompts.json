@@ -187,6 +187,606 @@
    "scene",
    "",
    "a gleaming professional open restaurant kitchen during evening service, dark slate walls and stainless steel counters with brass details, copper pots and pans hanging, flames rising from the stove, fresh herbs and vegetables on wooden boards, beautifully plated dishes waiting on the pass under warm heat lamps"
+  ],
+  [
+   "new_year_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration for the top-left corner of a card: golden champagne bottles, sparkling champagne flutes, gold and silver streamers, tiny stars and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "new_year_feature",
+   "piece",
+   "#FF00FF",
+   "two crystal champagne flutes clinking with golden bubbles splashing, a gold champagne bottle in an ice bucket and a small golden clock showing midnight, grouped composition"
+  ],
+  [
+   "new_year_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny golden clock with two small sparkling stars in the center, wide and short"
+  ],
+  [
+   "new_year_scene",
+   "scene",
+   "",
+   "a city rooftop terrace at midnight on new year eve, golden fireworks over the skyline, glowing string lights, champagne glasses on a table in the foreground"
+  ],
+  [
+   "bronze_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: warm polished bronze filigree with glowing orange embers and soft wisps of smoke from a hearth, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "bronze_feature",
+   "piece",
+   "#0000FF",
+   "a polished bronze cooking pot hanging over glowing embers with a bronze ladle and a few rosemary sprigs, grouped composition"
+  ],
+  [
+   "bronze_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin bronze filigree line with elegant curls on both sides and a tiny glowing ember inside a small bronze flame shape in the center, wide and short"
+  ],
+  [
+   "bronze_scene",
+   "scene",
+   "",
+   "a rustic stone kitchen with a big glowing hearth fire, bronze pots and pans hanging, warm firelight, wooden table with bread and herbs"
+  ],
+  [
+   "silver_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration for the top-left corner of a card: polished silver filigree with silver cutlery, a folded white linen napkin and small silver bells, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "silver_feature",
+   "piece",
+   "#FF00FF",
+   "a polished silver cloche serving dome on a silver tray with a white folded napkin and silver cutlery beside it, grouped composition"
+  ],
+  [
+   "silver_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin silver filigree line with elegant curls on both sides and a tiny silver cloche in the center, wide and short"
+  ],
+  [
+   "silver_scene",
+   "scene",
+   "",
+   "an elegant classic dining room with white tablecloths, silver candelabras, crystal glasses and soft chandelier light"
+  ],
+  [
+   "gold_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: rich shining gold filigree with gold coins, small gold bars and bright golden sparkles, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "gold_feature",
+   "piece",
+   "#0000FF",
+   "a shining golden goblet overflowing with gold coins and sparkling jewels, grouped composition"
+  ],
+  [
+   "gold_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny shining golden star with sparkles in the center, wide and short"
+  ],
+  [
+   "gold_scene",
+   "scene",
+   "",
+   "a luxurious golden banquet hall with gold columns, glowing chandeliers and tables set with gold plates"
+  ],
+  [
+   "diamond_corner",
+   "piece",
+   "#00FF00",
+   "an ornate corner decoration for the top-left corner of a card: iridescent crystal and diamond facets with platinum filigree, rainbow light reflections and tiny sparkles, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "diamond_feature",
+   "piece",
+   "#00FF00",
+   "a big brilliant cut diamond on a platinum stand with iridescent rainbow reflections and sparkles, grouped composition"
+  ],
+  [
+   "diamond_divider",
+   "piece",
+   "#00FF00",
+   "a small horizontal ornament: a thin platinum filigree line with elegant curls on both sides and a tiny brilliant diamond in the center, wide and short"
+  ],
+  [
+   "diamond_scene",
+   "scene",
+   "",
+   "a modern city skyline at night seen from a glass rooftop restaurant, glittering lights, iridescent reflections, elegant and luxurious"
+  ],
+  [
+   "place_1_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: massive solid gold filigree with royal velvet red fabric, small rubies and a golden crown motif, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "place_1_feature",
+   "piece",
+   "#0000FF",
+   "a majestic golden throne with red velvet cushion and a small golden crown resting on the seat, grouped composition"
+  ],
+  [
+   "place_1_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin massive golden filigree line with elegant curls on both sides and a tiny golden crown in the center, wide and short"
+  ],
+  [
+   "place_1_scene",
+   "scene",
+   "",
+   "a grand royal throne room with red carpet, golden pillars, red velvet banners and warm torchlight"
+  ],
+  [
+   "place_2_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration for the top-left corner of a card: polished silver filigree with a sleek silver sword blade, sharp silver edges and small blue sapphires, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "place_2_feature",
+   "piece",
+   "#FF00FF",
+   "two crossed polished silver swords over a silver shield with a blue sapphire in the center, grouped composition"
+  ],
+  [
+   "place_2_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin silver filigree line with elegant curls on both sides and a tiny silver sword point with a sapphire in the center, wide and short"
+  ],
+  [
+   "place_2_scene",
+   "scene",
+   "",
+   "a moonlit medieval castle courtyard with silver banners, stone walls and cool blue light"
+  ],
+  [
+   "place_3_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: warm bronze filigree with a round bronze warrior shield, bronze spear tips and leather straps, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "place_3_feature",
+   "piece",
+   "#0000FF",
+   "a round bronze warrior shield with a bronze helmet resting on top and a short bronze spear behind, grouped composition"
+  ],
+  [
+   "place_3_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin bronze filigree line with elegant curls on both sides and a tiny bronze shield in the center, wide and short"
+  ],
+  [
+   "place_3_scene",
+   "scene",
+   "",
+   "an ancient arena at golden hour with bronze statues, stone columns, warm dusty light and banners"
+  ],
+  [
+   "wreath_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: golden laurel wreath branches with ribbons in gold and red and small podium steps motif, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "wreath_feature",
+   "piece",
+   "#0000FF",
+   "a golden winners podium with three steps and a big golden laurel wreath resting on the top step, grouped composition"
+  ],
+  [
+   "wreath_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny golden laurel wreath in the center, wide and short"
+  ],
+  [
+   "wreath_scene",
+   "scene",
+   "",
+   "a grand stadium celebration at night with golden confetti falling over a winners podium, spotlights and cheering lights"
+  ],
+  [
+   "grand_trophy_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: ornate royal gold filigree with jewels, red velvet ribbons and small golden trophy cups, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "grand_trophy_feature",
+   "piece",
+   "#0000FF",
+   "a huge royal golden trophy cup with two big handles, jewels and a red velvet ribbon tied around it, grouped composition"
+  ],
+  [
+   "grand_trophy_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin royal golden filigree line with elegant curls on both sides and a tiny golden trophy cup in the center, wide and short"
+  ],
+  [
+   "grand_trophy_scene",
+   "scene",
+   "",
+   "a royal palace hall with a big golden trophy on a pedestal, red velvet curtains, golden light rays and confetti"
+  ],
+  [
+   "confetti_corner",
+   "piece",
+   "#00FF00",
+   "an ornate corner decoration for the top-left corner of a card: colorful party confetti, curly streamers in pink blue and yellow, small party balloons and golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "confetti_feature",
+   "piece",
+   "#00FF00",
+   "a festive party set: colorful balloons, a gold party popper bursting with confetti and a small party cake with candles, grouped composition"
+  ],
+  [
+   "confetti_divider",
+   "piece",
+   "#00FF00",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny colorful party popper with confetti in the center, wide and short"
+  ],
+  [
+   "confetti_scene",
+   "scene",
+   "",
+   "a lively restaurant party at night with colorful balloons, confetti in the air, string lights and festive tables"
+  ],
+  [
+   "star_corner",
+   "piece",
+   "#00FF00",
+   "an ornate corner decoration for the top-left corner of a card: deep midnight blue night sky pieces with glowing golden stars, a shooting star trail and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "star_feature",
+   "piece",
+   "#00FF00",
+   "a big glowing golden shooting star with a sparkling trail over a small crescent moon, grouped composition"
+  ],
+  [
+   "star_divider",
+   "piece",
+   "#00FF00",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny glowing shooting star in the center, wide and short"
+  ],
+  [
+   "star_scene",
+   "scene",
+   "",
+   "a magical night sky full of stars over a cozy restaurant terrace with warm lights, a bright shooting star crossing the sky"
+  ],
+  [
+   "laurel_trophy_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: classic golden laurel leaves on white marble pieces with golden greek key filigree, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "laurel_trophy_feature",
+   "piece",
+   "#0000FF",
+   "a classic white marble bust pedestal with a golden laurel wreath on top and a small golden trophy cup, grouped composition"
+  ],
+  [
+   "laurel_trophy_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny golden laurel wreath in the center, wide and short"
+  ],
+  [
+   "laurel_trophy_scene",
+   "scene",
+   "",
+   "a classical greek temple terrace at sunset with white marble columns, olive trees and golden light"
+  ],
+  [
+   "halloween_corner",
+   "piece",
+   "#00FF00",
+   "an ornate corner decoration for the top-left corner of a card: carved glowing jack-o-lantern pumpkins, autumn leaves, little bats, cobwebs and dark orange filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "halloween_feature",
+   "piece",
+   "#00FF00",
+   "a glowing carved jack-o-lantern pumpkin with a lit candle, a small black cauldron and autumn leaves, grouped composition, friendly not scary"
+  ],
+  [
+   "halloween_divider",
+   "piece",
+   "#00FF00",
+   "a small horizontal ornament: a thin dark orange filigree line with elegant curls on both sides and a tiny glowing jack-o-lantern pumpkin in the center, wide and short"
+  ],
+  [
+   "halloween_scene",
+   "scene",
+   "",
+   "a cozy autumn village at night with glowing pumpkins on doorsteps, a big orange moon, bare trees and warm windows, friendly and festive"
+  ],
+  [
+   "valentine_corner",
+   "piece",
+   "#00FF00",
+   "an ornate corner decoration for the top-left corner of a card: soft red and pink roses, small glossy red hearts, rose petals and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "valentine_feature",
+   "piece",
+   "#00FF00",
+   "a romantic still life: a bouquet of red roses, a heart-shaped box of chocolates and two wine glasses with a lit candle, grouped composition"
+  ],
+  [
+   "valentine_divider",
+   "piece",
+   "#00FF00",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny glossy red heart in the center, wide and short"
+  ],
+  [
+   "valentine_scene",
+   "scene",
+   "",
+   "a romantic candlelit restaurant table for two by a window at night, red roses, rose petals and warm candle glow"
+  ],
+  [
+   "summer_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration for the top-left corner of a card: fresh lemons, lemon leaves, small white flowers, a striped awning edge and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "summer_feature",
+   "piece",
+   "#FF00FF",
+   "a refreshing summer still life: a glass of lemonade with ice and mint, fresh lemons and a small straw hat, grouped composition"
+  ],
+  [
+   "summer_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny slice of lemon with a mint leaf in the center, wide and short"
+  ],
+  [
+   "summer_scene",
+   "scene",
+   "",
+   "a sunny mediterranean restaurant terrace by the sea with striped umbrellas, lemon trees, white walls and blue water"
+  ],
+  [
+   "spicy_corner",
+   "piece",
+   "#00FF00",
+   "an ornate corner decoration for the top-left corner of a card: red hot chili peppers, a small red chinese dragon curling, orange flames and golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "spicy_feature",
+   "piece",
+   "#00FF00",
+   "a fierce small red dragon curled around a bowl of spicy red chili noodles with chili peppers and flames, grouped composition"
+  ],
+  [
+   "spicy_divider",
+   "piece",
+   "#00FF00",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny red chili pepper with a small flame in the center, wide and short"
+  ],
+  [
+   "spicy_scene",
+   "scene",
+   "",
+   "an asian street food night market with red lanterns, steaming woks and glowing signs"
+  ],
+  [
+   "tacos_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration for the top-left corner of a card: colorful mexican papel picado banners, green chili peppers, lime slices, small cactus and golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "tacos_feature",
+   "piece",
+   "#FF00FF",
+   "a plate of colorful tacos with a lime, a small bowl of guacamole and a little sombrero, grouped composition"
+  ],
+  [
+   "tacos_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny taco in the center, wide and short"
+  ],
+  [
+   "tacos_scene",
+   "scene",
+   "",
+   "a colorful mexican plaza at sunset with papel picado banners, a taco stand, string lights and cactus"
+  ],
+  [
+   "sushi_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration for the top-left corner of a card: pink cherry blossom branches, small sushi pieces, bamboo leaves and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "sushi_feature",
+   "piece",
+   "#FF00FF",
+   "an elegant wooden sushi board with nigiri and maki rolls, chopsticks and a small sake bottle, grouped composition"
+  ],
+  [
+   "sushi_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny pink cherry blossom in the center, wide and short"
+  ],
+  [
+   "sushi_scene",
+   "scene",
+   "",
+   "a serene japanese garden restaurant with cherry blossom trees, a red bridge, paper lanterns and soft evening light"
+  ],
+  [
+   "pizza_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: a rustic brick oven edge with glowing fire, fresh basil leaves, tomatoes and golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "pizza_feature",
+   "piece",
+   "#0000FF",
+   "a wood-fired pizza on a wooden peel with fresh basil, tomatoes and a small olive oil bottle, grouped composition"
+  ],
+  [
+   "pizza_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny basil leaf on a small tomato in the center, wide and short"
+  ],
+  [
+   "pizza_scene",
+   "scene",
+   "",
+   "a rustic italian pizzeria with a glowing wood-fired brick oven, hanging garlic and herbs, warm firelight"
+  ],
+  [
+   "burger_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: flaming grill bars with glowing coals, smoke, bbq sauce drips and golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "burger_feature",
+   "piece",
+   "#0000FF",
+   "a big juicy gourmet burger on a wooden board with grill flames behind and a few fries, grouped composition"
+  ],
+  [
+   "burger_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny flame on a small grill in the center, wide and short"
+  ],
+  [
+   "burger_scene",
+   "scene",
+   "",
+   "a smoky barbecue grill house at night with big open grills, flames, hanging lights and wooden tables"
+  ],
+  [
+   "coffee_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: roasted coffee beans, a curling steam swirl, small brass coffee alchemy flasks and golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "coffee_feature",
+   "piece",
+   "#0000FF",
+   "a brass alchemist coffee machine with glass flasks pouring coffee into a porcelain cup with latte art, grouped composition"
+  ],
+  [
+   "coffee_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny coffee bean in the center, wide and short"
+  ],
+  [
+   "coffee_scene",
+   "scene",
+   "",
+   "a cozy vintage coffee house in the morning with brass espresso machines, sunlight through windows and pastries on the counter"
+  ],
+  [
+   "tapas_corner",
+   "piece",
+   "#0000FF",
+   "an ornate corner decoration for the top-left corner of a card: spanish tapas: olives, a slice of jamon, manchego cheese, a small clay dish and golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "tapas_feature",
+   "piece",
+   "#0000FF",
+   "a spanish tapas set: small clay dishes with patatas bravas, olives and croquetas, a slice of jamon and a glass of red wine, grouped composition"
+  ],
+  [
+   "tapas_divider",
+   "piece",
+   "#0000FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny green olive in the center, wide and short"
+  ],
+  [
+   "tapas_scene",
+   "scene",
+   "",
+   "a lively spanish tapas bar with hanging hams, tiled walls, wooden barrels and warm evening light"
+  ],
+  [
+   "seafood_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration for the top-left corner of a card: sea shells, a red lobster claw, pearls, coral and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "seafood_feature",
+   "piece",
+   "#FF00FF",
+   "an open treasure chest full of seafood: oysters with pearls, a red lobster, prawns and lemon on ice, grouped composition"
+  ],
+  [
+   "seafood_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny pearl in an open shell in the center, wide and short"
+  ],
+  [
+   "seafood_scene",
+   "scene",
+   "",
+   "a seaside fish restaurant on a wooden pier at sunset with fishing boats, lanterns and calm sea"
+  ],
+  [
+   "garden_corner",
+   "piece",
+   "#FF00FF",
+   "an ornate corner decoration for the top-left corner of a card: fresh vegetables and herbs: tomatoes, carrots, lettuce leaves, rosemary, small flowers and thin golden filigree flourishes, L-shaped composition heavy in the corner and fading thinner along the top edge and the left edge"
+  ],
+  [
+   "garden_feature",
+   "piece",
+   "#FF00FF",
+   "a woven basket full of fresh garden vegetables, herbs and a small watering can, grouped composition"
+  ],
+  [
+   "garden_divider",
+   "piece",
+   "#FF00FF",
+   "a small horizontal ornament: a thin golden filigree line with elegant curls on both sides and a tiny green sprout with two leaves in the center, wide and short"
+  ],
+  [
+   "garden_scene",
+   "scene",
+   "",
+   "a secret garden restaurant in a greenhouse full of plants, hanging herbs, wooden tables and soft morning light"
   ]
  ]
 }
