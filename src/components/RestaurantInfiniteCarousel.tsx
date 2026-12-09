@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import RestaurantDiscoveryCard from './RestaurantDiscoveryCard'
 import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
 import { restaurantCarouselItemKey, wrapCarouselOffset } from '../utils/restaurantCarousel'
@@ -233,13 +233,39 @@ function RestaurantInfiniteCarousel({
     }
   }, [restaurants, direction])
 
-  if (restaurants.length === 0) {
-    return null
-  }
-
   const carouselRestaurants = duplicateUntilMinimum(restaurants)
   // Si algún local lleva un marco con adornos (copa, corona…), hueco arriba para que se vean.
   const hasOrnate = restaurants.some((restaurant) => frameStandsOut(cardFrameFor(restaurant), frameHasOrnaments))
+
+  // El hueco de arriba se ajusta a lo que sobresale de verdad el marco más alto
+  // de este carrusel (no al peor marco posible), para no dejar espacio vacío.
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const track = trackRef.current
+    const group = groupRef.current
+    if (!viewport || !track || !group) return
+    if (!hasOrnate) {
+      viewport.style.paddingTop = ''
+      return
+    }
+    const measure = () => {
+      const trackTop = track.getBoundingClientRect().top
+      let overhang = 0
+      group.querySelectorAll('img, span, i, div').forEach((element) => {
+        const rect = element.getBoundingClientRect()
+        if (rect.width > 0 && trackTop - rect.top > overhang) overhang = trackTop - rect.top
+      })
+      viewport.style.paddingTop = `${Math.ceil(overhang) + 10}px`
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(group)
+    return () => observer.disconnect()
+  }, [hasOrnate, restaurants])
+
+  if (restaurants.length === 0) {
+    return null
+  }
 
   const renderGroup = (prefix: string) =>
     carouselRestaurants.map((restaurant, index) => (
