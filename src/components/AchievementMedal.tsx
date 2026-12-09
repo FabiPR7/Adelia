@@ -1,6 +1,7 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { AchievementBadgeArt } from '../data/achievementBadgeArt'
 import { achievementGlyphFor } from '../data/achievementGlyphs'
+import { customerTrophyUrl } from '../data/customerTrophies'
 import {
   MEDAL_CENTER,
   MEDAL_GLYPH,
@@ -40,6 +41,58 @@ function AchievementMedal({
   const circumference = 2 * Math.PI * MEDAL_PROGRESS_RADIUS
   const clamped = Math.min(1, Math.max(0, progress))
   const ribbons = medalHasRibbons(tier)
+  const trophyUrl = customerTrophyUrl(missionId)
+  const [trophyFailed, setTrophyFailed] = useState(false)
+
+  if (trophyUrl && !trophyFailed) {
+    return (
+      <span
+        className={`${styles.medal} ${styles.trophy} ${earned ? styles.earned : styles.locked} ${styles[`tier_${tier}`]}`}
+        style={{ width: size, height: size, ['--medal-glow' as string]: palette.glow }}
+        aria-hidden="true"
+      >
+        {!earned ? (
+          <svg viewBox="0 0 100 100" width={size} height={size} className={styles.ring}>
+            <g transform={`rotate(-90 50 50)`}>
+              <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255, 248, 239, 0.1)" strokeWidth="3" />
+              {clamped > 0 ? (
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="47"
+                  fill="none"
+                  stroke="#e9a133"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray={`${2 * Math.PI * 47} ${2 * Math.PI * 47}`}
+                  strokeDashoffset={2 * Math.PI * 47 * (1 - clamped)}
+                />
+              ) : null}
+            </g>
+          </svg>
+        ) : null}
+        <img
+          src={trophyUrl}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          className={styles.trophyImg}
+          onError={() => setTrophyFailed(true)}
+        />
+        {!earned ? (
+          <span className={styles.lock}>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+          </span>
+        ) : null}
+      </span>
+    )
+  }
+
 
   return (
     <span

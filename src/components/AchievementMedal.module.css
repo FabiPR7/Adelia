@@ -38,6 +38,27 @@
   animation-duration: 3.4s;
 }
 
+/* Trofeo con imagen propia (logros de clientes). */
+.ring {
+  position: absolute;
+  inset: 0;
+}
+
+.trophyImg {
+  position: relative;
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+
+.trophy.locked .trophyImg {
+  width: 72%;
+  height: 72%;
+  filter: grayscale(1) brightness(0.8) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
+  opacity: 0.85;
+}
+
 .locked .svg {
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
 }
