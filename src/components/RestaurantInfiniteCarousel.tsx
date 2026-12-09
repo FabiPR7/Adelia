@@ -246,16 +246,36 @@ function RestaurantInfiniteCarousel({
     if (!viewport || !track || !group) return
     if (!hasOrnate) {
       viewport.style.paddingTop = ''
+      viewport.style.marginTop = ''
       return
     }
     const measure = () => {
+      viewport.style.marginTop = ''
       const trackTop = track.getBoundingClientRect().top
       let overhang = 0
       group.querySelectorAll('img, span, i, div').forEach((element) => {
         const rect = element.getBoundingClientRect()
         if (rect.width > 0 && trackTop - rect.top > overhang) overhang = trackTop - rect.top
       })
-      viewport.style.paddingTop = `${Math.ceil(overhang) + 10}px`
+      const pad = Math.ceil(overhang) + 10
+      viewport.style.paddingTop = `${pad}px`
+      // El adorno puede subir hasta la fila del título (que queda por encima),
+      // así no queda una franja vacía entre «N restaurantes» y las tarjetas.
+      const header = viewport.previousElementSibling
+      if (header) {
+        const headerTop = header.getBoundingClientRect().top
+        let room = viewport.getBoundingClientRect().top - headerTop
+        // …y también el margen vacío que queda encima del título.
+        const above = viewport.parentElement?.previousElementSibling
+        if (above) room += Math.max(0, headerTop - above.getBoundingClientRect().bottom - 6)
+        const borrow = Math.max(0, Math.min(pad - 10, Math.floor(room)))
+        viewport.style.marginTop = borrow > 0 ? `${-borrow}px` : ''
+        // El título (y sus botones) siempre por encima del adorno, para verse y poder pulsarse.
+        if (header instanceof HTMLElement && borrow > 0) {
+          if (getComputedStyle(header).position === 'static') header.style.position = 'relative'
+          header.style.zIndex = '2'
+        }
+      }
     }
     measure()
     const observer = new ResizeObserver(measure)
