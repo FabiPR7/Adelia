@@ -47,6 +47,17 @@ export interface PublicDiscoveryRestaurant {
   schedule?: import('./openingHoursFilter').DiscoveryWeekSchedule
   /** Al buscar un plato: los de su carta que coinciden (lo dice el servidor). */
   matchedDishes?: string[]
+  /** Platos con foto de su carta (pancarta de platos de Buscar). */
+  photoDishes?: DiscoveryPhotoDish[]
+}
+
+/** Plato con foto de la carta de un local (lo manda el servidor). */
+export interface DiscoveryPhotoDish {
+  name: string
+  description: string
+  photoUrl: string
+  priceCents: number | null
+  priceCurrency: string
 }
 
 export function getDiscoveryAverageRating(

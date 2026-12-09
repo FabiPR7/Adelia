@@ -69,6 +69,8 @@ export interface RestaurantIndexDoc {
   searchWords?: string[]
   /** Platos de las cartas publicadas (para decir en Buscar qué plato tiene). */
   dishNames?: string[]
+  /** Unos pocos platos con foto, para la pancarta de platos de Buscar. */
+  photoDishes?: PhotoDish[]
   /** Para "cerca de ti": consultas por rango sin leer toda la colección. */
   geohash?: string
   /** Ciudad normalizada (sin tildes ni mayúsculas) para buscar por igualdad. */
@@ -85,6 +87,36 @@ export interface RestaurantIndexDoc {
   /** Horario de la semana (para «Abierto ahora» / «A las…» en Buscar). */
   schedule?: DiscoverySchedule | null
   updatedAt: FirebaseFirestore.FieldValue | FirebaseFirestore.Timestamp
+}
+
+/** Plato con foto de la carta (pancarta de Buscar). */
+export interface PhotoDish {
+  name: string
+  description: string
+  photoUrl: string
+  priceCents: number | null
+  priceCurrency: string
+}
+
+/** Cuántos platos con foto guarda cada local en el índice. */
+export const PHOTO_DISHES_MAX = 5
+
+function asPhotoDishes(value: unknown): PhotoDish[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((raw) => {
+    if (!raw || typeof raw !== 'object') return []
+    const row = raw as Record<string, unknown>
+    const name = asString(row.name).trim().slice(0, 80)
+    const photoUrl = asString(row.photoUrl).trim().replace(/^http:\/\//, 'https://')
+    if (!name || !photoUrl.startsWith('https://')) return []
+    return [{
+      name,
+      description: asString(row.description).trim().slice(0, 140),
+      photoUrl,
+      priceCents: asNumber(row.priceCents),
+      priceCurrency: asString(row.priceCurrency) || 'EUR',
+    }]
+  }).slice(0, PHOTO_DISHES_MAX)
 }
 
 export interface PublicDiscoveryRestaurantPayload {
@@ -123,6 +155,8 @@ export interface PublicDiscoveryRestaurantPayload {
   schedule?: DiscoverySchedule
   /** Al buscar: los platos de su carta que coinciden con lo buscado. */
   matchedDishes?: string[]
+  /** Platos con foto de su carta (pancarta de platos de Buscar). */
+  photoDishes?: PhotoDish[]
 }
 
 function asString(value: unknown): string {
@@ -183,6 +217,7 @@ export function mapRestaurantIndexDoc(
       ? data.canReserve
       : parseCompanyReservationMode(data.reservationMode) !== 'none',
     ...(asDiscoverySchedule(data.schedule) ? { schedule: asDiscoverySchedule(data.schedule) } : {}),
+    ...(asPhotoDishes(data.photoDishes).length > 0 ? { photoDishes: asPhotoDishes(data.photoDishes) } : {}),
   }
 }
 
@@ -419,6 +454,8 @@ export interface RestaurantIndexExtras {
   bookableTables: number
   /** Nombres de los platos de las cartas publicadas (para buscar por plato). */
   dishNames: string[]
+  /** Unos pocos platos con foto (pancarta de platos de Buscar). */
+  photoDishes?: PhotoDish[]
 }
 
 export function buildRestaurantIndexPayload(
@@ -472,6 +509,7 @@ export function buildRestaurantIndexPayload(
       dishes: extras?.dishNames ?? [],
     }),
     ...(extras ? { dishNames: extras.dishNames.map((dish) => dish.slice(0, 80)).slice(0, DISH_NAMES_MAX) } : {}),
+    ...(extras ? { photoDishes: asPhotoDishes(extras.photoDishes ?? []) } : {}),
     ...(extras ? { canReserve: buildBookingRules(data, extras.bookableTables).canReserve } : {}),
     reviewCount: typeof data.reviewCount === 'number' ? data.reviewCount : 0,
     reviewRatingSum: typeof data.reviewRatingSum === 'number' ? data.reviewRatingSum : 0,
@@ -532,5 +570,22 @@ export async function loadRestaurantIndexExtras(
       .filter((node) => node.nodeType === 'product' && node.name.trim())
       .map((node) => node.name.trim()),
   )].slice(0, 400)
-  return { bookableTables, dishNames }
+  // Platos con foto (los primeros de la carta), uno por nombre.
+  const seen = new Set<string>()
+  const photoDishes = menu.nodes
+    .filter((node) => node.nodeType === 'product' && node.name.trim() && node.photoUrl.trim())
+    .filter((node) => {
+      const key = node.name.trim().toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .map((node) => ({
+      name: node.name,
+      description: node.description,
+      photoUrl: node.photoUrl,
+      priceCents: node.priceCents,
+      priceCurrency: node.priceCurrency,
+    }))
+  return { bookableTables, dishNames, photoDishes: asPhotoDishes(photoDishes) }
 }

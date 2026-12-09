@@ -32,6 +32,7 @@ import VisitRows from '../../components/discovery/VisitRows'
 import TopPromotionsSection from '../../components/discovery/TopPromotionsSection'
 import FriendsVisitedRow from '../../components/discovery/FriendsVisitedRow'
 import FoodCategoryButtons from '../../components/discovery/FoodCategoryButtons'
+import DishSpotlightBanner from '../../components/discovery/DishSpotlightBanner'
 import LazySection from '../../components/LazySection'
 import { findFoodCategory, restaurantMatchesFoodCategory } from '../../data/foodCategories'
 import { arrangeDiscovery } from '../../utils/discoveryRotation'
@@ -571,6 +572,7 @@ function CustomerExploreTab() {
               <TopPromotionsSection preferCompanyIds={zoneCompanyIds} />
             </LazySection>
             <FoodCategoryButtons restaurants={restaurants} />
+            <DishSpotlightBanner restaurants={restaurants} onOpenRestaurant={openFrom(restaurants)} />
             <NearbyRestaurantFeed
               restaurants={local.list}
               origin={feedOrigin}

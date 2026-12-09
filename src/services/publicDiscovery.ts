@@ -1,4 +1,4 @@
-import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
+import type { DiscoveryPhotoDish, PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
 import { applyDiscoveryRotation } from '../utils/discoveryRotation'
 import { parseCompanyReservationMode } from '../data/companyReservationMode'
 import { isValidTime, type DiscoveryWeekSchedule } from '../utils/openingHoursFilter'
@@ -95,7 +95,26 @@ export function mapApiRestaurant(raw: Record<string, unknown>): PublicDiscoveryR
     ...(Array.isArray(raw.matchedDishes) && raw.matchedDishes.length > 0
       ? { matchedDishes: raw.matchedDishes.filter((dish): dish is string => typeof dish === 'string').slice(0, 2) }
       : {}),
+    ...(parsePhotoDishes(raw.photoDishes).length > 0 ? { photoDishes: parsePhotoDishes(raw.photoDishes) } : {}),
   }
+}
+
+function parsePhotoDishes(value: unknown): DiscoveryPhotoDish[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+    const row = item as Record<string, unknown>
+    const name = typeof row.name === 'string' ? row.name.trim() : ''
+    const photoUrl = typeof row.photoUrl === 'string' ? row.photoUrl.trim().replace(/^http:\/\//, 'https://') : ''
+    if (!name || !photoUrl.startsWith('https://')) return []
+    return [{
+      name,
+      description: typeof row.description === 'string' ? row.description.trim() : '',
+      photoUrl,
+      priceCents: typeof row.priceCents === 'number' && Number.isFinite(row.priceCents) ? row.priceCents : null,
+      priceCurrency: typeof row.priceCurrency === 'string' && row.priceCurrency ? row.priceCurrency : 'EUR',
+    }]
+  }).slice(0, 5)
 }
 
 const SCHEDULE_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
