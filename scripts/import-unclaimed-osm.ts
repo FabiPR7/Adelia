@@ -79,10 +79,23 @@ function kindFor(tags: Record<string, string>): Kind {
   }
 }
 
-/** Siempre la misma foto para el mismo local, repartidas entre las del tipo. */
-function photoFor(kind: Kind, osmId: number): string {
-  const count = PHOTOS[kind.photo]
-  return `${SITE}/listing-photos/${kind.photo}-${(osmId % count) + 1}.jpg`
+// Fotos de locales por dentro (bares, cafeterías, restaurantes), mezcladas con las de comida.
+const VENUE_PHOTOS: Record<string, number> = { localbar: 10, localcafe: 8, localrest: 10 }
+
+function venuePoolFor(amenity: string | undefined): string {
+  if (amenity === 'bar' || amenity === 'pub' || amenity === 'biergarten') return 'localbar'
+  if (amenity === 'cafe' || amenity === 'ice_cream') return 'localcafe'
+  return 'localrest'
+}
+
+/** Siempre la misma foto para el mismo local: de su comida o de un local de su tipo. */
+function photoFor(kind: Kind, osmId: number, amenity: string | undefined): string {
+  const venue = venuePoolFor(amenity)
+  const files = [
+    ...Array.from({ length: PHOTOS[kind.photo] }, (_, index) => `${kind.photo}-${index + 1}.jpg`),
+    ...Array.from({ length: VENUE_PHOTOS[venue] }, (_, index) => `${venue}-${index + 1}.jpg`),
+  ]
+  return `${SITE}/listing-photos/${files[osmId % files.length]}`
 }
 
 // Horario: solo las formas sencillas de OSM («Mo-Fr 08:00-15:00,17:00-20:00; Sa 10:00-14:00»).
@@ -217,7 +230,7 @@ async function importListings(file: string, city: string) {
         ...(tags.wheelchair === 'yes' ? ['accessible'] : []),
         ...(tags.takeaway === 'yes' ? ['takeaway'] : []),
       ],
-      photos: [photoFor(kind, element.id)],
+      photos: [photoFor(kind, element.id, tags.amenity)],
       mainPhotoIndex: 0,
       reservationMode: 'none',
       planId: 'free',
