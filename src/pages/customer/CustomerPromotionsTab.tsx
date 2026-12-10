@@ -44,6 +44,7 @@ import {
   isTimeLimitedPromotionVisitComplete,
 } from '../../utils/reservationPromotionEligibility'
 import { DEMO_PREVIEW_COORDS, mergeDemoPromotions } from '../../data/demoNearbyPromotions'
+import { rankPromotionGroups, rankPromotions, type PromoRankingContext } from '../../utils/promoRanking'
 import { requestUserLocation } from '../../utils/requestUserLocation'
 import {
   activeLadderSummary,
@@ -514,9 +515,22 @@ function CustomerPromotionsTab() {
     [promotions],
   )
 
+  // Orden: tu zona primero y, dentro, por tus gustos + lo que más triunfa + cercanía.
+  const savedKey = [...savedPromoIds].sort().join('|')
+  const visitedKey = [...new Set(customerReservations.map((reservation) => reservation.companyId))].sort().join('|')
+  const claimedTypesKey = [...new Set(claimedPromotions.map((claim) => claim.promotionType ?? ''))].filter(Boolean).sort().join('|')
+  const rankingContext = useMemo<PromoRankingContext>(() => ({
+    coords: sortCoords,
+    favoriteSlugs: favoriteKey ? favoriteKey.split('|') : [],
+    visitedCompanyIds: visitedKey ? visitedKey.split('|') : [],
+    claimedTypes: claimedTypesKey ? claimedTypesKey.split('|') : [],
+    savedPromotionIds: savedKey ? savedKey.split('|') : [],
+  }), [sortCoords, favoriteKey, visitedKey, claimedTypesKey, savedKey])
+
   const restaurantRows = useMemo(
-    () => favoritesFirst(groupPromotionsByRestaurant(regularPromotions, sortCoords)),
-    [regularPromotions, sortCoords, favoritesFirst],
+    () => rankPromotionGroups(groupPromotionsByRestaurant(regularPromotions, sortCoords), rankingContext)
+      .map((group) => ({ ...group, promotions: rankPromotions(group.promotions, rankingContext) })),
+    [regularPromotions, sortCoords, rankingContext],
   )
 
   const rowsReveal = useIncrementalReveal(restaurantRows.length, 'filas', 8)

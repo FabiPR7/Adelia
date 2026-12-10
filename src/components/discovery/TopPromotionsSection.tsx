@@ -7,11 +7,12 @@ import styles from './TopPromotionsSection.module.css'
 import { formatNumber } from '../../utils/formatNumber'
 import { buildPromotionOpenHref } from '../../utils/promotionBooking'
 import { useAuth } from '../../context/AuthContext'
+import { rankPromotions } from '../../utils/promoRanking'
 
 const MAX = 6
 
 /**
- * Las promos que más gente ha reclamado, de más a menos. Primero las de tu zona: antes
+ * Las promos que más triunfan (visitas, escaneos y canjes recientes). Primero las de tu zona: antes
  * salían las de toda España y arriba podía haber una de otra ciudad.
  */
 function TopPromotionsSection({ preferCompanyIds }: { preferCompanyIds?: string[] } = {}) {
@@ -34,12 +35,11 @@ function TopPromotionsSection({ preferCompanyIds }: { preferCompanyIds?: string[
   }, [])
 
   if (!promotions) return null
-  const claimed = promotions.filter((promotion) => promotion.currentRedemptions > 0)
+  // Las que tienen movimiento (las miran, escanean o canjean); primero las de tu zona.
+  const moving = promotions.filter((promotion) => (promotion.popularity ?? 0) > 0 || promotion.currentRedemptions > 0)
   const near = new Set(preferCompanyIds ?? [])
-  const local = claimed.filter((promotion) => near.has(promotion.companyId))
-  const top = [...(local.length > 0 ? local : claimed)]
-    .sort((a, b) => b.currentRedemptions - a.currentRedemptions)
-    .slice(0, MAX)
+  const local = moving.filter((promotion) => near.has(promotion.companyId))
+  const top = rankPromotions(local.length > 0 ? local : moving, { coords: null }).slice(0, MAX)
   if (top.length === 0) return null
 
   return (
@@ -47,9 +47,9 @@ function TopPromotionsSection({ preferCompanyIds }: { preferCompanyIds?: string[
       <div className={styles.heading}>
         <div>
           <span className={styles.kicker}><Flame size={14} aria-hidden="true" /> Lo que más se lleva</span>
-          <h2 id="top-promos-title">Las promos más reclamadas</h2>
+          <h2 id="top-promos-title">Las promos que más triunfan</h2>
         </div>
-        <span className={styles.hint}>Las que más clientes han canjeado</span>
+        <span className={styles.hint}>Las más vistas y canjeadas ahora</span>
       </div>
       <ol className={styles.grid}>
         {top.map((promotion, index) => {
@@ -77,8 +77,9 @@ function TopPromotionsSection({ preferCompanyIds }: { preferCompanyIds?: string[
                   <span className={styles.footer}>
                     <span className={styles.count}>
                       <Flame size={14} aria-hidden="true" />
-                      {formatNumber(promotion.currentRedemptions)}{' '}
-                      {promotion.currentRedemptions === 1 ? 'vez reclamada' : 'veces reclamada'}
+                      {promotion.currentRedemptions > 0
+                        ? `${formatNumber(promotion.currentRedemptions)} ${promotion.currentRedemptions === 1 ? 'vez reclamada' : 'veces reclamada'}`
+                        : 'En tendencia'}
                     </span>
                     <span className={full ? styles.full : styles.cta}>{full ? 'Agotada' : 'Ver promo →'}</span>
                   </span>

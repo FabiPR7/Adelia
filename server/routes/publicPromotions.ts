@@ -12,6 +12,7 @@ import { clampPromotionsToPlan, parseStoredPlanId, planAllowsPromotions } from '
 import { allowPublicCache } from '../security/httpCache.ts'
 import { readMaxClaimsPerCustomer } from '../promotions/customerPromotionUses.ts'
 import { getBusinessRules } from '../config/businessRules.ts'
+import { loadPromotionPopularity } from '../promotions/promotionPopularity.ts'
 
 const router = Router()
 const validatePinRateLimit = createRateLimit(10, 60_000)
@@ -62,6 +63,11 @@ export interface PublicPromotionPayload {
   canReserve: boolean
   /** Cómo se completa una promo de visita en este local. */
   completePath: 'choose' | 'reserve' | 'consume'
+  /**
+   * Lo que «triunfa»: visitas, escaneos y canjes de este mes (y la mitad del pasado),
+   * con sus pesos. Lo usa la app y la web para ordenar las promos.
+   */
+  popularity?: number
 }
 
 function normalizeOffer(data: FirebaseFirestore.DocumentData): PromotionOfferConfig | null {
@@ -389,6 +395,10 @@ async function readActivePromotionPayloads(): Promise<PublicPromotionPayload[]> 
       .map((promotionDoc) => mapPromotionPayload(promotionDoc, companySnap, tableCounts.get(companyId) ?? 0))
   })
 
+  const popularity = await loadPromotionPopularity([...companiesById.keys()]).catch(() => new Map<string, number>())
+  for (const promotion of promotions) {
+    promotion.popularity = Math.round(popularity.get(promotion.id) ?? 0)
+  }
   promotions.sort((left, right) => left.companyName.localeCompare(right.companyName, 'es'))
   return promotions
 }
