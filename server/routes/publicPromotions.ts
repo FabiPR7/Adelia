@@ -13,6 +13,7 @@ import { allowPublicCache } from '../security/httpCache.ts'
 import { readMaxClaimsPerCustomer } from '../promotions/customerPromotionUses.ts'
 import { getBusinessRules } from '../config/businessRules.ts'
 import { loadPromotionPopularity } from '../promotions/promotionPopularity.ts'
+import { isShowcaseCompany, SHOWCASE_BLOCKED } from '../company/unclaimedListing.ts'
 
 const router = Router()
 const validatePinRateLimit = createRateLimit(10, 60_000)
@@ -301,6 +302,10 @@ router.post('/validate-pin', validatePinRateLimit, async (req: Request, res: Res
       res.status(404).json({ error: 'Restaurante no encontrado.' })
       return
     }
+    if (isShowcaseCompany(companySnap.data())) {
+      res.status(403).json({ error: SHOWCASE_BLOCKED })
+      return
+    }
 
     if (!(await takePromotionPinAttempt(customer.uid, normalizedCompanyId))) {
       res.status(429).json({ error: PIN_ATTEMPTS_MESSAGE })
@@ -388,7 +393,8 @@ async function readActivePromotionPayloads(): Promise<PublicPromotionPayload[]> 
   const promotions = [...docsByCompany].flatMap(([companyId, promotionDocs]) => {
     const companySnap = companiesById.get(companyId)
     const planId = parseStoredPlanId(companySnap?.data()?.planId)
-    if (!companySnap || companySnap.data()?.deactivated === true || !planAllowsPromotions(planId)) {
+    // Las promos del local de ejemplo solo se ven en su ficha, no en «Promos».
+    if (!companySnap || companySnap.data()?.deactivated === true || isShowcaseCompany(companySnap.data()) || !planAllowsPromotions(planId)) {
       return []
     }
     return clampPromotionsToPlan(promotionDocs, planId, (docSnap) => docSnap.data().type)

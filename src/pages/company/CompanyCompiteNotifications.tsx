@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BookOpen,
   Award,
   Bell,
   CalendarCheck,
@@ -35,6 +36,7 @@ const TYPE_ICON: Record<CompanyNotificationType, LucideIcon> = {
   reservation_new: CalendarCheck,
   reservation_cancelled_by_client: CalendarX,
   setup_no_tables: AlertTriangle,
+  setup_starter_content: BookOpen,
   league_result: Medal,
   frame_earned: Frame,
   frame_gift: Gift,

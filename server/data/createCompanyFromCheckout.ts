@@ -11,6 +11,8 @@ import { createStripeClient, isStripeConfigured } from '../stripe/config.ts'
 import { parseSaasCheckoutPlanId, SAAS_CHECKOUT_META } from '../stripe/saasCatalog.ts'
 import { defaultSchedule, slugToAuthEmail, slugify } from '../utils.ts'
 import { releaseUnclaimedSlug } from '../company/unclaimedListing.ts'
+import { createStarterContent, starterKindFor } from '../company/starterContent.ts'
+import { createCompanyNotification } from '../notifications/companyNotifications.ts'
 
 function requirePassword(value: unknown): string {
   if (typeof value !== 'string') {
@@ -236,6 +238,27 @@ async function provisionCompanyAccount(
 
     const companySnap = await companyRef.get()
     await syncRestaurantIndex(companyRef.id, companySnap.data())
+
+    // Carta y promos de arranque en borrador, según su tipo: solo cambia precios y las activa.
+    // Si falla, el alta sigue igual (no es imprescindible).
+    try {
+      const starter = await createStarterContent(companyRef.id, {
+        kind: starterKindFor(venueTypes, characteristics),
+        publish: false,
+        planId: plan.planId,
+      })
+      await createCompanyNotification(companyRef.id, {
+        type: 'setup_starter_content',
+        title: 'Tu carta y tus promos ya están preparadas',
+        body: `Te hemos dejado una carta de ejemplo con ${starter.products} productos${starter.promos > 0 ? ` y ${starter.promos} promociones` : ''} en borrador. Cambia nombres y precios y publícalas cuando quieras.`,
+        icon: '📋',
+        actionTab: 'menu',
+        actionLabel: 'Ver mi carta',
+        dedupeKey: 'starter-content',
+      })
+    } catch (error) {
+      console.error('Starter content error:', error)
+    }
 
     return {
       companyId: companyRef.id,

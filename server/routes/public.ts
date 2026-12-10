@@ -222,6 +222,8 @@ function mapPublicCompany(id: string, data: FirebaseFirestore.DocumentData) {
     schedule: data.schedule ?? (data.unclaimed === true ? null : defaultSchedule()),
     /** Ficha creada por Adelia con datos públicos; el local aún no la gestiona. */
     unclaimed: data.unclaimed === true,
+    /** Local de ejemplo para enseñar a los dueños cómo puede verse su ficha. */
+    showcase: data.showcase === true,
     floorPlan,
     floorPlans,
     reviewCount: typeof data.reviewCount === 'number' ? data.reviewCount : 0,
@@ -635,7 +637,7 @@ router.get('/:slug', async (req: Request<Record<string, string>>, res: Response)
     }
 
     const tables = await loadBookableTables(company.id, company.planId)
-    if (tables.length === 0 && !company.unclaimed) {
+    if (tables.length === 0 && !company.unclaimed && !company.showcase) {
       // Su ficha no ofrece «Reservar» hasta que tenga mesas: se le avisa (una vez por semana).
       const week = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000))
       void createCompanyNotification(company.id, {

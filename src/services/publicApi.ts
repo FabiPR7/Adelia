@@ -106,6 +106,8 @@ export interface PublicBookingCompany {
   schedule: CompanySchedule
   /** Ficha creada por Adelia con datos públicos: el local aún no la gestiona. */
   unclaimed?: boolean
+  /** Local de ejemplo para enseñar a los dueños cómo puede verse su ficha. */
+  showcase?: boolean
   floorPlan: FloorPlan
   floorPlans: FloorPlan[]
   reviewCount: number

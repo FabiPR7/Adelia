@@ -71,6 +71,7 @@ export function buildBookingRules(data: CompanyData, bookableTableCount: number)
 
   let note: string
   if (data.unclaimed === true) note = 'Este local aún no gestiona su ficha en Adelia.'
+  else if (data.showcase === true) note = 'Es un local de ejemplo: así puede verse tu ficha en Adelia.'
   else if (accepts && !hasTables) note = 'Por ahora no acepta reservas por Adelia. Puedes ir sin reserva.'
   else if (mode === 'required') note = 'Este local trabaja solo con reserva.'
   else if (accepts) note = 'Reserva opcional: también puedes venir sin mesa.'

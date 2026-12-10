@@ -24,3 +24,14 @@ export async function releaseUnclaimedSlug(slug: string): Promise<boolean> {
   }))
   return true
 }
+
+/**
+ * Local de ejemplo: una ficha completa (carta, promos, tema) para enseñar a los
+ * dueños cómo puede verse la suya. No sale en Buscar ni en Promos, no juega la liga
+ * y no se puede reservar, reseñar ni canjear nada.
+ */
+export function isShowcaseCompany(data: FirebaseFirestore.DocumentData | undefined | null): boolean {
+  return data?.showcase === true
+}
+
+export const SHOWCASE_BLOCKED = 'Es un local de ejemplo: no se puede reservar, reseñar ni canjear.'

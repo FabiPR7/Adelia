@@ -5,6 +5,7 @@ import { Router, type Request, type Response } from 'express'
 import { prepareMissionEvaluation, runMissionEngine } from '../gamification/missions/evaluate.ts'
 import { verifyCustomerUid } from '../auth/verifyRequest.ts'
 import { adminDb } from '../firebase-admin.ts'
+import { isShowcaseCompany, SHOWCASE_BLOCKED } from '../company/unclaimedListing.ts'
 import { readGamificationFromDocs, userGamificationRef, writeGamification } from '../data/userGamification.ts'
 import {
   appendClaimToState,
@@ -896,6 +897,10 @@ router.post('/claim', async (req: Request, res: Response) => {
     }
 
     const company = companySnap.data()!
+    if (isShowcaseCompany(company)) {
+      res.status(403).json({ error: SHOWCASE_BLOCKED })
+      return
+    }
     // El dueño no puede canjear premios de su propio local (inflaría su liga de premios).
     if (company.ownerUid === customer.uid) {
       res.status(403).json({ error: 'No puedes canjear premios de tu propio restaurante.' })

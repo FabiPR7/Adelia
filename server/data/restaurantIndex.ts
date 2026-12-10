@@ -83,6 +83,8 @@ export interface RestaurantIndexDoc {
   /** Ficha creada por Adelia con datos públicos; el local aún no la gestiona. */
   unclaimed?: boolean
   unclaimedGeohash?: string
+  /** Local de ejemplo: fuera de Buscar y de la liga. */
+  showcase?: boolean
   unclaimedCityKey?: string
   /** Se puede reservar ahora por Adelia (modo del local y mesas): lo decide el servidor. */
   canReserve?: boolean
@@ -187,7 +189,8 @@ export function mapRestaurantIndexDoc(
   id: string,
   data: FirebaseFirestore.DocumentData,
 ): PublicDiscoveryRestaurantPayload | null {
-  if (data.hasProfile === false || data.deactivated === true) {
+  // El local de ejemplo no sale en Buscar (solo por su enlace).
+  if (data.hasProfile === false || data.deactivated === true || data.showcase === true) {
     return null
   }
 
@@ -550,6 +553,7 @@ export function buildRestaurantIndexPayload(
       ? data.reservationMode
       : 'optional',
     unclaimed: data.unclaimed === true,
+    showcase: data.showcase === true,
     // Desactivado por el dueño o por el admin: fuera de Buscar.
     deactivated: data.deactivated === true || data.deactivatedByAdmin === true,
     hasProfile: Boolean(

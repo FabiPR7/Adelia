@@ -126,6 +126,8 @@ export default function BookingRestaurantLanding({
   // Ficha creada por Adelia con datos públicos: sin reservas, promos ni reseñas.
   const unclaimed = company.unclaimed === true
   const claimHref = `/empresa/alta?local=${encodeURIComponent(company.name)}`
+  // Local de ejemplo: completo, pero sin reseñas ni avisos de problemas (no es real).
+  const showcase = company.showcase === true
 
   useEffect(() => {
     let cancelled = false
@@ -368,6 +370,18 @@ export default function BookingRestaurantLanding({
       </div>
       )}
 
+      {showcase ? (
+        <div className={styles.showcaseWrap}>
+          <div className={styles.claimCard}>
+            <div>
+              <strong>Local de ejemplo · así puede verse tu ficha en Adelia</strong>
+              <span>Carta con fotos, promociones, tema propio y reservas. Este local y sus promos no son reales.</span>
+            </div>
+            <Link to="/empresa/alta" className={styles.claimButton}>Crear la mía gratis</Link>
+          </div>
+        </div>
+      ) : null}
+
       {unclaimed ? null : <RestaurantPrestige slug={company.slug} themed={Boolean(profileTheme)} />}
 
       <div className={styles.layout}>
@@ -570,7 +584,7 @@ export default function BookingRestaurantLanding({
         </aside>
       </div>
 
-      {unclaimed ? null : (
+      {unclaimed || showcase ? null : (
       <div className={styles.reviews}>
         <PublicRestaurantReviews
           companySlug={company.slug}
@@ -588,7 +602,7 @@ export default function BookingRestaurantLanding({
         <ThemeSceneCta theme={profileTheme} canReserve={acceptsReservations} onReserve={reserveOrExplain} />
       ) : null}
 
-      {isCustomer && !unclaimed ? (
+      {isCustomer && !unclaimed && !showcase ? (
         <div className={styles.reportRow}>
           <span>¿No te dieron la promoción o no respetaron tu reserva?</span>
           <button type="button" className={styles.reportButton} onClick={() => setReportOpen(true)}>

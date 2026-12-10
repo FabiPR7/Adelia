@@ -8,6 +8,7 @@ export type CompanyNotificationType =
   | 'reservation_new'
   | 'reservation_cancelled_by_client'
   | 'setup_no_tables'
+  | 'setup_starter_content'
   | 'league_result'
   | 'frame_earned'
   | 'frame_gift'
