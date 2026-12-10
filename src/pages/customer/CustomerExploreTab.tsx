@@ -280,9 +280,15 @@ function CustomerExploreTab() {
       : { list: arrangeDiscovery(rest), count: 0 }
   }, [filteredRestaurants, nearbyActive, userCoords, selectedCity, appliedCity, homeCityName, feedDistancesKm, feedOrigin, discovery.keepOrder])
 
+  // Carruseles, mapa y secciones destacadas: solo locales de Adelia. Las fichas «sin
+  // reclamar» (pueden ser cientos) solo van en la lista de abajo, que carga por tandas;
+  // pintarlas todas aquí (fotos, marcadores del mapa) dejaba Buscar muy lento en el móvil.
+  const featuredList = useMemo(() => local.list.filter((restaurant) => !restaurant.unclaimed), [local.list])
+  const featuredAll = useMemo(() => restaurants.filter((restaurant) => !restaurant.unclaimed), [restaurants])
+  const featuredFiltered = useMemo(() => filteredRestaurants.filter((restaurant) => !restaurant.unclaimed), [filteredRestaurants])
   const { primary, secondary } = useMemo(
-    () => splitRestaurantsForCarousels(local.list),
-    [local.list],
+    () => splitRestaurantsForCarousels(featuredList),
+    [featuredList],
   )
 
   // Los de tu zona (o todos si no hay ninguno cerca): para la reseña y las promos de abajo.
@@ -539,7 +545,7 @@ function CustomerExploreTab() {
           <>
             <LazySection minHeight={420}>
               <NearbyRestaurantsMap
-                restaurants={filteredRestaurants}
+                restaurants={featuredFiltered}
                 userCoords={userCoords}
                 homeCoords={homeCoords}
                 locating={nearbyState === 'locating'}
@@ -552,15 +558,15 @@ function CustomerExploreTab() {
             <LazySection minHeight={280}>
               <CollectionProgress
                 city={selectedCity?.name || profileTownName(profile)}
-                restaurants={restaurants}
-                onOpenRestaurant={openFrom(restaurants)}
+                restaurants={featuredAll}
+                onOpenRestaurant={openFrom(featuredAll)}
               />
             </LazySection>
             <LazySection minHeight={480}>
               <MonthPodium city={selectedCity?.name || zoneCity} />
             </LazySection>
             <LazySection minHeight={300}>
-              <VisitRows restaurants={local.list} />
+              <VisitRows restaurants={featuredList} />
             </LazySection>
             <LazySection minHeight={220}>
               <FeaturedReviewHighlight

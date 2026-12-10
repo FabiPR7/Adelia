@@ -25,6 +25,11 @@ export function optimizeCloudinaryUrl(
 
   url = ensureHttpsUrl(url)
 
+  // Fotos libres de las fichas «sin reclamar»: para tarjetas pequeñas, la versión de 480 px.
+  if (url.includes('/listing-photos/') && !url.includes('/listing-photos/480/') && (options.width ?? Infinity) <= 600) {
+    return url.replace('/listing-photos/', '/listing-photos/480/')
+  }
+
   if (!url.includes('res.cloudinary.com') || !url.includes('/upload/')) {
     return url
   }

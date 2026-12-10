@@ -52,7 +52,7 @@ function NearbyRestaurantFeedCard({
 
   useEffect(() => {
     if (restaurant.id) {
-      trackAppEvent('search_impression', { companyId: restaurant.id, source: 'nearby' })
+      if (!restaurant.unclaimed) trackAppEvent('search_impression', { companyId: restaurant.id, source: 'nearby' })
     }
   }, [restaurant.id])
 

@@ -48,7 +48,7 @@ function RestaurantDiscoveryCard({
 
   useEffect(() => {
     if (restaurant.id) {
-      trackAppEvent('search_impression', { companyId: restaurant.id, source: 'discovery' })
+      if (!restaurant.unclaimed) trackAppEvent('search_impression', { companyId: restaurant.id, source: 'discovery' })
     }
   }, [restaurant.id])
 
