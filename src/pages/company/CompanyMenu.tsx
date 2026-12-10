@@ -64,8 +64,8 @@ import { getMenuAllergenIcon, getMenuAllergenLabel, MENU_ALLERGEN_OPTIONS } from
 import { getFirestoreErrorMessage } from '../../services/firestore'
 import { getCompanyPromotions } from '../../services/promotions'
 import { copyTextToClipboard, getPublicMenuBoardUrl, slugify, withQrMark } from '../../utils/helpers'
-import { buildMenuSheet } from '../../utils/qrPrintSheets'
-import QrPrintStyleModal from '../../components/QrPrintStyleModal'
+import QrCardDesignerModal from '../../components/QrCardDesignerModal'
+import { getCompanyMainPhotoUrl } from '../../utils/companyPhotos'
 import {
   createCompanyMenuBoard,
   createCompanyMenuNode,
@@ -2277,16 +2277,17 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       />
 
       {isMenuSheetPickerOpen && company && selectedBoard && selectedBoardPublicUrl ? (
-        <QrPrintStyleModal
-          title="QR para las mesas"
-          hint="Hoja A4 con 12 QR de la carta para recortar. Elige el estilo."
-          build={(style, scale) => buildMenuSheet({
+        <QrCardDesignerModal
+          heading="Tarjetas de la carta para las mesas"
+          content={{
+            kind: 'carta',
             restaurantName: company.name,
-            boardName: selectedBoard.name,
+            description: /^carta$/i.test(selectedBoard.name.trim()) ? '' : selectedBoard.name.trim(),
+            photoUrl: getCompanyMainPhotoUrl(company.photos ?? [], company.mainPhotoIndex ?? 0) ?? undefined,
             qrUrl: withQrMark(selectedBoardPublicUrl, 'carta'),
-            style,
-            scale,
-          })}
+          }}
+          defaultTitle="Mira nuestra carta"
+          storageKey={`adelia-card-design-carta-${company.id}`}
           filename={`qr-mesas-${slugify(selectedBoard.name)}-${slugify(company.slug || company.name)}.pdf`}
           onClose={() => setIsMenuSheetPickerOpen(false)}
         />

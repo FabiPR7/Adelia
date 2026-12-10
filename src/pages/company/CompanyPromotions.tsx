@@ -89,8 +89,7 @@ import { defaultQrBrandingConfig, resolveBrandedQrOptions } from '../../utils/qr
 import styles from './CompanyPromotions.module.css'
 import { useQrScanCounts } from '../../hooks/useQrScanCounts'
 import QrScanBadge from '../../components/QrScanBadge'
-import QrPrintStyleModal from '../../components/QrPrintStyleModal'
-import { buildPromoCouponSheet, type QrPrintStyle } from '../../utils/qrPrintSheets'
+import QrCardDesignerModal from '../../components/QrCardDesignerModal'
 
 interface CompanyPromotionsProps {
   companyId: string
@@ -1590,19 +1589,18 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
         onCancel={() => setDeleteTarget(null)}
       />
       {couponsOpen && company && promotionLandingUrl && scanPreviewPromotion ? (
-        <QrPrintStyleModal
-          title="Cupones para repartir"
-          hint="4 cupones por hoja A4. Recórtalos y repártelos: al escanearlos se llega a esta promo."
-          filename={`cupones-${company.slug}-${editingId ?? 'promo'}.pdf`}
-          build={(style: QrPrintStyle, scale?: number) => buildPromoCouponSheet({
+        <QrCardDesignerModal
+          heading="Cupones para repartir"
+          content={{
+            kind: 'promo',
             restaurantName: company.name,
-            title: scanPreviewPromotion.title,
             description: scanPreviewPromotion.description,
             photoUrl: scanPreviewPromotion.photoUrl || scanPreviewPromotion.companyPhotoUrl,
             qrUrl: withQrMark(promotionLandingUrl, 'promo'),
-            style,
-            scale,
-          })}
+          }}
+          defaultTitle={scanPreviewPromotion.title}
+          storageKey={`adelia-card-design-promo-${company.id}`}
+          filename={`cupones-${company.slug}-${editingId ?? 'promo'}.pdf`}
           onClose={() => setCouponsOpen(false)}
         />
       ) : null}
