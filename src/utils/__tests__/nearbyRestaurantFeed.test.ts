@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { nextNearbyFeedCount, sliceNearbyFeed } from '../nearbyRestaurantFeed'
 
 describe('nearbyRestaurantFeed', () => {
-  it('starts with five items and grows five at a time', () => {
-    expect(nextNearbyFeedCount(0, 23)).toBe(5)
-    expect(nextNearbyFeedCount(5, 23)).toBe(10)
-    expect(nextNearbyFeedCount(20, 23)).toBe(23)
+  it('starts with twenty items and grows twenty at a time', () => {
+    expect(nextNearbyFeedCount(0, 53)).toBe(20)
+    expect(nextNearbyFeedCount(20, 53)).toBe(40)
+    expect(nextNearbyFeedCount(40, 53)).toBe(53)
     expect(nextNearbyFeedCount(23, 23)).toBe(23)
   })
 
