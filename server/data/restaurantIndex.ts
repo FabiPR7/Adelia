@@ -406,12 +406,12 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     const prefixes = geohashPrefixesForRadius(lat, lng, radiusKm)
     const perCell = Math.max(10, Math.ceil(capped * 1.5 / prefixes.length))
     // Primero los locales de Adelia; las fichas sin reclamar solo rellenan los huecos.
-    const nearby = async (field: 'geohash' | 'unclaimedGeohash') => {
+    const nearby = async (field: 'geohash' | 'unclaimedGeohash', cellLimit = perCell) => {
     const snapshots = await Promise.all(prefixes.map((prefix) => indexed
       .orderBy(field)
       .startAt(prefix)
       .endAt(`${prefix}`)
-      .limit(perCell)
+      .limit(cellLimit)
       .get()))
     const unique = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>()
     for (const snap of snapshots) {
@@ -426,7 +426,8 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     const inRadius = await nearby('geohash')
     const seen = new Set(inRadius.map((item) => item.id))
     const fill = inRadius.length < capped
-      ? (await nearby('unclaimedGeohash')).filter((item) => !seen.has(item.id))
+      // Cada zona puede traer todos los huecos libres: suelen estar juntas en una o dos zonas.
+      ? (await nearby('unclaimedGeohash', capped - inRadius.length)).filter((item) => !seen.has(item.id))
       : []
     return { restaurants: sortDiscovery([...inRadius, ...fill], { lat, lng }).slice(0, capped), nextCursor: null }
   }
