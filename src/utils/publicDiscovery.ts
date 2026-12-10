@@ -12,6 +12,8 @@ import {
 import { parseCompanyReservationMode } from '../data/companyReservationMode'
 
 export interface PublicDiscoveryRestaurant {
+  /** Ficha sin reclamar (datos públicos, foto ilustrativa): siempre después de los locales de Adelia. */
+  unclaimed?: boolean
   id: string
   name: string
   slug: string
@@ -333,6 +335,8 @@ export function sortRestaurantsByDistance(
   distancesKm: Record<string, number>,
 ): PublicDiscoveryRestaurant[] {
   return [...restaurants].sort((left, right) => {
+    // Los locales de Adelia siempre antes que las fichas sin reclamar.
+    if (Boolean(left.unclaimed) !== Boolean(right.unclaimed)) return left.unclaimed ? 1 : -1
     const leftDistance = (distancesKm[left.slug] ?? Number.POSITIVE_INFINITY) - discoveryBoostTier(left) * BOOST_KM
     const rightDistance = (distancesKm[right.slug] ?? Number.POSITIVE_INFINITY) - discoveryBoostTier(right) * BOOST_KM
     return leftDistance - rightDistance

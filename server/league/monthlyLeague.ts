@@ -202,7 +202,7 @@ async function loadMonthDataFromLedger(month: string): Promise<MonthData> {
     const data = doc.data()
     const companyId = String(data.companyId || doc.id)
     const companyData = meta.companyMeta.get(companyId)
-    if (data.deactivated === true || companyData?.deactivated === true || !data.name) continue
+    if (data.deactivated === true || data.unclaimed === true || companyData?.deactivated === true || !data.name) continue
     if (meta.paused.has(companyId)) continue
     const level = getCompanyLevelForXp(meta.xpByCompany.get(companyId) ?? 0)
     restaurants.set(companyId, {
@@ -280,7 +280,7 @@ async function loadMonthDataFromReservations(month: string): Promise<MonthData> 
     const data = doc.data()
     const companyId = String(data.companyId || doc.id)
     const meta = companyMeta.get(companyId)
-    if (data.deactivated === true || meta?.deactivated === true || !data.name) continue
+    if (data.deactivated === true || data.unclaimed === true || meta?.deactivated === true || !data.name) continue
     // Compite en pausa por trampa: fuera de la liga mientras dure.
     if (paused.has(companyId)) continue
     const level = getCompanyLevelForXp(xpByCompany.get(companyId) ?? 0)

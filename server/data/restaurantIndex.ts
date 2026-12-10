@@ -74,12 +74,16 @@ export interface RestaurantIndexDoc {
   /** Para "cerca de ti": consultas por rango sin leer toda la colección. */
   geohash?: string
   /** Ciudad normalizada (sin tildes ni mayúsculas) para buscar por igualdad. */
-  municipalityKey: string
+  municipalityKey?: string
   reviewCount: number
   reviewRatingSum: number
   reviewAdelinas: number
   reservationMode?: 'required' | 'optional' | 'none'
   deactivated?: boolean
+  /** Ficha creada por Adelia con datos públicos; el local aún no la gestiona. */
+  unclaimed?: boolean
+  unclaimedGeohash?: string
+  unclaimedCityKey?: string
   /** Se puede reservar ahora por Adelia (modo del local y mesas): lo decide el servidor. */
   canReserve?: boolean
   hasProfile: boolean
@@ -157,6 +161,8 @@ export interface PublicDiscoveryRestaurantPayload {
   matchedDishes?: string[]
   /** Platos con foto de su carta (pancarta de platos de Buscar). */
   photoDishes?: PhotoDish[]
+  /** Sin reclamar: sin reservas, promos ni reseñas, con foto ilustrativa. */
+  unclaimed?: boolean
 }
 
 function asString(value: unknown): string {
@@ -218,6 +224,7 @@ export function mapRestaurantIndexDoc(
       : parseCompanyReservationMode(data.reservationMode) !== 'none',
     ...(asDiscoverySchedule(data.schedule) ? { schedule: asDiscoverySchedule(data.schedule) } : {}),
     ...(asPhotoDishes(data.photoDishes).length > 0 ? { photoDishes: asPhotoDishes(data.photoDishes) } : {}),
+    ...(data.unclaimed === true ? { unclaimed: true } : {}),
   }
 }
 
@@ -348,6 +355,10 @@ function sortDiscovery(
   near?: { lat: number; lng: number },
 ): PublicDiscoveryRestaurantPayload[] {
   return items.sort((left, right) => {
+    // Los locales de Adelia siempre antes que las fichas sin reclamar.
+    if (Boolean(left.unclaimed) !== Boolean(right.unclaimed)) {
+      return left.unclaimed ? 1 : -1
+    }
     if (left.discoveryFeatured !== right.discoveryFeatured) {
       return left.discoveryFeatured ? -1 : 1
     }
@@ -394,8 +405,10 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     const { lat, lng, radiusKm } = query.near
     const prefixes = geohashPrefixesForRadius(lat, lng, radiusKm)
     const perCell = Math.max(10, Math.ceil(capped * 1.5 / prefixes.length))
+    // Primero los locales de Adelia; las fichas sin reclamar solo rellenan los huecos.
+    const nearby = async (field: 'geohash' | 'unclaimedGeohash') => {
     const snapshots = await Promise.all(prefixes.map((prefix) => indexed
-      .orderBy('geohash')
+      .orderBy(field)
       .startAt(prefix)
       .endAt(`${prefix}`)
       .limit(perCell)
@@ -404,12 +417,18 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     for (const snap of snapshots) {
       for (const docSnap of snap.docs) unique.set(docSnap.id, docSnap)
     }
-    const inRadius = toPayload([...unique.values()]).filter((item) => (
+    return toPayload([...unique.values()]).filter((item) => (
       item.latitude != null
       && item.longitude != null
       && distanceKm({ lat, lng }, { lat: item.latitude, lng: item.longitude }) <= radiusKm
     ))
-    return { restaurants: sortDiscovery(inRadius, { lat, lng }).slice(0, capped), nextCursor: null }
+    }
+    const inRadius = await nearby('geohash')
+    const seen = new Set(inRadius.map((item) => item.id))
+    const fill = inRadius.length < capped
+      ? (await nearby('unclaimedGeohash')).filter((item) => !seen.has(item.id))
+      : []
+    return { restaurants: sortDiscovery([...inRadius, ...fill], { lat, lng }).slice(0, capped), nextCursor: null }
   }
 
   if (query.q) {
@@ -433,7 +452,11 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
 
   if (query.city) {
     const snapshot = await indexed.where('municipalityKey', '==', cityKey(query.city)).limit(capped).get()
-    return { restaurants: sortDiscovery(toPayload(snapshot.docs)), nextCursor: null }
+    const fill = snapshot.size < capped
+      ? (await indexed.where('unclaimedCityKey', '==', cityKey(query.city)).limit(capped - snapshot.size).get()).docs
+      : []
+    const ids = new Set(snapshot.docs.map((docSnap) => docSnap.id))
+    return { restaurants: sortDiscovery(toPayload([...snapshot.docs, ...fill.filter((docSnap) => !ids.has(docSnap.id))])), nextCursor: null }
   }
 
   // General: los más valorados, por páginas (índice simple de un campo, sin compuesto).
@@ -491,8 +514,16 @@ export function buildRestaurantIndexPayload(
     postalCode,
     latitude,
     longitude,
-    ...(latitude != null && longitude != null ? { geohash: encodeGeohash(latitude, longitude) } : {}),
-    municipalityKey: cityKey(municipality),
+    // Sin reclamar: campos de zona y ciudad aparte, para que solo rellenen huecos en Buscar
+    // y nunca quiten sitio a los locales que sí están en Adelia.
+    ...(latitude != null && longitude != null
+      ? data.unclaimed === true
+        ? { unclaimedGeohash: encodeGeohash(latitude, longitude) }
+        : { geohash: encodeGeohash(latitude, longitude) }
+      : {}),
+    ...(data.unclaimed === true
+      ? { unclaimedCityKey: cityKey(municipality) }
+      : { municipalityKey: cityKey(municipality) }),
     photoUrl,
     logoUrl,
     characteristics,
@@ -517,6 +548,7 @@ export function buildRestaurantIndexPayload(
     reservationMode: data.reservationMode === 'required' || data.reservationMode === 'none'
       ? data.reservationMode
       : 'optional',
+    unclaimed: data.unclaimed === true,
     // Desactivado por el dueño o por el admin: fuera de Buscar.
     deactivated: data.deactivated === true || data.deactivatedByAdmin === true,
     hasProfile: Boolean(

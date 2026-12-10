@@ -104,6 +104,8 @@ export interface PublicBookingCompany {
   timeSlotMinutes: number
   reservationMode: import('../data/companyReservationMode').CompanyReservationMode
   schedule: CompanySchedule
+  /** Ficha creada por Adelia con datos públicos: el local aún no la gestiona. */
+  unclaimed?: boolean
   floorPlan: FloorPlan
   floorPlans: FloorPlan[]
   reviewCount: number

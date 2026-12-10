@@ -10,6 +10,7 @@ import { requireSpanishPhone } from '../security/phone.ts'
 import { createStripeClient, isStripeConfigured } from '../stripe/config.ts'
 import { parseSaasCheckoutPlanId, SAAS_CHECKOUT_META } from '../stripe/saasCatalog.ts'
 import { defaultSchedule, slugToAuthEmail, slugify } from '../utils.ts'
+import { releaseUnclaimedSlug } from '../company/unclaimedListing.ts'
 
 function requirePassword(value: unknown): string {
   if (typeof value !== 'string') {
@@ -135,8 +136,8 @@ async function provisionCompanyAccount(
     throw new InputError('Elige un nombre de local con letras o números.')
   }
 
-  const slugConflict = await adminDb.collection(COLLECTIONS.companies).where('slug', '==', slug).limit(1).get()
-  if (!slugConflict.empty) {
+  // Si su local ya salía como ficha «sin reclamar», esa ficha se borra y queda la suya.
+  if (!(await releaseUnclaimedSlug(slug))) {
     throw new InputError('Ya hay un local con ese nombre. Prueba una variante.')
   }
 

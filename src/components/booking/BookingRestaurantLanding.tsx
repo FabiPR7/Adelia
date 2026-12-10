@@ -123,10 +123,14 @@ export default function BookingRestaurantLanding({
   const mainPhotoIndex = company.mainPhotoIndex ?? 0
   // Lo decide el servidor (por ejemplo, sin mesas no se puede reservar).
   const acceptsReservations = booking.canReserve
+  // Ficha creada por Adelia con datos públicos: sin reservas, promos ni reseñas.
+  const unclaimed = company.unclaimed === true
+  const claimHref = `/empresa/alta?local=${encodeURIComponent(company.name)}`
 
   useEffect(() => {
     let cancelled = false
 
+    if (company.unclaimed) return
     void fetchPublicPromotionsBySlug(company.slug)
       .then((items) => {
         if (!cancelled) {
@@ -211,7 +215,7 @@ export default function BookingRestaurantLanding({
       data-profile-theme={profileTheme?.id}
       className={[
         styles.page,
-        styles.pageWithBar,
+        unclaimed ? '' : styles.pageWithBar,
         profileTheme ? styles.themed : '',
         browseNav.enter === 'next' ? styles.enterFromRight : '',
         browseNav.enter === 'prev' ? styles.enterFromLeft : '',
@@ -281,6 +285,7 @@ export default function BookingRestaurantLanding({
         )}
 
         <div className={styles.heroShade} aria-hidden="true" />
+        {unclaimed && heroImage ? <span className={styles.illustrativeTag}>Foto ilustrativa</span> : null}
         {profileTheme ? <ThemeHeroDecor theme={profileTheme} /> : null}
 
         <div className={styles.heroContent}>
@@ -324,6 +329,17 @@ export default function BookingRestaurantLanding({
         restaurantCoords={restaurantCoords}
       />
 
+      {unclaimed ? (
+        <div className={styles.actionsWrap}>
+          <div className={styles.claimCard}>
+            <div>
+              <strong>Este local aún no gestiona su ficha en Adelia</strong>
+              <span>Datos públicos de © OpenStreetMap y foto ilustrativa. Todavía no se puede reservar ni hay promociones.</span>
+            </div>
+            <Link to={claimHref} className={styles.claimButton}>¿Es tu local? Reclámalo gratis</Link>
+          </div>
+        </div>
+      ) : (
       <div className={styles.actionsWrap}>
         <div
           className={styles.actions}
@@ -350,8 +366,9 @@ export default function BookingRestaurantLanding({
           </Link>
         </div>
       </div>
+      )}
 
-      <RestaurantPrestige slug={company.slug} themed={Boolean(profileTheme)} />
+      {unclaimed ? null : <RestaurantPrestige slug={company.slug} themed={Boolean(profileTheme)} />}
 
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
@@ -393,7 +410,7 @@ export default function BookingRestaurantLanding({
             </section>
           ) : null}
 
-          {allPhotos.length > 0 || (company.videos?.length ?? 0) > 0 ? (
+          {!unclaimed && (allPhotos.length > 0 || (company.videos?.length ?? 0) > 0) ? (
           <section className={styles.section} aria-label="Fotos del local">
             <RestaurantPhotoCollage
               photos={allPhotos}
@@ -405,6 +422,7 @@ export default function BookingRestaurantLanding({
           </section>
           ) : null}
 
+          {unclaimed ? null : (
           <Link to={menuHref} className={styles.menuCard}>
             <span className={styles.menuIcon}>
               <BookOpen size={26} aria-hidden="true" />
@@ -418,6 +436,7 @@ export default function BookingRestaurantLanding({
               <ArrowRight size={16} aria-hidden="true" />
             </span>
           </Link>
+          )}
 
           <section className={styles.section} aria-labelledby="restaurant-about-title">
             <h2 id="restaurant-about-title" className={styles.sectionTitle}>Sobre el local</h2>
@@ -460,16 +479,22 @@ export default function BookingRestaurantLanding({
 
         <aside className={styles.aside}>
           <div className={styles.asideCard}>
-            <h2>Reserva tu mesa</h2>
-            {acceptsReservations && reservationNote ? <p>{reservationNote}</p> : null}
-            <button
-              type="button"
-              className={`${styles.asideReserve}${reserveOffClass}`}
-              onClick={reserveOrExplain}
-              aria-disabled={!acceptsReservations}
-            >
-              Reservar mesa
-            </button>
+            {unclaimed ? (
+              <h2>Información del local</h2>
+            ) : (
+              <>
+                <h2>Reserva tu mesa</h2>
+                {acceptsReservations && reservationNote ? <p>{reservationNote}</p> : null}
+                <button
+                  type="button"
+                  className={`${styles.asideReserve}${reserveOffClass}`}
+                  onClick={reserveOrExplain}
+                  aria-disabled={!acceptsReservations}
+                >
+                  Reservar mesa
+                </button>
+              </>
+            )}
 
             {todaySchedule || weekLines.length > 0 ? (
               <section id="horario" className={styles.hours} aria-label="Horario">
@@ -545,6 +570,7 @@ export default function BookingRestaurantLanding({
         </aside>
       </div>
 
+      {unclaimed ? null : (
       <div className={styles.reviews}>
         <PublicRestaurantReviews
           companySlug={company.slug}
@@ -556,12 +582,13 @@ export default function BookingRestaurantLanding({
         />
         {reviewWriter.overlays}
       </div>
+      )}
 
       {profileTheme ? (
         <ThemeSceneCta theme={profileTheme} canReserve={acceptsReservations} onReserve={reserveOrExplain} />
       ) : null}
 
-      {isCustomer ? (
+      {isCustomer && !unclaimed ? (
         <div className={styles.reportRow}>
           <span>¿No te dieron la promoción o no respetaron tu reserva?</span>
           <button type="button" className={styles.reportButton} onClick={() => setReportOpen(true)}>
@@ -589,6 +616,7 @@ export default function BookingRestaurantLanding({
         </div>
       ) : null}
 
+      {unclaimed ? null : (
       <div className={styles.mobileBar}>
           <Link to={menuHref} className={styles.mobileBarLink}>
             <BookOpen size={18} aria-hidden="true" />
@@ -607,6 +635,7 @@ export default function BookingRestaurantLanding({
             Reservar mesa
           </button>
         </div>
+      )}
     </div>
   )
 }

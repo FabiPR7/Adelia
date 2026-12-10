@@ -10,6 +10,7 @@ import { syncRestaurantIndex } from '../data/restaurantIndex.ts'
 import { writeCompanyOps } from '../data/companyOps.ts'
 import { defaultCompanyEmailTemplates } from '../email/emailTemplateDefaults.ts'
 import { applyPlanFeatureLimitsIfChanged } from '../company/enforcePlanLimits.ts'
+import { releaseUnclaimedSlug } from '../company/unclaimedListing.ts'
 import { CompanyDeletionBlockedError, deleteCompanyAccount } from '../stripe/saasPlanChanges.ts'
 
 const router = Router()
@@ -75,13 +76,8 @@ router.post('/', async (req: Request<Record<string, string>>, res: Response) => 
     const email = slugToAuthEmail(slug)
 
     if (canUseAdminSdk) {
-      const slugConflict = await adminDb
-        .collection('companies')
-        .where('slug', '==', slug)
-        .limit(1)
-        .get()
-
-      if (!slugConflict.empty) {
+      // Una ficha «sin reclamar» con ese nombre se sustituye por la de verdad.
+      if (!(await releaseUnclaimedSlug(slug))) {
         res.status(409).json({ error: 'Ya existe una empresa con ese nombre.' })
         return
       }

@@ -70,7 +70,8 @@ export function buildBookingRules(data: CompanyData, bookableTableCount: number)
   const canReserve = accepts && hasTables
 
   let note: string
-  if (accepts && !hasTables) note = 'Por ahora no acepta reservas por Adelia. Puedes ir sin reserva.'
+  if (data.unclaimed === true) note = 'Este local aún no gestiona su ficha en Adelia.'
+  else if (accepts && !hasTables) note = 'Por ahora no acepta reservas por Adelia. Puedes ir sin reserva.'
   else if (mode === 'required') note = 'Este local trabaja solo con reserva.'
   else if (accepts) note = 'Reserva opcional: también puedes venir sin mesa.'
   else note = 'No se aceptan reservas. Solo mesa libre.'

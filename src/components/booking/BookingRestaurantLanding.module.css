@@ -1321,3 +1321,76 @@
   flex: 0 0 auto;
   opacity: 0.7;
 }
+
+/* Ficha sin reclamar: aviso y botón para que el dueño la reclame. */
+.claimCard {
+  display: grid;
+  gap: 0.85rem;
+  max-width: none;
+  margin: 0 auto;
+  padding: 1rem 1.1rem;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 18px 44px rgba(50, 30, 22, 0.16);
+}
+
+.claimCard strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--color-brown);
+}
+
+.claimCard span {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.claimButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border-radius: 16px;
+  background: var(--landing-accent);
+  color: #fff7f0;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.claimButton:hover {
+  background: var(--landing-accent-strong);
+}
+
+.claimButton:active {
+  transform: scale(0.97);
+}
+
+.claimButton:focus-visible {
+  outline: 2px solid var(--landing-accent);
+  outline-offset: 3px;
+}
+
+@media (min-width: 720px) {
+  .claimCard {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+
+.illustrativeTag {
+  position: absolute;
+  right: 1rem;
+  top: 4.25rem;
+  z-index: 3;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(20, 14, 10, 0.55);
+  color: #fff;
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+}

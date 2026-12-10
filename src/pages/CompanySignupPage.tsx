@@ -117,7 +117,8 @@ function CompanySignupPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
-  const [name, setName] = useState('')
+  // ?local=Nombre: viene de «¿Es tu local? Reclámalo» en una ficha sin reclamar.
+  const [name, setName] = useState(() => searchParams.get('local') ?? '')
   const [location, setLocation] = useState('')
   const [website, setWebsite] = useState('')
   const [city, setCity] = useState<CitySuggestion | null>(null)

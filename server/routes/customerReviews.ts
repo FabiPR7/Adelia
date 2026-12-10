@@ -7,6 +7,7 @@ import { applyReviewBoostIfOwned, numberRecord } from '../gamification/inventory
 import { REVIEW_BOOST_ITEM_ID } from '../gamification/inventoryItems.ts'
 import { notifyCompanyReviewScoreChange } from '../notifications/companyNotifications.ts'
 import { syncCompanyGamificationDoc } from '../gamification/syncCompany.ts'
+import { isUnclaimedCompany } from '../company/unclaimedListing.ts'
 
 const router = Router()
 
@@ -258,6 +259,7 @@ router.post('/', async (req: Request, res: Response) => {
       if (reviewSnap.exists) throw new Error('Ya tienes una reseña en este restaurante.')
       // El dueño no puede reseñar su propio local.
       if (companySnap.data()?.ownerUid === customer.uid) throw new Error('No puedes reseñar tu propio restaurante.')
+      if (isUnclaimedCompany(companySnap.data())) throw new Error('Este local aún no está en Adelia: no se puede reseñar.')
 
       const company = companySnap.data()!
       const user = userSnap.data()!
