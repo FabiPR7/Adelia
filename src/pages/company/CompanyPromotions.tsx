@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import {
   Check,
+  Download,
   Euro,
   Eye,
   Gift,
@@ -88,6 +89,8 @@ import { defaultQrBrandingConfig, resolveBrandedQrOptions } from '../../utils/qr
 import styles from './CompanyPromotions.module.css'
 import { useQrScanCounts } from '../../hooks/useQrScanCounts'
 import QrScanBadge from '../../components/QrScanBadge'
+import QrPrintStyleModal from '../../components/QrPrintStyleModal'
+import { buildPromoCouponSheet, type QrPrintStyle } from '../../utils/qrPrintSheets'
 
 interface CompanyPromotionsProps {
   companyId: string
@@ -179,6 +182,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
   const [pinError, setPinError] = useState<string | null>(null)
   const [pinSavedMessage, setPinSavedMessage] = useState<string | null>(null)
   const [scanPreviewOpen, setScanPreviewOpen] = useState(false)
+  const [couponsOpen, setCouponsOpen] = useState(false)
   const [qrPreviewUrl, setQrPreviewUrl] = useState<string | null>(null)
   const qrScanCounts = useQrScanCounts(companyId)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -1487,6 +1491,15 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                     <button
                       type="button"
                       className={styles.secondaryButton}
+                      onClick={() => setCouponsOpen(true)}
+                      disabled={!promotionLandingUrl || !scanPreviewPromotion}
+                    >
+                      <Download size={15} aria-hidden="true" />
+                      Descargar cupones
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.secondaryButton}
                       onClick={() => setScanPreviewOpen(true)}
                       disabled={!scanPreviewPromotion}
                     >
@@ -1576,6 +1589,23 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteTarget(null)}
       />
+      {couponsOpen && company && promotionLandingUrl && scanPreviewPromotion ? (
+        <QrPrintStyleModal
+          title="Cupones para repartir"
+          hint="4 cupones por hoja A4. Recórtalos y repártelos: al escanearlos se llega a esta promo."
+          filename={`cupones-${company.slug}-${editingId ?? 'promo'}.pdf`}
+          build={(style: QrPrintStyle, scale?: number) => buildPromoCouponSheet({
+            restaurantName: company.name,
+            title: scanPreviewPromotion.title,
+            description: scanPreviewPromotion.description,
+            photoUrl: scanPreviewPromotion.photoUrl || scanPreviewPromotion.companyPhotoUrl,
+            qrUrl: withQrMark(promotionLandingUrl, 'promo'),
+            style,
+            scale,
+          })}
+          onClose={() => setCouponsOpen(false)}
+        />
+      ) : null}
       {scanPreviewOpen && scanPreviewPromotion ? (
         <div className={styles.scanPreviewOverlay} role="dialog" aria-modal="true" aria-label="Vista previa de la promoción">
           <PromotionScanLanding

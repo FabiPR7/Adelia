@@ -3,6 +3,7 @@
  * nombre y el código QR). Hay 3 estilos para elegir (crema, negro y amarillo pastel):
  * - Puerta o ventana: un QR grande.
  * - Mesas: 12 tarjetitas con el QR de la carta para recortar.
+ * - Promociones: 4 cupones verticales para recortar y repartir.
  * Se dibujan a 300 ppp y se descargan en PDF.
  */
 const LOGO_URL = '/adelia-logo.png'
@@ -461,6 +462,246 @@ export async function buildMenuSheet(input: MenuSheetInput): Promise<HTMLCanvasE
     ctx.lineTo(PAGE_W, row * tileH)
     ctx.stroke()
   }
+  ctx.restore()
+
+  return canvas
+}
+
+export interface PromoCouponInput {
+  restaurantName: string
+  /** Lo que se gana («2×1 en tostadas»…). */
+  title: string
+  description?: string
+  /** Foto de la promo o del local (opcional). */
+  photoUrl?: string
+  /** Enlace que abre el QR (con la marca para contar escaneos). */
+  qrUrl: string
+  style?: QrPrintStyle
+  scale?: number
+}
+
+/** Foto que se puede pintar en el lienzo; si no carga, el cupón sale sin foto. */
+async function loadPhoto(src: string | undefined): Promise<HTMLImageElement | null> {
+  if (!src) return null
+  // Cloudinary: se pide a 1000 px para no bajar la foto original entera.
+  const url = src.includes('res.cloudinary.com') && src.includes('/upload/')
+    ? src.replace('/upload/', '/upload/c_fill,w_1000,h_760,q_auto,f_jpg/')
+    : src
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => resolve(null)
+    img.src = url
+  })
+}
+
+/** Pinta la foto recortada para llenar el hueco (como object-fit: cover). */
+function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const ratio = Math.max(w / img.width, h / img.height)
+  const sw = w / ratio
+  const sh = h / ratio
+  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
+}
+
+/** Texto centrado en varias líneas (corta por palabras); la última acaba en «…» si no cabe. */
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+  maxLines: number,
+): number {
+  const words = text.split(/\s+/).filter(Boolean)
+  const lines: string[] = []
+  let current = ''
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word
+    if (ctx.measureText(next).width <= maxWidth || !current) {
+      current = next
+    } else {
+      lines.push(current)
+      current = word
+    }
+  }
+  if (current) lines.push(current)
+  const shown = lines.slice(0, maxLines)
+  if (lines.length > maxLines) {
+    let last = shown[maxLines - 1]
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1)
+    shown[maxLines - 1] = `${last.trimEnd()}…`
+  }
+  ctx.textAlign = 'center'
+  shown.forEach((line, index) => ctx.fillText(line, cx, y + index * lineHeight))
+  return shown.length
+}
+
+const COUPON_CTA = 'Escanéame y consíguelo'
+const COUPON_HELP = 'Gratis con tu cuenta de Adelia'
+
+/**
+ * Hoja A4 con 4 cupones verticales de una promoción, para recortar y repartir.
+ * Cada cupón: foto, el premio en grande, una línea de corte de ticket y el QR.
+ */
+export async function buildPromoCouponSheet(input: PromoCouponInput): Promise<HTMLCanvasElement> {
+  const style = input.style ?? 'crema'
+  await loadFonts()
+  const [logo, qr, photo] = await Promise.all([
+    loadImage(LOGO_URL),
+    qrImage(input.qrUrl, 640, COLORS.ink, COLORS.white),
+    loadPhoto(input.photoUrl),
+  ])
+  const { canvas, ctx } = createPage(input.scale)
+
+  ctx.fillStyle = COLORS.white
+  ctx.fillRect(0, 0, PAGE_W, PAGE_H)
+
+  const cols = 2
+  const rows = 2
+  const tileW = PAGE_W / cols
+  const tileH = PAGE_H / rows
+  const inset = 44
+  const name = input.restaurantName.trim()
+  const title = input.title.trim() || 'Premio especial'
+  const description = (input.description ?? '').trim()
+
+  const dark = style === 'negro'
+  const bg = dark ? COLORS.night : style === 'crema' ? COLORS.cream : COLORS.white
+  const ink = dark ? COLORS.cream : COLORS.ink
+  const accent = dark ? COLORS.sand : style === 'crema' ? COLORS.brownLight : PASTEL.label
+  const soft = dark ? 'rgba(250, 247, 242, 0.72)' : COLORS.muted
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const x = col * tileW + inset
+      const y = row * tileH + inset
+      const w = tileW - inset * 2
+      const h = tileH - inset * 2
+      const cx = x + w / 2
+      const pad = 48
+      const textW = w - pad * 2 - 20
+
+      // Fondo del cupón.
+      ctx.save()
+      roundRect(ctx, x, y, w, h, 44)
+      ctx.clip()
+      if (style === 'amarillo') paintSoftBackground(ctx, x, y, w, h, PASTEL)
+      else {
+        ctx.fillStyle = bg
+        ctx.fillRect(x, y, w, h)
+      }
+      ctx.restore()
+      roundRect(ctx, x, y, w, h, 44)
+      ctx.strokeStyle = dark ? COLORS.sand : style === 'crema' ? COLORS.ink : PASTEL.line
+      ctx.lineWidth = style === 'crema' ? 5 : 4
+      ctx.stroke()
+
+      // Foto arriba, con el nombre del local encima.
+      const photoX = x + pad
+      const photoY = y + pad
+      const photoW = w - pad * 2
+      const photoH = 470
+      ctx.save()
+      roundRect(ctx, photoX, photoY, photoW, photoH, 30)
+      ctx.clip()
+      if (photo) {
+        drawCover(ctx, photo, photoX, photoY, photoW, photoH)
+      } else {
+        const fill = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH)
+        fill.addColorStop(0, dark ? '#3a2f26' : '#e9d9c1')
+        fill.addColorStop(1, dark ? '#16120f' : '#c4a882')
+        ctx.fillStyle = fill
+        ctx.fillRect(photoX, photoY, photoW, photoH)
+      }
+      const shade = ctx.createLinearGradient(0, photoY + photoH * 0.45, 0, photoY + photoH)
+      shade.addColorStop(0, 'rgba(20, 14, 10, 0)')
+      shade.addColorStop(1, 'rgba(20, 14, 10, 0.78)')
+      ctx.fillStyle = shade
+      ctx.fillRect(photoX, photoY, photoW, photoH)
+      ctx.restore()
+
+      // Sello «PREMIO» en la esquina de la foto.
+      ctx.font = sans(700)(30)
+      const stampText = 'PREMIO'
+      const stampW = ctx.measureText(stampText).width + 26 * 2 + 6 * (stampText.length - 1)
+      roundRect(ctx, photoX + 28, photoY + 28, stampW, 62, 31)
+      ctx.fillStyle = dark ? COLORS.sand : COLORS.white
+      ctx.fill()
+      ctx.fillStyle = COLORS.ink
+      spacedText(ctx, stampText, photoX + 28 + stampW / 2, photoY + 70, 6)
+
+      ctx.fillStyle = COLORS.white
+      fitText(ctx, name, cx, photoY + photoH - 48, photoW - 80, 76, serifItalic)
+
+      // El premio, en grande.
+      ctx.fillStyle = accent
+      ctx.font = sans(700)(32)
+      spacedText(ctx, 'TE INVITAMOS A', cx, photoY + photoH + 88, 8)
+      ctx.fillStyle = ink
+      ctx.font = serif(90)
+      const titleLines = wrapText(ctx, title, cx, photoY + photoH + 182, textW, 90, 2)
+      const cursor = photoY + photoH + 182 + (titleLines - 1) * 90
+      if (description) {
+        ctx.fillStyle = soft
+        ctx.font = sans(500)(36)
+        wrapText(ctx, description, cx, cursor + 66, textW, 46, titleLines > 1 ? 1 : 2)
+      }
+
+      // Línea de corte de ticket con dos muescas.
+      const cutY = y + 940
+      ctx.save()
+      ctx.strokeStyle = dark ? 'rgba(196, 168, 130, 0.6)' : '#cbbcaa'
+      ctx.lineWidth = 4
+      ctx.setLineDash([18, 14])
+      ctx.beginPath()
+      ctx.moveTo(x + 50, cutY)
+      ctx.lineTo(x + w - 50, cutY)
+      ctx.stroke()
+      ctx.restore()
+      for (const nx of [x, x + w]) {
+        ctx.beginPath()
+        ctx.arc(nx, cutY, 30, 0, Math.PI * 2)
+        ctx.fillStyle = COLORS.white
+        ctx.fill()
+      }
+
+      // QR en su caja blanca.
+      const qrSize = 400
+      const boxPad = 24
+      const boxY = cutY + 50
+      ctx.save()
+      if (!dark) {
+        ctx.shadowColor = 'rgba(92, 74, 58, 0.14)'
+        ctx.shadowBlur = 28
+        ctx.shadowOffsetY = 8
+      }
+      roundRect(ctx, cx - qrSize / 2 - boxPad, boxY, qrSize + boxPad * 2, qrSize + boxPad * 2, 28)
+      ctx.fillStyle = COLORS.white
+      ctx.fill()
+      ctx.restore()
+      ctx.drawImage(qr, cx - qrSize / 2, boxY + boxPad, qrSize, qrSize)
+
+      ctx.fillStyle = ink
+      fitText(ctx, COUPON_CTA, cx, boxY + qrSize + boxPad * 2 + 68, textW, 48, sans(700))
+      ctx.fillStyle = soft
+      fitText(ctx, COUPON_HELP, cx, boxY + qrSize + boxPad * 2 + 114, textW, 32, sans(500))
+      drawBrandRow(ctx, logo, cx, y + h - 40, 36, ink)
+    }
+  }
+
+  // Líneas para recortar entre cupones.
+  ctx.save()
+  ctx.strokeStyle = '#d8ccbd'
+  ctx.lineWidth = 2
+  ctx.setLineDash([16, 14])
+  ctx.beginPath()
+  ctx.moveTo(tileW, 0)
+  ctx.lineTo(tileW, PAGE_H)
+  ctx.moveTo(0, tileH)
+  ctx.lineTo(PAGE_W, tileH)
+  ctx.stroke()
   ctx.restore()
 
   return canvas
