@@ -106,7 +106,7 @@ function AdminCompaniesWorkspace({
   onCompanyChanged,
 }: AdminCompaniesWorkspaceProps) {
   const [query, setQuery] = useState('')
-  const [planFilter, setPlanFilter] = useState<CompanyPlanId | 'all'>('all')
+  const [planFilter, setPlanFilter] = useState<CompanyPlanId | 'all' | 'unclaimed' | 'showcase'>('all')
   const [selectedId, setSelectedId] = useState<string | 'new' | null>(companies[0]?.id ?? null)
   const [form, setForm] = useState<CompanyEditorState>(
     companies[0] ? formFromCompany(companies[0]) : EMPTY_FORM,
@@ -200,8 +200,12 @@ function AdminCompaniesWorkspace({
     const needle = query.trim().toLowerCase()
     return companies.filter((company) => {
       const planId = parseCompanyPlanId(company.planId)
-      if (planFilter !== 'all' && planId !== planFilter) {
-        return false
+      // Las fichas sin reclamar y el ejemplo solo salen en su botón.
+      if (planFilter === 'unclaimed' || planFilter === 'showcase') {
+        if (planFilter === 'unclaimed' ? !company.unclaimed : !company.showcase) return false
+      } else {
+        if (company.unclaimed || company.showcase) return false
+        if (planFilter !== 'all' && planId !== planFilter) return false
       }
       if (!needle) {
         return true
@@ -214,7 +218,9 @@ function AdminCompaniesWorkspace({
     })
   }, [companies, planFilter, query])
 
-  const paidCount = companies.filter((company) => parseCompanyPlanId(company.planId) !== 'free').length
+  const paidCount = companies.filter((company) => !company.unclaimed && !company.showcase && parseCompanyPlanId(company.planId) !== 'free').length
+  const unclaimedCount = companies.filter((company) => company.unclaimed).length
+  const showcaseCount = companies.filter((company) => company.showcase).length
 
   const startCreate = () => {
     setSelectedId('new')
@@ -290,7 +296,7 @@ function AdminCompaniesWorkspace({
 
       <div className={styles.stats}>
         <article>
-          <strong>{companies.length}</strong>
+          <strong>{companies.length - unclaimedCount - showcaseCount}</strong>
           <span>Locales</span>
         </article>
         <article>
@@ -298,7 +304,7 @@ function AdminCompaniesWorkspace({
           <span>De pago</span>
         </article>
         <article>
-          <strong>{companies.length - paidCount}</strong>
+          <strong>{companies.length - unclaimedCount - showcaseCount - paidCount}</strong>
           <span>En Mesa (gratis)</span>
         </article>
       </div>
@@ -338,6 +344,24 @@ function AdminCompaniesWorkspace({
                 {plan.priceMonthly === 0 ? `${plan.name} · Gratis` : `${plan.name} · ${plan.priceMonthly}€`}
               </button>
             ))}
+            {unclaimedCount > 0 ? (
+              <button
+                type="button"
+                className={planFilter === 'unclaimed' ? styles.planFilterOn : ''}
+                onClick={() => setPlanFilter('unclaimed')}
+              >
+                Sin reclamar · {unclaimedCount}
+              </button>
+            ) : null}
+            {showcaseCount > 0 ? (
+              <button
+                type="button"
+                className={planFilter === 'showcase' ? styles.planFilterOn : ''}
+                onClick={() => setPlanFilter('showcase')}
+              >
+                Ejemplo
+              </button>
+            ) : null}
           </div>
 
           {isLoading ? (
@@ -363,7 +387,7 @@ function AdminCompaniesWorkspace({
                         {company.municipality || company.location || 'Sin ubicación'}
                       </span>
                       <span className={`${styles.planChip} ${styles[`plan_${planId}`]}`}>
-                        {plan?.name ?? 'Mesa'}
+                        {company.unclaimed ? 'Sin reclamar' : company.showcase ? 'Ejemplo' : plan?.name ?? 'Mesa'}
                         {planId !== 'free'
                           ? ` · ${company.planBilling === 'perpetual' ? 'Perpetua' : 'Mensual'}`
                           : ''}

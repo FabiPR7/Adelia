@@ -122,6 +122,10 @@ export interface Company {
 
 export interface AdminCompany extends Company {
   loginName: string
+  /** Ficha «sin reclamar» con datos públicos de OpenStreetMap (no es cliente de Adelia). */
+  unclaimed?: boolean
+  /** Local de ejemplo («La Barrica»). */
+  showcase?: boolean
 }
 
 export type ReservationStatus = 'confirmed' | 'cancelled' | 'completed'

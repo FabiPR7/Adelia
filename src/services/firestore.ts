@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  documentId,
   getDoc,
   getDocs,
   limit,
@@ -962,10 +963,21 @@ export async function getAllCompanies(): Promise<Company[]> {
 }
 
 export async function getAdminCompanies(): Promise<AdminCompany[]> {
-  const [companiesSnapshot, credentialsSnapshot] = await Promise.all([
-    getDocs(query(collection(db, 'companies'), limit(ADMIN_COMPANY_LIST_LIMIT))),
-    getDocs(query(collection(db, 'companyCredentials'), limit(ADMIN_COMPANY_LIST_LIMIT))),
+  // Los locales de verdad son los que tienen acceso (companyCredentials). Las fichas
+  // «sin reclamar» (cientos) y el local de ejemplo se cargan aparte, para que no
+  // dejen fuera de la lista a ningún local real.
+  const credentialsSnapshot = await getDocs(query(collection(db, 'companyCredentials'), limit(ADMIN_COMPANY_LIST_LIMIT)))
+  const realIds = credentialsSnapshot.docs.map((item) => item.id)
+  const chunks: string[][] = []
+  for (let index = 0; index < realIds.length; index += 30) chunks.push(realIds.slice(index, index + 30))
+  const [realSnapshots, unclaimedSnapshot, showcaseSnapshot] = await Promise.all([
+    Promise.all(chunks.map((ids) => getDocs(query(collection(db, 'companies'), where(documentId(), 'in', ids))))),
+    getDocs(query(collection(db, 'companies'), where('unclaimed', '==', true), limit(2000))),
+    getDocs(query(collection(db, 'companies'), where('showcase', '==', true), limit(20))),
   ])
+  const companiesSnapshot = {
+    docs: [...realSnapshots.flatMap((snapshot) => snapshot.docs), ...unclaimedSnapshot.docs, ...showcaseSnapshot.docs],
+  }
 
   const credentialsByCompanyId = Object.fromEntries(
     credentialsSnapshot.docs.map((item) => [item.id, item.data()]),
@@ -987,6 +999,8 @@ export async function getAdminCompanies(): Promise<AdminCompany[]> {
       return {
         ...company,
         loginName: (credentials?.loginName as string) ?? company.name,
+        ...(item.data().unclaimed === true ? { unclaimed: true } : {}),
+        ...(item.data().showcase === true ? { showcase: true } : {}),
       }
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))

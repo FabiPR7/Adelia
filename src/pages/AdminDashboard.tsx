@@ -161,6 +161,8 @@ function AdminDashboard() {
 
   const adminName = profile?.displayName?.trim() || 'Fabian'
   const companyNames = useMemo(() => new Map(companies.map((company) => [company.id, company.name])), [companies])
+  // Sin fichas «sin reclamar» ni el ejemplo: solo los clientes de verdad (avisos, planes, calidad).
+  const realCompanies = useMemo(() => companies.filter((company) => !company.unclaimed && !company.showcase), [companies])
 
   const loadCompanies = async () => {
     setIsLoading(true)
@@ -356,7 +358,7 @@ function AdminDashboard() {
                 >
                   {item.icon}
                   {item.label}
-                  {item.view === 'companies' && companiesLoaded ? <em>{companies.length}</em> : null}
+                  {item.view === 'companies' && companiesLoaded ? <em>{realCompanies.length}</em> : null}
                 </button>
               ))}
             </div>
@@ -443,7 +445,7 @@ function AdminDashboard() {
                   label: 'Calidad y destacados',
                   render: () => (
                     <AdminDiscoveryBoard
-                      companies={companies}
+                      companies={realCompanies}
                       isSaving={isSaving}
                       onOpenCompany={openCompany}
                       onToggleFeatured={handleToggleFeatured}
@@ -463,7 +465,7 @@ function AdminDashboard() {
                   id: 'subscriptions',
                   label: 'Suscripciones',
                   render: () => (
-                    <AdminPlansBoard companies={companies} isSaving={isSaving} onOpenCompany={openCompany} onMarkPaid={handleMarkPaid} />
+                    <AdminPlansBoard companies={realCompanies} isSaving={isSaving} onOpenCompany={openCompany} onMarkPaid={handleMarkPaid} />
                   ),
                 },
                 { id: 'catalog', label: 'Precios y límites', render: () => <CatalogPlans /> },
@@ -542,7 +544,7 @@ function AdminDashboard() {
             />
           ) : null}
 
-          {currentView === 'notify' ? <AdminBroadcastBoard companies={companies} /> : null}
+          {currentView === 'notify' ? <AdminBroadcastBoard companies={realCompanies} /> : null}
 
           {currentView === 'moderation' ? <AdminInboxBoard /> : null}
 

@@ -725,8 +725,11 @@ export async function deleteCompanyAccount(companyId: string): Promise<void> {
 
   const ownerUid = typeof companyData.ownerUid === 'string' ? companyData.ownerUid : ''
   const credentialsSnap = await adminDb.collection(COLLECTIONS.companyCredentials).doc(companyId).get()
-  const loginName =
-    (credentialsSnap.data()?.loginName as string | undefined) ?? (companyData.name as string | undefined) ?? ''
+  // Sin acceso propio (fichas «sin reclamar», local de ejemplo) no hay login que borrar:
+  // usar su nombre podría borrar el acceso de un local real que se llame igual.
+  const loginName = credentialsSnap.exists
+    ? (credentialsSnap.data()?.loginName as string | undefined) ?? (companyData.name as string | undefined) ?? ''
+    : ''
 
   for (const collection of [
     COLLECTIONS.reservations,
