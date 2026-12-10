@@ -21,7 +21,6 @@ import {
   filterDiscoveryRestaurants,
   restaurantHasMapPin,
   sortRestaurantsByDistance,
-  splitRestaurantsForCarousels,
   type PublicDiscoveryRestaurant,
 } from '../../utils/publicDiscovery'
 import { getLocationErrorMessage, requestUserLocation } from '../../utils/requestUserLocation'
@@ -280,16 +279,16 @@ function CustomerExploreTab() {
       : { list: arrangeDiscovery(rest), count: 0 }
   }, [filteredRestaurants, nearbyActive, userCoords, selectedCity, appliedCity, homeCityName, feedDistancesKm, feedOrigin, discovery.keepOrder])
 
-  // Carruseles, mapa y secciones destacadas: solo locales de Adelia. Las fichas «sin
-  // reclamar» (pueden ser cientos) solo van en la lista de abajo, que carga por tandas;
-  // pintarlas todas aquí (fotos, marcadores del mapa) dejaba Buscar muy lento en el móvil.
+  // Todo sale (también las fichas «sin reclamar»), pero nada se carga de golpe: las
+  // fotos de los carruseles al acercarse, la lista de 8 en 8 al bajar, y en el mapa las
+  // fichas sin reclamar son puntitos sin foto. Visitas y colección: solo locales de Adelia.
   const featuredList = useMemo(() => local.list.filter((restaurant) => !restaurant.unclaimed), [local.list])
   const featuredAll = useMemo(() => restaurants.filter((restaurant) => !restaurant.unclaimed), [restaurants])
-  const featuredFiltered = useMemo(() => filteredRestaurants.filter((restaurant) => !restaurant.unclaimed), [filteredRestaurants])
-  const { primary, secondary } = useMemo(
-    () => splitRestaurantsForCarousels(featuredList),
-    [featuredList],
-  )
+  // Uno y uno a cada carrusel: los dos empiezan por los locales de Adelia.
+  const { primary, secondary } = useMemo(() => ({
+    primary: local.list.filter((_, index) => index % 2 === 0),
+    secondary: local.list.filter((_, index) => index % 2 === 1),
+  }), [local.list])
 
   // Los de tu zona (o todos si no hay ninguno cerca): para la reseña y las promos de abajo.
   const zoneRestaurants = useMemo(
@@ -545,7 +544,7 @@ function CustomerExploreTab() {
           <>
             <LazySection minHeight={420}>
               <NearbyRestaurantsMap
-                restaurants={featuredFiltered}
+                restaurants={filteredRestaurants}
                 userCoords={userCoords}
                 homeCoords={homeCoords}
                 locating={nearbyState === 'locating'}

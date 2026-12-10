@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import RestaurantDiscoveryCard from './RestaurantDiscoveryCard'
 import type { PublicDiscoveryRestaurant } from '../utils/publicDiscovery'
 import { restaurantCarouselItemKey, wrapCarouselOffset } from '../utils/restaurantCarousel'
@@ -18,6 +18,10 @@ interface RestaurantInfiniteCarouselProps {
 const SCROLL_SPEED_PX_PER_SECOND = 28
 const RESUME_DELAY_MS = 1100
 const DRAG_THRESHOLD_PX = 8
+/** Tarjetas que se pintan de cada vez: al acercarse al final de las pintadas, 8 más. */
+const RENDER_STEP = 8
+/** Cuánto antes del final se piden las siguientes (px). */
+const GROW_MARGIN_PX = 500
 
 function duplicateUntilMinimum(
   restaurants: PublicDiscoveryRestaurant[],
@@ -48,6 +52,25 @@ function RestaurantInfiniteCarousel({
   const viewportRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const groupRef = useRef<HTMLDivElement>(null)
+
+  // Con muchos locales no se pintan todos (ni sus copias del bucle) de golpe: 8, y al
+  // acercarse al final de los pintados, otros 8. El bucle mantiene su posición al crecer.
+  const [renderCount, setRenderCount] = useState(RENDER_STEP)
+  const restaurantsKey = restaurants.map((restaurant) => restaurant.id).join('|')
+  useEffect(() => setRenderCount(RENDER_STEP), [restaurantsKey])
+  const shown = useMemo(() => restaurants.slice(0, renderCount), [restaurants, renderCount])
+  const hasMoreRef = useRef(false)
+  hasMoreRef.current = renderCount < restaurants.length
+  const growingRef = useRef(false)
+  useEffect(() => {
+    growingRef.current = false
+  }, [renderCount])
+  const growRef = useRef(() => {})
+  growRef.current = () => {
+    if (growingRef.current || !hasMoreRef.current) return
+    growingRef.current = true
+    setRenderCount((count) => Math.min(restaurants.length, count + RENDER_STEP))
+  }
 
   useEffect(() => {
     const viewport = viewportRef.current
@@ -84,6 +107,11 @@ function RestaurantInfiniteCarousel({
         offsetRef.current = wrapCarouselOffset(offsetRef.current, period)
       }
       track.style.transform = `translate3d(${-offsetRef.current}px, 0, 0)`
+      // Se ve ya el final de las tarjetas pintadas: que se pinten las siguientes.
+      if (hasMoreRef.current && period > 0) {
+        const position = ((offsetRef.current % period) + period) % period
+        if (position + viewport.clientWidth > period - GROW_MARGIN_PX) growRef.current()
+      }
     }
 
     const pauseAutoplay = (scheduleResume: boolean) => {
@@ -233,9 +261,9 @@ function RestaurantInfiniteCarousel({
     }
   }, [restaurants, direction])
 
-  const carouselRestaurants = duplicateUntilMinimum(restaurants)
+  const carouselRestaurants = duplicateUntilMinimum(shown)
   // Si algún local lleva un marco con adornos (copa, corona…), hueco arriba para que se vean.
-  const hasOrnate = restaurants.some((restaurant) => frameStandsOut(cardFrameFor(restaurant), frameHasOrnaments))
+  const hasOrnate = shown.some((restaurant) => frameStandsOut(cardFrameFor(restaurant), frameHasOrnaments))
 
   // El hueco de arriba se ajusta a lo que sobresale de verdad el marco más alto
   // de este carrusel (no al peor marco posible), para no dejar espacio vacío.

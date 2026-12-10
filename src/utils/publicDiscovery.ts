@@ -204,7 +204,7 @@ export function pickNearbyRestaurants(
 
   const within = withDistance.filter((restaurant) => restaurant.distanceKm <= maxKm)
   if (within.length > 0) {
-    return within.slice(0, 40)
+    return within.slice(0, Math.max(40, fallbackCount))
   }
 
   return withDistance.slice(0, fallbackCount)

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { UtensilsCrossed } from 'lucide-react'
 import DiscoveryRatingBadge from './DiscoveryRatingBadge'
@@ -46,6 +46,27 @@ function RestaurantDiscoveryCard({
   const hasArt = Boolean(cardFrameArt(frame))
   const standsOut = frameStandsOut(frame, frameHasOrnaments)
 
+  // La foto se pide solo cuando la tarjeta se acerca a la pantalla: en carruseles con
+  // muchos locales, se van cargando según se desliza (no todas de golpe).
+  const imageRef = useRef<HTMLDivElement>(null)
+  const [nearView, setNearView] = useState(false)
+  useEffect(() => {
+    const node = imageRef.current
+    if (!node || nearView) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearView(true)
+      return
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNearView(true)
+        observer.disconnect()
+      }
+    }, { rootMargin: '300px' })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [nearView])
+
   useEffect(() => {
     if (restaurant.id) {
       if (!restaurant.unclaimed) trackAppEvent('search_impression', { companyId: restaurant.id, source: 'discovery' })
@@ -56,8 +77,9 @@ function RestaurantDiscoveryCard({
     <article className={`${styles.card} ${standsOut ? styles.cardOrnate : ''}`.trim()}>
       {standsOut ? <FrameOrnaments frame={frame} /> : null}
       <div
+        ref={imageRef}
         className={`${styles.imageWrap} ${frame !== 'none' && !hasArt ? `${frameStyles.frame} ${frameStyles[`frame_${frame}`]}` : ''}`.trim()}
-        style={imageUrl ? { backgroundImage: `url(${imageUrl})` } : undefined}
+        style={imageUrl && nearView ? { backgroundImage: `url(${imageUrl})` } : undefined}
       >
         <button
           type="button"

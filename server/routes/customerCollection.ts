@@ -36,13 +36,14 @@ let indexCache: { entries: IndexEntry[]; at: number } | null = null
 async function loadIndex(): Promise<IndexEntry[]> {
   if (indexCache && Date.now() - indexCache.at < INDEX_CACHE_MS) return indexCache.entries
   const snapshot = await adminDb.collection(COLLECTIONS.restaurantIndex)
-    .select('slug', 'municipality', 'municipalityKey', 'country', 'hasProfile', 'deactivated', 'name')
+    .select('slug', 'municipality', 'municipalityKey', 'country', 'hasProfile', 'deactivated', 'name', 'unclaimed', 'showcase')
     .limit(5000)
     .get()
   const entries: IndexEntry[] = []
   for (const doc of snapshot.docs) {
     const data = doc.data()
-    if (data.hasProfile === false || data.deactivated === true) continue
+    // Fichas «sin reclamar» y el local de ejemplo no se pueden visitar con Adelia: no cuentan.
+    if (data.hasProfile === false || data.deactivated === true || data.unclaimed === true || data.showcase === true) continue
     const slug = typeof data.slug === 'string' ? data.slug.trim() : ''
     const name = typeof data.name === 'string' ? data.name.trim() : ''
     if (!slug || !name) continue

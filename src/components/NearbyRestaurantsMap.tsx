@@ -238,10 +238,19 @@ function NearbyRestaurantsMap({
   const origin = userCoords ?? homeCoords
   const originKind = userCoords ? 'gps' : homeCoords ? 'home' : null
 
+  // Locales de Adelia: pin con foto (hasta 40). Fichas «sin reclamar»: puntito sin foto
+  // (un círculo del mapa, casi no pesa), para que se vean todos sin que vaya lento.
   const nearby = useMemo(
-    () => restaurantsForDiscoveryMap(restaurants, origin),
+    () => restaurantsForDiscoveryMap(restaurants.filter((item) => !item.unclaimed), origin),
     [origin, restaurants],
   )
+  const dots = useMemo(
+    () => restaurantsForDiscoveryMap(restaurants.filter((item) => item.unclaimed), origin, 200),
+    [origin, restaurants],
+  )
+  const dotLayerRef = useRef<L.LayerGroup | null>(null)
+  const openRestaurantRef = useRef(onOpenRestaurant)
+  openRestaurantRef.current = onOpenRestaurant
 
   const active = activeSlug ? nearby.find((item) => item.slug === activeSlug) ?? null : null
 
@@ -352,6 +361,7 @@ function NearbyRestaurantsMap({
     const redrawBaseMap = addCleanBaseMap(map)
 
     baseLayerRef.current = L.layerGroup().addTo(map)
+    dotLayerRef.current = L.layerGroup().addTo(map)
     pinLayerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
     // Al cambiar el zoom cambia lo que se pisa: se vuelven a agrupar los pines.
@@ -370,6 +380,28 @@ function NearbyRestaurantsMap({
   }, [])
 
   // Tu posición y el encuadre: solo cuando cambian los locales o tu zona.
+  // Puntitos de las fichas sin reclamar: nombre al pasar por encima, y al tocar, su ficha.
+  useEffect(() => {
+    const layer = dotLayerRef.current
+    if (!layer) return
+    layer.clearLayers()
+    for (const item of dots) {
+      L.circleMarker([item.latitude as number, item.longitude as number], {
+        radius: 5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#8a7f74',
+        fillOpacity: 1,
+      })
+        .bindTooltip(`${item.name} · aún no está en Adelia`, { direction: 'top', offset: [0, -6] })
+        .on('click', (event) => {
+          L.DomEvent.stopPropagation(event)
+          openRestaurantRef.current(item)
+        })
+        .addTo(layer)
+    }
+  }, [dots])
+
   useEffect(() => {
     const map = mapRef.current
     const baseLayer = baseLayerRef.current

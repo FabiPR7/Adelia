@@ -1,4 +1,4 @@
-export const NEARBY_FEED_PAGE_SIZE = 20
+export const NEARBY_FEED_PAGE_SIZE = 8
 
 export function nextNearbyFeedCount(
   visibleCount: number,
