@@ -28,12 +28,34 @@ async function companiesToEvaluate(now: Date): Promise<FirebaseFirestore.QueryDo
   const yesterday = new Date(now.getTime() - 86_400_000)
   const seasonStarts = SEASON_FRAME_IDS.some((id) => dateInSeason(id, now) && !dateInSeason(id, yesterday))
   const everyone = !(await ledgerReady()) || weekday === 'Mon' || day === '01' || seasonStarts
-  const all = await readAllDocs(adminDb.collection(COLLECTIONS.companyGamification))
-  if (everyone) return all
+  if (everyone) return readAllDocs(adminDb.collection(COLLECTIONS.companyGamification))
+  // Solo los que han tenido movimiento: se leen por id (antes se leían todos los
+  // locales para quedarse con unos pocos).
   const since = Timestamp.fromMillis(now.getTime() - 26 * 60 * 60_000)
   const active = await adminDb.collection(LEDGER_MONTHS).where('updatedAt', '>=', since).select('companyId').get()
-  const ids = new Set(active.docs.map((doc) => String(doc.data().companyId ?? '')))
-  return all.filter((doc) => ids.has(doc.id))
+  const ids = [...new Set(active.docs.map((doc) => String(doc.data().companyId ?? '')).filter(Boolean))].sort()
+  const docs: FirebaseFirestore.QueryDocumentSnapshot[] = []
+  for (let i = 0; i < ids.length; i += 300) {
+    const refs = ids.slice(i, i + 300).map((id) => adminDb.collection(COLLECTIONS.companyGamification).doc(id))
+    const snaps = await adminDb.getAll(...refs)
+    docs.push(...snaps.filter((snap) => snap.exists) as FirebaseFirestore.QueryDocumentSnapshot[])
+  }
+  return docs
+}
+
+/**
+ * La tarea tiene 9 minutos. Con miles de locales no da tiempo a todos: se para a los
+ * ~7,5 min, apunta por dónde iba y la noche siguiente empieza desde ahí. Antes se
+ * cortaba a medias y siempre se quedaban sin repasar los mismos (los últimos por id).
+ */
+const TIME_BUDGET_MS = 450_000
+const RESUME_REF = () => adminDb.collection('jobState').doc('cardFramesNightly')
+
+/** Pone primero los locales que van después del último repasado (y luego el resto). */
+export function rotateFromCursor<T extends { id: string }>(docs: T[], cursor: string): T[] {
+  if (!cursor) return docs
+  const start = docs.findIndex((doc) => doc.id > cursor)
+  return start <= 0 ? docs : [...docs.slice(start), ...docs.slice(0, start)]
 }
 
 /** Todos los documentos de una colección, de 1.000 en 1.000 (sin tope). */
@@ -52,8 +74,11 @@ async function readAllDocs(query: FirebaseFirestore.Query): Promise<FirebaseFire
 
 export async function evaluateAllCompanyFrames(): Promise<number> {
   const now = new Date()
-  const docs = await companiesToEvaluate(now)
+  const startedAt = Date.now()
+  const cursor = String((await RESUME_REF().get()).data()?.lastId ?? '')
+  const docs = rotateFromCursor(await companiesToEvaluate(now), cursor)
   let evaluated = 0
+  let lastId = ''
   // De 8 en 8: con miles de locales tiene que caber en el tiempo de la tarea.
   const evaluate = async (doc: FirebaseFirestore.QueryDocumentSnapshot): Promise<void> => {
     try {
@@ -87,8 +112,17 @@ export async function evaluateAllCompanyFrames(): Promise<number> {
       console.error(`card frames nightly failed for ${doc.id}:`, error)
     }
   }
+  let finished = true
   for (let i = 0; i < docs.length; i += 8) {
-    await Promise.all(docs.slice(i, i + 8).map(evaluate))
+    if (Date.now() - startedAt > TIME_BUDGET_MS) {
+      finished = false
+      console.warn(`card frames nightly: sin tiempo, quedan ${docs.length - i} locales para mañana`)
+      break
+    }
+    const slice = docs.slice(i, i + 8)
+    await Promise.all(slice.map(evaluate))
+    lastId = slice[slice.length - 1].id
   }
+  await RESUME_REF().set({ lastId: finished ? '' : lastId, updatedAt: Timestamp.now() })
   return evaluated
 }

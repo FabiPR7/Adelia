@@ -143,6 +143,7 @@ async function countVisits(from: Date, to: Date) {
  * o está en pausa). Cambian despacio: se leen como mucho cada hora.
  */
 const META_CACHE_MS = 60 * 60_000
+const LEAGUE_INDEX_FIELDS = ['companyId', 'deactivated', 'unclaimed', 'showcase', 'name', 'slug', 'municipality', 'municipalityKey', 'photoUrl', 'logoUrl']
 let metaCache: { at: number; promise: Promise<LeagueMeta> } | null = null
 
 interface LeagueMeta {
@@ -157,7 +158,9 @@ function leagueMeta(): Promise<LeagueMeta> {
   if (metaCache && Date.now() - metaCache.at < META_CACHE_MS) return metaCache.promise
   const promise = (async () => {
     const [indexSnap, gamificationSnap, companiesSnap] = await Promise.all([
-      adminDb.collection('restaurantIndex').limit(20000).get(),
+      // Solo los campos de la liga: cada ficha lleva cientos de palabras de búsqueda y,
+      // leídas enteras, miles de locales no cabían en la memoria del servidor.
+      adminDb.collection('restaurantIndex').select(...LEAGUE_INDEX_FIELDS).limit(20000).get(),
       adminDb.collection('companyGamification').select('xp', 'cardFrame', 'fraudBan').limit(20000).get(),
       adminDb.collection('companies').select('createdAt', 'deactivated').limit(20000).get(),
     ])
@@ -244,8 +247,8 @@ async function loadMonthDataFromReservations(month: string): Promise<MonthData> 
   const previousFrom = monthStart(shiftMonth(month, -1))
 
   const [indexSnap, gamificationSnap, companiesSnap, current, previous, claimsSnap, reviewsSnap] = await Promise.all([
-    adminDb.collection('restaurantIndex').limit(5000).get(),
-    adminDb.collection('companyGamification').limit(5000).get(),
+    adminDb.collection('restaurantIndex').select(...LEAGUE_INDEX_FIELDS).limit(5000).get(),
+    adminDb.collection('companyGamification').select('xp', 'cardFrame', 'fraudBan').limit(5000).get(),
     adminDb.collection('companies').select('createdAt', 'deactivated').limit(5000).get(),
     countVisits(from, to),
     countVisits(previousFrom, from),

@@ -220,7 +220,7 @@ router.get('/analytics', async (req: Request, res: Response) => {
 let geoCache: { at: number; body: unknown } | null = null
 
 router.get('/geography', async (_req: Request, res: Response) => {
-  if (geoCache && Date.now() - geoCache.at < 5 * 60_000) {
+  if (geoCache && Date.now() - geoCache.at < 60 * 60_000) {
     res.json(geoCache.body)
     return
   }
