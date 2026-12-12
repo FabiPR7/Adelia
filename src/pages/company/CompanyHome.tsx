@@ -11,6 +11,8 @@ import type { CompanyPromotion } from '../../types/company'
 import type { CompanyReview } from '../../types/review'
 import { cleanReviewExcerpt } from '../../utils/reviewCommentTags'
 import { reservationStatusView } from '../../utils/reservationStatusView'
+import { CalendarCheck, CalendarX, ChevronRight, Clock, Star, Ticket, Users } from 'lucide-react'
+import { activityDayLabel, parseActivity, type ActivityEntry, type ActivityKind } from '../../utils/companyActivity'
 import styles from './CompanyHome.module.css'
 import { formatNumber } from '../../utils/formatNumber'
 
@@ -56,6 +58,59 @@ function timeLabel(date: Date): string {
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase()
+}
+
+const ACTIVITY_LOOK: Record<ActivityKind, { label: string; tone: string; Icon: typeof CalendarCheck }> = {
+  reservation_new: { label: 'Nueva reserva', tone: 'ok', Icon: CalendarCheck },
+  reservation_cancelled_by_client: { label: 'Canceló', tone: 'bad', Icon: CalendarX },
+  review_received: { label: 'Nueva reseña', tone: 'star', Icon: Star },
+}
+
+/** Una ficha de «Actividad reciente»: quién, qué pasó y para cuándo. */
+function ActivityRow({ item, onOpen }: { item: ActivityEntry; onOpen: () => void }) {
+  const look = ACTIVITY_LOOK[item.kind] ?? ACTIVITY_LOOK.reservation_new
+  const toneClass = look.tone === 'ok' ? styles.toneOk : look.tone === 'bad' ? styles.toneBad : styles.toneStar
+  return (
+    <button type="button" className={styles.activityRow} onClick={onOpen}>
+      <span className={`${styles.activityAvatar} ${toneClass}`} aria-hidden="true">
+        {item.name ? initials(item.name) : <look.Icon size={16} />}
+        <span className={styles.activityBadge}>
+          <look.Icon size={11} />
+        </span>
+      </span>
+      <span className={styles.activityBody}>
+        <span className={styles.activityTop}>
+          <span className={styles.activityName}>{item.name ?? look.label}</span>
+          <span className={styles.activityTime}>{timeLabel(item.at)}</span>
+        </span>
+        {item.name ? (
+          <span className={styles.activityMeta}>
+            <span className={`${styles.activityKind} ${toneClass}`}>{look.label}</span>
+            {item.forDate ? (
+              <span className={styles.activityChip}>
+                <Clock size={12} aria-hidden="true" />
+                {item.forDate}{item.forTime ? ` · ${item.forTime}` : ''}
+              </span>
+            ) : null}
+            {item.people ? (
+              <span className={styles.activityChip}>
+                <Users size={12} aria-hidden="true" />
+                {item.people} {item.people === 1 ? 'persona' : 'personas'}
+              </span>
+            ) : null}
+            {item.rating != null ? (
+              <span className={styles.activityStars} aria-label={`${item.rating} de 5`}>
+                {'★'.repeat(item.rating)}<span className={styles.starsOff}>{'★'.repeat(Math.max(0, 5 - item.rating))}</span>
+              </span>
+            ) : null}
+          </span>
+        ) : (
+          <span className={styles.activityText}>{item.text}</span>
+        )}
+      </span>
+      <ChevronRight size={16} className={styles.activityChevron} aria-hidden="true" />
+    </button>
+  )
 }
 
 function greeting(now: Date): string {
@@ -264,7 +319,7 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
     // hechas hoy para dentro de un mes, ni las cancelaciones.
     const activity = notifications
       .filter((item) => ACTIVITY_TYPES.has(item.type))
-      .map((item) => ({ id: item.id, at: new Date(item.createdAt), text: item.body || item.title }))
+      .map((item) => parseActivity(item.id, item.type as ActivityKind, new Date(item.createdAt), item.body || item.title))
       .filter((item) => !Number.isNaN(item.at.getTime()))
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .slice(0, 6)
@@ -562,8 +617,13 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
               {data.activePromotions.map((promo) => (
                 <li key={promo.id} className={styles.promo}>
                   <div className={styles.promoHead}>
+                    <span className={styles.promoIcon} aria-hidden="true">
+                      <Ticket size={16} />
+                    </span>
                     <span className={styles.promoName}>{promo.title}</span>
-                    <span className={styles.promoCount}>{promo.max ? `${promo.used} / ${promo.max}` : `${promo.used} ${promo.used === 1 ? 'uso' : 'usos'}`}</span>
+                    <span className={promo.used > 0 ? styles.promoCount : styles.promoCountZero}>
+                      {promo.max ? `${promo.used} / ${promo.max}` : `${promo.used} ${promo.used === 1 ? 'uso' : 'usos'}`}
+                    </span>
                   </div>
                   {promo.max ? (
                     <div className={styles.progress} aria-hidden="true">
@@ -582,14 +642,16 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
             <p className={styles.allGood}>Aún no hay actividad.</p>
           ) : (
             <ul className={styles.activityList}>
-              {data.activity.map((item) => (
-                <li key={item.id} className={styles.activityItem}>
-                  <span className={styles.activityWhen}>
-                    {sameDay(item.at, now) ? timeLabel(item.at) : item.at.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-                  </span>
-                  <span>{item.text}</span>
-                </li>
-              ))}
+              {data.activity.map((item, index) => {
+                const day = activityDayLabel(item.at, now)
+                const showDay = index === 0 || activityDayLabel(data.activity[index - 1].at, now) !== day
+                return (
+                  <li key={item.id} className={styles.activityGroupItem}>
+                    {showDay ? <span className={styles.activityDay}>{day}</span> : null}
+                    <ActivityRow item={item} onOpen={() => onOpenTab(item.kind === 'review_received' ? 'clients-reviews' : 'reservations')} />
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>

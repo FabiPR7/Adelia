@@ -570,35 +570,65 @@
 }
 
 .promoList {
-  gap: 0.85rem;
+  gap: 0.5rem;
 }
 
 .promo {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(92, 74, 58, 0.04);
 }
 
 .promoHead {
   display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.promoIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(194, 70, 31, 0.1);
+  color: var(--color-accent-strong);
 }
 
 .promoName {
-  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
   color: var(--color-text);
 }
 
-.promoCount {
+.promoCount,
+.promoCountZero {
   flex-shrink: 0;
-  font-size: 0.8125rem;
-  color: var(--color-text-muted);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+  font-size: 0.75rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
+.promoCountZero {
+  background: rgba(92, 74, 58, 0.07);
+  color: var(--color-text-muted);
+}
+
 .progress {
-  height: 6px;
+  height: 5px;
+  margin-left: calc(32px + 0.65rem);
   overflow: hidden;
   border-radius: 999px;
   background: var(--tone-soft, #efeae4);
@@ -611,22 +641,192 @@
 }
 
 .activityList {
-  gap: 0.6rem;
+  gap: 0;
+  margin: 0 -0.5rem;
 }
 
-.activityItem {
+.activityGroupItem {
   display: flex;
+  flex-direction: column;
+}
+
+.activityDay {
+  padding: 0.6rem 0.5rem 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.activityGroupItem:first-child .activityDay {
+  padding-top: 0;
+}
+
+.activityRow {
+  display: flex;
+  align-items: center;
   gap: 0.75rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.55rem 0.5rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.activityRow:hover {
+  background: rgba(92, 74, 58, 0.05);
+}
+
+.activityRow:active {
+  transform: scale(0.99);
+}
+
+.activityRow:focus-visible {
+  outline: 2px solid var(--color-accent-strong);
+  outline-offset: 1px;
+}
+
+.activityAvatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.activityBadge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-surface);
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.activityBadge svg {
+  color: var(--color-surface);
+}
+
+.toneOk {
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+}
+
+.toneBad {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.toneStar {
+  background: rgba(201, 146, 30, 0.14);
+  color: #9a6b0c;
+}
+
+.activityBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.activityTop {
+  display: flex;
   align-items: baseline;
-  font-size: 0.8125rem;
+  gap: 0.5rem;
+}
+
+.activityName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-text);
 }
 
-.activityWhen {
-  flex: 0 0 52px;
-  font-size: 0.75rem;
+.activityTime {
+  flex-shrink: 0;
+  font-size: 0.72rem;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.activityMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.activityKind,
+.activityChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.activityKind.toneOk,
+.activityKind.toneBad,
+.activityKind.toneStar {
+  flex-basis: 100%;
+  padding: 0;
+  background: transparent;
+}
+
+.activityChip {
+  background: rgba(92, 74, 58, 0.07);
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.activityStars {
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: #c9921e;
+}
+
+.activityText {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.activityChevron {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activityRow {
+    transition: none;
+  }
 }
 
 .reviewList {
