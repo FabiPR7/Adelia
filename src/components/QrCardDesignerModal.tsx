@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Download, X } from 'lucide-react'
 import {
   CARD_COLOR_PRESETS,
@@ -109,7 +110,8 @@ function QrCardDesignerModal({ heading, content, defaultTitle, storageKey, filen
     (preset) => JSON.stringify(preset.colors) === JSON.stringify(design.colors),
   )?.id
 
-  return (
+  // Directo en <body>: dentro del editor de promociones quedaba por debajo y no se veía.
+  return createPortal(
     <div className={styles.overlay} onClick={() => !downloading && onClose()}>
       <div
         className={styles.dialog}
@@ -264,7 +266,8 @@ function QrCardDesignerModal({ heading, content, defaultTitle, storageKey, filen
           {downloading ? 'Generando…' : 'Descargar PDF (A4)'}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
