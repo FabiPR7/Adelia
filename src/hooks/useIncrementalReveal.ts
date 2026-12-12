@@ -15,10 +15,19 @@ export function useIncrementalReveal(
 ) {
   const [visibleCount, setVisibleCount] = useState(() => Math.min(pageSize, total))
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const totalRef = useRef(total)
+  totalRef.current = total
 
+  // Al cambiar de filtro, vuelve a empezar por arriba.
   useEffect(() => {
-    setVisibleCount(Math.min(pageSize, total))
-  }, [resetKey, pageSize, total])
+    setVisibleCount(Math.min(pageSize, totalRef.current))
+  }, [resetKey, pageSize])
+
+  // Si la lista se refresca (llegan datos nuevos), no se pierde lo ya mostrado:
+  // antes volvía a 8 y el usuario que había bajado se quedaba sin tarjetas.
+  useEffect(() => {
+    setVisibleCount((current) => Math.min(Math.max(current, Math.min(pageSize, total)), total))
+  }, [total, pageSize])
 
   const hasMore = visibleCount < total
 

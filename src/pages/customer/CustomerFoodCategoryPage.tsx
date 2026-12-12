@@ -11,6 +11,7 @@ import type { PublicDiscoveryRestaurant } from '../../utils/publicDiscovery'
 import styles from './CustomerFoodCategoryPage.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 import { profileTownName } from '../../utils/profileTown'
+import { useIncrementalReveal } from '../../hooks/useIncrementalReveal'
 
 function normalizePlace(value: string | undefined | null): string {
   return (value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
@@ -64,6 +65,9 @@ function CustomerFoodCategoryPage() {
     return [...list.filter(isHome), ...list.filter((restaurant) => !isHome(restaurant))]
   }, [restaurants, category, homeCity])
 
+  // De 8 en 8 al bajar: con las fichas sin reclamar puede haber decenas de locales.
+  const reveal = useIncrementalReveal(matching.length, categoryId, 8)
+
   // Deslizando en la ficha se pasa al de al lado dentro de este tipo de comida.
   const openRestaurant = (restaurant: PublicDiscoveryRestaurant) =>
     navigate(`/reservar/${restaurant.slug}`, { state: { browse: browseListFrom(matching, restaurant.slug) } })
@@ -112,13 +116,16 @@ function CustomerFoodCategoryPage() {
         ) : null}
 
         {!loading && !error && matching.length > 0 ? (
-          <ul className={styles.grid}>
-            {matching.map((restaurant) => (
-              <li key={restaurant.slug}>
-                <NearbyRestaurantFeedCard restaurant={restaurant} onOpen={openRestaurant} />
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className={styles.grid}>
+              {matching.slice(0, reveal.visibleCount).map((restaurant) => (
+                <li key={restaurant.slug}>
+                  <NearbyRestaurantFeedCard restaurant={restaurant} onOpen={openRestaurant} />
+                </li>
+              ))}
+            </ul>
+            {reveal.hasMore ? <div ref={reveal.sentinelRef} className={styles.sentinel} aria-hidden="true" /> : null}
+          </>
         ) : null}
       </main>
     </div>

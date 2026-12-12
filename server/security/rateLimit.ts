@@ -252,7 +252,12 @@ function bucketFor(req: Request): {
     || url.startsWith('/api/public/discovery')
     || url.startsWith('/api/public/menus')
   ) {
-    return { name: 'publicRead', max: 45, windowMs: 60_000, key: clientKey(req), distributed: true }
+    // Solo en memoria y con margen: antes cada lectura pública escribía en la base
+    // de datos (más lenta y más cara) y el tope de 45 por IP lo agotaban entre
+    // varios clientes que comparten conexión (la misma wifi o la misma compañía
+    // móvil) al ir cargando de 8 en 8. Lo sensible (entrar, PIN, pagos) sigue
+    // con su límite estricto y compartido.
+    return { name: 'publicRead', max: 240, windowMs: 60_000, key: clientKey(req) }
   }
 
   // Baja de cuenta (RGPD): pocas llamadas, distribuido y fail-closed.

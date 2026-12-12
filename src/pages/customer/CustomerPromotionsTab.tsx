@@ -534,6 +534,7 @@ function CustomerPromotionsTab() {
   )
 
   const rowsReveal = useIncrementalReveal(restaurantRows.length, 'filas', 8)
+  const mapsReveal = useIncrementalReveal(filteredLadderRestaurants.length, mapFilter, 8)
 
   const sortedClaims = useMemo(
     () =>
@@ -847,7 +848,7 @@ function CustomerPromotionsTab() {
                 : 'Ya has empezado todos los mapas que hay.'}
             </p>
           ) : (
-            filteredLadderRestaurants.map((group) => {
+            filteredLadderRestaurants.slice(0, mapsReveal.visibleCount).map((group) => {
               const totalVisits = group.ladderPromotions.reduce(
                 (sum, step) => sum + Math.max(0, step.requiredReservations ?? 0),
                 0,
@@ -907,6 +908,13 @@ function CustomerPromotionsTab() {
               )
             })
           )}
+          {mapsReveal.hasMore ? (
+            <div ref={mapsReveal.sentinelRef} className={styles.loadMore} aria-hidden="true">
+              <span className={styles.loadMoreDot} />
+              <span className={styles.loadMoreDot} />
+              <span className={styles.loadMoreDot} />
+            </div>
+          ) : null}
         </div>
       )
     }

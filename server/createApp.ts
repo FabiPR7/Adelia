@@ -55,6 +55,7 @@ import { sanitizeRequest } from './security/sanitize.ts'
 import { apiRateLimit } from './security/rateLimit.ts'
 import { remoteCatalogMiddleware } from './data/remoteCatalog.ts'
 import { InputError } from './security/validate.ts'
+import { compressResponses } from './security/compressResponses.ts'
 
 export function createApp() {
   const app = express()
@@ -64,6 +65,7 @@ export function createApp() {
   app.set('trust proxy', 2)
 
   app.use(securityHeaders)
+  app.use(compressResponses)
   app.use(cors({
     origin(origin, callback) {
       if (!origin || isAllowedOrigin(origin)) {

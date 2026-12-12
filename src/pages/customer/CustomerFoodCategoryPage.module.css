@@ -141,3 +141,7 @@
     transition: none;
   }
 }
+
+.sentinel {
+  height: 1px;
+}
