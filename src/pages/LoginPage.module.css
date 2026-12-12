@@ -308,6 +308,44 @@
   background: var(--color-sand);
 }
 
+/* Salir del acceso: volver a la página de empresas o ir a la de clientes. */
+.backRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: -1.25rem 0 1.25rem;
+}
+
+.backLink,
+.customerLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-brown-light);
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+.customerLink {
+  color: var(--color-text-muted);
+}
+
+.backLink:hover,
+.customerLink:hover {
+  color: var(--color-brown);
+}
+
+.backLink:focus-visible,
+.customerLink:focus-visible {
+  outline: 2px solid var(--color-brown);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+
 @media (max-width: 768px) {
   .container {
     grid-template-columns: 1fr;

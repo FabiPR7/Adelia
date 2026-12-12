@@ -74,6 +74,14 @@ function LoginPage() {
 
       <main className={styles.container}>
         <section className={styles.card}>
+          <nav className={styles.backRow} aria-label="Volver">
+            <Link to="/empresa" className={styles.backLink}>
+              ← Volver
+            </Link>
+            <Link to="/" className={styles.customerLink}>
+              Soy cliente
+            </Link>
+          </nav>
           <header className={styles.header}>
             <div className={styles.logoWrapper}>
               <img
