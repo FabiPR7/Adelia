@@ -71,6 +71,7 @@ import QrCardDesignerModal from '../../components/QrCardDesignerModal'
 import { getCompanyMainPhotoUrl } from '../../utils/companyPhotos'
 import {
   createCompanyMenuBoard,
+  createCompanyMenuNodesBatch,
   createCompanyMenuNode,
   deleteCompanyMenuBoard,
   deleteCompanyMenuNodes,
@@ -84,6 +85,8 @@ import {
   bulkEditCompanyMenuNodes,
 } from '../../services/companyMenu'
 import { applyBulkEdit, describePriceRule, type MenuBulkEdit } from '../../utils/menuBulkEdit'
+import { copyMenuNodes, copyName, type MenuNodeCopy } from '../../utils/menuCopy'
+import { generateUuid } from '../../utils/helpers'
 import { hasMenuPdf, type MenuBoard, type MenuBoardInput, type MenuCategoryAvailability, type MenuNode, type MenuNodeInput, type MenuTemplateConfig } from '../../types'
 import {
   buildMenuTree,
@@ -254,7 +257,8 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
   const [bulkOpen, setBulkOpen] = useState(false)
   const [bulkSaving, setBulkSaving] = useState(false)
   const [bulkError, setBulkError] = useState<string | null>(null)
-  const [bulkNotice, setBulkNotice] = useState<string | null>(null)
+  // Aviso «hecho» de la carta en la que se hizo (al cambiar de carta no se enseña).
+  const [bulkNoticeState, setBulkNoticeState] = useState<{ text: string; boardId: string } | null>(null)
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [dropHint, setDropHint] = useState<{ targetId: string | null; position: MenuDropPosition } | null>(null)
   const [createBoardOpen, setCreateBoardOpen] = useState(false)
@@ -262,6 +266,11 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
   const [excelExportOpen, setExcelExportOpen] = useState(false)
   const [excelImportMode, setExcelImportMode] = useState<MenuExcelImportMode>('new-board')
   const [newBoardName, setNewBoardName] = useState('')
+  // Carta de la que copiar al crear una nueva ('' = en blanco).
+  const [newBoardSourceId, setNewBoardSourceId] = useState('')
+  // Copiar una familia entera (a esta carta u otra).
+  const [copyFamily, setCopyFamily] = useState<{ node: MenuNode; targetBoardId: string; name: string } | null>(null)
+  const [copyFamilyError, setCopyFamilyError] = useState<string | null>(null)
   const [createBoardError, setCreateBoardError] = useState<string | null>(null)
   const [menuShareCopied, setMenuShareCopied] = useState(false)
   const [isMenuSheetPickerOpen, setIsMenuSheetPickerOpen] = useState(false)
@@ -295,7 +304,6 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
     setMenuShareCopied(false)
     setSelectMode(false)
     setSelectedIds(new Set())
-    setBulkNotice(null)
     setScheduleOpen(false)
   }, [selectedBoardId])
 
@@ -440,11 +448,13 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
 
     setCreateBoardOpen(false)
     setNewBoardName('')
+    setNewBoardSourceId('')
     setCreateBoardError(null)
   }
 
   const handleCreateBoard = async () => {
-    const name = newBoardName.trim()
+    const source = boards.find((board) => board.id === newBoardSourceId) ?? null
+    const name = newBoardName.trim() || (source ? copyName(source.name, boards.map((board) => board.name)) : '')
 
     if (!name) {
       setCreateBoardError('Indica un nombre para la carta.')
@@ -466,8 +476,22 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
         name,
         active: planMaxCount(planId, 'menus') == null || activeCount < (planMaxCount(planId, 'menus') ?? 0),
         sortOrder: boards.length,
-        template: clampMenuTemplateForPlan(defaultMenuTemplate(), planId),
+        template: clampMenuTemplateForPlan(source ? source.template : defaultMenuTemplate(), planId),
+        ...(source ? { priceRules: source.priceRules } : {}),
       })
+
+      // Copiar de otra carta: mismas familias, platos, precios, fotos y tarifas.
+      if (source) {
+        const sourceNodes = nodes.filter((node) => node.boardId === source.id)
+        const copies = copyMenuNodes(sourceNodes, sourceNodes.filter((node) => !node.parentId).map((node) => node.id), {
+          boardId: id,
+          parentId: null,
+          firstSortOrder: 0,
+          ruleIds: new Set(source.priceRules.map((rule) => rule.id)),
+          newId: generateUuid,
+        })
+        await createCompanyMenuNodesBatch(companyId, copies)
+      }
 
       await loadMenu()
       setSelectedBoardId(id)
@@ -976,11 +1000,65 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       }))
       setBulkOpen(false)
       exitSelectMode()
-      setBulkNotice(updated === 1 ? 'Se ha cambiado 1 plato.' : `Se han cambiado ${updated} platos.`)
+      setBulkNoticeState({ boardId: selectedBoardId ?? '', text: updated === 1 ? 'Se ha cambiado 1 plato.' : `Se han cambiado ${updated} platos.` })
     } catch (err) {
       setBulkError(getFirestoreErrorMessage(err))
     } finally {
       setBulkSaving(false)
+    }
+  }
+
+  const bulkNotice = bulkNoticeState && bulkNoticeState.boardId === selectedBoardId ? bulkNoticeState.text : null
+
+  const openCopyFamily = (node: MenuNode) => {
+    setCopyFamilyError(null)
+    setCopyFamily({
+      node,
+      targetBoardId: node.boardId,
+      name: copyName(node.name, boardNodes.filter((item) => item.nodeType === 'family').map((item) => item.name)),
+    })
+  }
+
+  const saveCopyFamily = async () => {
+    if (!copyFamily) return
+    const { node, targetBoardId } = copyFamily
+    const name = copyFamily.name.trim()
+    if (!name) {
+      setCopyFamilyError('Ponle un nombre.')
+      return
+    }
+    const sameBoard = targetBoardId === node.boardId
+    const target = boards.find((board) => board.id === targetBoardId)
+    const parentId = sameBoard ? node.parentId : null
+    const siblings = nodes.filter((item) => item.boardId === targetBoardId && item.parentId === parentId)
+    const copies: MenuNodeCopy[] = copyMenuNodes(nodes.filter((item) => item.boardId === node.boardId), [node.id], {
+      boardId: targetBoardId,
+      parentId,
+      firstSortOrder: siblings.reduce((max, item) => Math.max(max, item.sortOrder + 1), 0),
+      ruleIds: new Set((target?.priceRules ?? []).map((rule) => rule.id)),
+      rootName: () => name,
+      newId: generateUuid,
+    })
+    setSaving(true)
+    setCopyFamilyError(null)
+    try {
+      await createCompanyMenuNodesBatch(companyId, copies)
+      const now = new Date()
+      setNodes((current) => [...current, ...copies.map((copy) => ({
+        ...copy,
+        companyId,
+        altPrices: copy.altPrices ?? {},
+        createdAt: now,
+        updatedAt: now,
+      } as MenuNode))])
+      setCopyFamily(null)
+      if (!sameBoard) setSelectedBoardId(targetBoardId)
+      const products = copies.filter((copy) => copy.nodeType === 'product').length
+      setBulkNoticeState({ boardId: targetBoardId, text: `Copiada «${name}» con ${products} ${products === 1 ? 'plato' : 'platos'}${sameBoard ? '' : ` en «${target?.name ?? 'otra carta'}»`}.` })
+    } catch (err) {
+      setCopyFamilyError(getFirestoreErrorMessage(err))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -1145,6 +1223,15 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                     aria-label={`Añadir subfamilia a ${node.name}`}
                   >
                     <FolderPlus size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.treeIconBtn}
+                    onClick={() => openCopyFamily(node)}
+                    title="Copiar familia"
+                    aria-label={`Copiar ${node.name} con sus platos`}
+                  >
+                    <Copy size={15} aria-hidden="true" />
                   </button>
                 </>
               ) : (
@@ -1542,7 +1629,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                       <button
                         type="button"
                         className={selectMode ? styles.secondaryBtnSmall : styles.ghostBtn}
-                        onClick={() => (selectMode ? exitSelectMode() : (setSelectMode(true), setBulkNotice(null)))}
+                        onClick={() => (selectMode ? exitSelectMode() : (setSelectMode(true), setBulkNoticeState(null)))}
                         aria-pressed={selectMode}
                       >
                         <CheckSquare size={15} aria-hidden="true" />
@@ -2129,7 +2216,9 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                 <input
                   value={newBoardName}
                   onChange={(event) => setNewBoardName(event.target.value)}
-                  placeholder="Ej. Desayuno, Cena, Carta de vinos"
+                  placeholder={newBoardSourceId
+                    ? copyName(boards.find((board) => board.id === newBoardSourceId)?.name ?? '', boards.map((board) => board.name))
+                    : 'Ej. Desayuno, Cena, Carta de vinos'}
                   autoFocus
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
@@ -2153,6 +2242,20 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                 ))}
               </div>
 
+              {boards.length > 0 ? (
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>Empezar desde</span>
+                  <select value={newBoardSourceId} onChange={(event) => setNewBoardSourceId(event.target.value)}>
+                    <option value="">En blanco</option>
+                    {boards.map((board) => (
+                      <option key={board.id} value={board.id}>
+                        Copia de «{board.name}» ({nodes.filter((node) => node.boardId === board.id && node.nodeType === 'product').length} platos)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+
               {createBoardError ? <p className={styles.formError}>{createBoardError}</p> : null}
             </div>
 
@@ -2174,7 +2277,89 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                 Cancelar
               </button>
               <button type="button" className={styles.primaryBtn} onClick={() => void handleCreateBoard()} disabled={saving}>
-                {saving ? 'Creando…' : 'Crear carta'}
+                {saving ? 'Creando…' : newBoardSourceId ? 'Crear copia' : 'Crear carta'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {copyFamily ? (
+        <div className={styles.modalBackdrop} role="presentation" onClick={() => (saving ? undefined : setCopyFamily(null))}>
+          <div
+            className={`${styles.modal} ${styles.createBoardModal}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="copy-family-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className={styles.modalHead}>
+              <div>
+                <h3 id="copy-family-title">Copiar «{copyFamily.node.name}»</h3>
+                <p className={styles.modalLead}>
+                  {(() => {
+                    const products = productIdsUnder(copyFamily.node.id).length
+                    const subfamilies = collectDescendantIds(nodes, copyFamily.node.id).filter((id) => id !== copyFamily.node.id && nodes.find((item) => item.id === id)?.nodeType === 'family').length
+                    return `Con ${subfamilies ? `${subfamilies} ${subfamilies === 1 ? 'subfamilia' : 'subfamilias'} y ` : ''}${products} ${products === 1 ? 'plato' : 'platos'}, con precios y fotos.`
+                  })()}
+                </p>
+              </div>
+              <button type="button" className={styles.iconBtn} onClick={() => setCopyFamily(null)} aria-label="Cerrar" disabled={saving}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className={styles.modalBody}>
+              {boards.length > 1 ? (
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>A la carta</span>
+                  <select
+                    value={copyFamily.targetBoardId}
+                    onChange={(event) => {
+                      const targetBoardId = event.target.value
+                      const taken = nodes.filter((item) => item.boardId === targetBoardId && item.nodeType === 'family').map((item) => item.name)
+                      const original = copyFamily.node.name
+                      setCopyFamily({
+                        ...copyFamily,
+                        targetBoardId,
+                        name: taken.some((item) => item.trim().toLowerCase() === original.trim().toLowerCase()) ? copyName(original, taken) : original,
+                      })
+                    }}
+                  >
+                    {boards.map((board) => (
+                      <option key={board.id} value={board.id}>
+                        {board.name}{board.id === copyFamily.node.boardId ? ' (esta)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Nombre de la copia</span>
+                <input
+                  value={copyFamily.name}
+                  maxLength={80}
+                  onChange={(event) => setCopyFamily({ ...copyFamily, name: event.target.value })}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      void saveCopyFamily()
+                    }
+                  }}
+                />
+              </label>
+
+              {copyFamilyError ? <p className={styles.formError} role="alert">{copyFamilyError}</p> : null}
+            </div>
+
+            <div className={styles.modalActions}>
+              <span className={styles.toolbarSpacer} />
+              <button type="button" className={styles.secondaryBtn} onClick={() => setCopyFamily(null)} disabled={saving}>
+                Cancelar
+              </button>
+              <button type="button" className={styles.primaryBtn} onClick={() => void saveCopyFamily()} disabled={saving}>
+                {saving ? 'Copiando…' : 'Copiar'}
               </button>
             </div>
           </div>
