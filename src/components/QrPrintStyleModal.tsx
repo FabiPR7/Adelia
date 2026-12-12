@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useId, useState } from 'react'
 import { Download, X } from 'lucide-react'
 import { QR_PRINT_STYLES, canvasToA4Pdf, downloadBlob, type QrPrintStyle } from '../utils/qrPrintSheets'
@@ -79,7 +80,8 @@ function QrPrintStyleModal({ title, hint, build, filename, onClose }: QrPrintSty
     }
   }
 
-  return (
+  // Directo en <body>: así sale por encima de paneles y ventanas abiertas.
+  return createPortal(
     <div className={styles.overlay} onClick={() => !downloading && onClose()}>
       <div
         className={styles.dialog}
@@ -119,7 +121,8 @@ function QrPrintStyleModal({ title, hint, build, filename, onClose }: QrPrintSty
           {downloading ? 'Generando…' : 'Descargar PDF'}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

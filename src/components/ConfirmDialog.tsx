@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import styles from './ConfirmDialog.module.css'
 
 interface ConfirmDialogProps {
@@ -29,7 +30,8 @@ function ConfirmDialog({
     return null
   }
 
-  return (
+  // Directo en <body>: así sale por encima de paneles y ventanas abiertas.
+  return createPortal(
     <div
       className={`${styles.overlay} ${elevated ? styles.overlayElevated : ''}`}
       onClick={onCancel}
@@ -68,7 +70,8 @@ function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

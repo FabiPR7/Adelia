@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import styles from './UnsavedChangesDialog.module.css'
 
 interface UnsavedChangesDialogProps {
@@ -21,7 +22,8 @@ function UnsavedChangesDialog({
     return null
   }
 
-  return (
+  // Directo en <body>: así sale por encima de paneles y ventanas abiertas.
+  return createPortal(
     <div className={styles.overlay} role="presentation">
       <div
         className={styles.dialog}
@@ -48,7 +50,8 @@ function UnsavedChangesDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { loadImageFile, loadImageForEditing, renderImageRegion, type LoadedImage } from '../utils/imageResize'
 import styles from './ImageCropModal.module.css'
@@ -214,7 +215,8 @@ function ImageCropModal({
     }
   }
 
-  return (
+  // Directo en <body>: así sale por encima de paneles y ventanas abiertas.
+  return createPortal(
     <div className={styles.overlay} role="presentation">
       <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <h2 id={titleId} className={styles.title}>{title}</h2>
@@ -273,7 +275,8 @@ function ImageCropModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

@@ -328,7 +328,15 @@ export interface CompanyBadgeView {
   next: number | null
 }
 
+/** Mes en curso y el anterior («2026-12», «2026-11»): el ejemplo va siempre al día. */
+function demoMonths(): { current: string; previous: string } {
+  const now = new Date()
+  const key = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+  return { current: key(now), previous: key(new Date(now.getFullYear(), now.getMonth() - 1, 1)) }
+}
+
 function demoLeague(): CompanyLeagueView {
+  const months = demoMonths()
   const row = (rank: number, name: string, display: string, level: number, isMe = false): LeagueRow => ({
     companyId: name, name, slug: '', municipality: 'Madrid', photoUrl: '', level, levelTitle: '', rank, score: Number(display) || 0, display, isMe,
   })
@@ -351,13 +359,13 @@ function demoLeague(): CompanyLeagueView {
   ]
   boards[3].me = null
   return {
-    month: '2026-11', currentMonth: '2026-11',
+    month: months.current, currentMonth: months.current,
     city: { name: 'Madrid', boards }, spain: { boards },
     level: { level: 6, title: 'Estrella de la Villa', xp: 3926, prestige: { id: 'silver', label: 'Plata' } },
-    trophies: [{ month: '2026-10', league: 'reservations', rank: 1, scope: 'city' }],
+    trophies: [{ month: months.previous, league: 'reservations', rank: 1, scope: 'city' }],
     badges: DEMO_BADGES,
     achievements: DEMO_ACHIEVEMENTS,
-    showcase: ['trophy:2026-10:reservations', 'ach:visits_1000', 'ach:wine', 'ach:five_stars_50', 'ach:regulars_50'],
+    showcase: [`trophy:${months.previous}:reservations`, 'ach:visits_1000', 'ach:wine', 'ach:five_stars_50', 'ach:regulars_50'],
     champion: true,
     unlockedFrames: ['bronze', 'silver', 'champion', ...DEMO_FRAMES.filter((frame) => frame.status === 'owned').map((frame) => frame.id)],
     frames: DEMO_FRAMES,

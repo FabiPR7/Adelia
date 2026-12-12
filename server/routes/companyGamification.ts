@@ -205,7 +205,7 @@ router.get('/gamification/designs', async (req: Request, res: Response) => {
     const stats = statsSnap.data()
     const example = isExampleAccount(stats)
     const level = getCompanyLevelForXp(Number(stats?.xp) || 0).level
-    const snapshot = await prestigeSnapshotFor(account.companyId, stats, trophies)
+    const snapshot = await prestigeSnapshotFor(account.companyId, stats, trophies, { everything: example })
       .catch(() => ({ badges: [], achievements: [], counts: {} }))
     const inputs = {
       now: new Date(),

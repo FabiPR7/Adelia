@@ -278,7 +278,7 @@ export function getDemoCompany(): Company {
     planId: 'premium',
     planBilling: 'monthly',
     planStartedAt: new Date('2026-03-01T10:00:00'),
-    planLastPaidAt: new Date('2026-08-01T10:00:00'),
+    planLastPaidAt: demoBillingDay(0),
     pendingPlanId: null,
     pendingPlanAt: null,
     discoveryFeatured: true,
@@ -904,13 +904,19 @@ export function getDemoRanking() {
   }
 }
 
+/** Día 1 de este mes (0) o del que viene (1): el ejemplo nunca enseña fechas pasadas. */
+function demoBillingDay(monthsAhead: number): Date {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth() + monthsAhead, 1, 10, 0, 0)
+}
+
 export function getDemoBillingStatus(): CompanyBillingStatus {
   return {
     configured: true,
     planId: 'premium',
     pendingPlanId: null,
     pendingPlanAt: null,
-    currentPeriodEnd: '2026-09-01T10:00:00.000Z',
+    currentPeriodEnd: demoBillingDay(1).toISOString(),
     hasSubscription: true,
     planBilling: 'monthly',
   }
