@@ -4,30 +4,30 @@ vi.mock('../../firebase-admin.ts', () => ({ adminDb: {} }))
 
 const { withCurrentPrices } = await import('../publicMenu.ts')
 
-const board = (id: string, enabled: boolean) => ({
-  id, companyId: 'c', name: id, active: true, sortOrder: 0, template: {}, pdfUrl: '', pdfFileName: '', pdfPages: 0,
-  priceSchedule: { enabled, label: 'Noche', start: '20:00', end: '02:00' },
+const finde = { id: 'finde', label: 'Fin de semana', days: [6, 7], dates: [], allDay: true, start: '00:00', end: '00:00' }
+const board = (id: string, priceRules: unknown[]) => ({
+  id, companyId: 'c', name: id, active: true, sortOrder: 0, template: {}, pdfUrl: '', pdfFileName: '', pdfPages: 0, priceRules,
 })
-const dish = (id: string, boardId: string, altPriceCents: number | null) => ({
+const dish = (id: string, boardId: string, altPrices: Record<string, number>) => ({
   id, companyId: 'c', boardId, nodeType: 'product' as const, parentId: null, sortOrder: 0, name: id, description: '',
-  allergens: [], priceCents: 1000, altPriceCents, priceCurrency: 'EUR', photoUrl: '', active: true, availability: null,
+  allergens: [], priceCents: 1000, altPrices, priceCurrency: 'EUR', photoUrl: '', active: true, availability: null,
 })
 
 describe('withCurrentPrices', () => {
   const menu = {
-    boards: [board('carta', true), board('vinos', false)],
-    nodes: [dish('chuleta', 'carta', 1300), dish('ensalada', 'carta', null), dish('rioja', 'vinos', 2000)],
+    boards: [board('carta', [finde]), board('vinos', [])],
+    nodes: [dish('chuleta', 'carta', { finde: 1300 }), dish('ensalada', 'carta', {}), dish('rioja', 'vinos', { finde: 2000 })],
   } as unknown as Parameters<typeof withCurrentPrices>[0]
 
-  it('de noche cobra el precio de noche solo en la carta con horario', () => {
-    const night = withCurrentPrices(menu, new Date('2026-12-12T21:00:00Z')) // 22:00 en España
-    expect(night.boards.map((b) => b.priceScheduleActive)).toEqual([true, false])
-    expect(night.nodes.map((n) => n.priceCents)).toEqual([1300, 1000, 1000])
+  it('en fin de semana cobra la tarifa solo en la carta que la tiene', () => {
+    const saturday = withCurrentPrices(menu, new Date('2026-12-12T12:00:00Z'))
+    expect(saturday.boards.map((b) => b.activePriceRule?.label ?? null)).toEqual(['Fin de semana', null])
+    expect(saturday.nodes.map((n) => n.priceCents)).toEqual([1300, 1000, 1000])
   })
 
-  it('de día deja el precio normal', () => {
-    const day = withCurrentPrices(menu, new Date('2026-12-12T12:00:00Z'))
-    expect(day.boards.every((b) => !b.priceScheduleActive)).toBe(true)
-    expect(day.nodes.map((n) => n.priceCents)).toEqual([1000, 1000, 1000])
+  it('entre semana deja el precio normal', () => {
+    const monday = withCurrentPrices(menu, new Date('2026-12-14T12:00:00Z'))
+    expect(monday.boards.every((b) => !b.activePriceRule)).toBe(true)
+    expect(monday.nodes.map((n) => n.priceCents)).toEqual([1000, 1000, 1000])
   })
 })

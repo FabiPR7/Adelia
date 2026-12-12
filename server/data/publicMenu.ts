@@ -1,6 +1,6 @@
 import { adminDb } from '../firebase-admin.ts'
-import { isPriceScheduleActive, normalizeMenuPriceSchedule } from '../../src/utils/menuBulkEdit.ts'
-import type { MenuPriceSchedule } from '../../src/types/company.ts'
+import { activePriceRule, normalizeAltPrices, normalizeMenuPriceRules } from '../../src/utils/menuBulkEdit.ts'
+import type { MenuPriceRule } from '../../src/types/company.ts'
 import {
   parseStoredPlanId,
   planAllowsMenuGrid,
@@ -24,9 +24,9 @@ export interface PublicMenuBoardPayload {
   pdfUrl: string
   pdfFileName: string
   pdfPages: number
-  priceSchedule: MenuPriceSchedule
-  /** Ahora mismo se cobra el precio del horario especial (p. ej. «Noche»). */
-  priceScheduleActive?: boolean
+  priceRules: MenuPriceRule[]
+  /** Tarifa que se está cobrando ahora (p. ej. «Fin de semana»), o null si la normal. */
+  activePriceRule?: { id: string; label: string } | null
 }
 
 export interface PublicMenuNodePayload {
@@ -40,7 +40,7 @@ export interface PublicMenuNodePayload {
   description: string
   allergens: string[]
   priceCents: number | null
-  altPriceCents: number | null
+  altPrices: Record<string, number>
   priceCurrency: string
   photoUrl: string
   active: boolean
@@ -75,7 +75,7 @@ function mapBoard(id: string, companyId: string, data: FirebaseFirestore.Documen
     pdfUrl: typeof data.pdfUrl === 'string' ? data.pdfUrl : '',
     pdfFileName: typeof data.pdfFileName === 'string' ? data.pdfFileName : '',
     pdfPages: typeof data.pdfPages === 'number' && data.pdfPages > 0 ? data.pdfPages : 0,
-    priceSchedule: normalizeMenuPriceSchedule(data.priceSchedule),
+    priceRules: normalizeMenuPriceRules(data.priceRules),
   }
 }
 
@@ -93,7 +93,7 @@ function mapNode(id: string, companyId: string, data: FirebaseFirestore.Document
       ? data.allergens.filter((item): item is string => typeof item === 'string').slice(0, 40)
       : [],
     priceCents: typeof data.priceCents === 'number' ? data.priceCents : null,
-    altPriceCents: typeof data.altPriceCents === 'number' ? data.altPriceCents : null,
+    altPrices: normalizeAltPrices(data.altPrices),
     priceCurrency: typeof data.priceCurrency === 'string' && data.priceCurrency.trim()
       ? data.priceCurrency.trim().toUpperCase()
       : 'EUR',
@@ -137,19 +137,28 @@ export function forgetPublicCompanyMenu(companyId: string): void {
 }
 
 /**
- * Carta con el precio que toca ahora: si la carta tiene horario especial (p. ej. noche)
- * y estamos dentro, cada plato lleva su precio de noche (o el normal si no tiene).
- * Así la web y la app enseñan el precio correcto sin saber nada de horarios.
+ * Carta con el precio que toca ahora: si una tarifa de la carta está activa (fin de
+ * semana, noche, festivo…), cada plato lleva su precio de esa tarifa (o el normal si no
+ * tiene). Así la web y la app enseñan el precio correcto sin saber nada de tarifas.
  */
 export function withCurrentPrices(menu: PublicMenu, at: Date = new Date()): PublicMenu {
-  const activeBoards = new Set(menu.boards.filter((board) => isPriceScheduleActive(board.priceSchedule, at)).map((board) => board.id))
+  const activeByBoard = new Map<string, MenuPriceRule>()
+  for (const board of menu.boards) {
+    const rule = activePriceRule(board.priceRules, at)
+    if (rule) activeByBoard.set(board.id, rule)
+  }
   return {
-    boards: menu.boards.map((board) => ({ ...board, priceScheduleActive: activeBoards.has(board.id) })),
-    nodes: activeBoards.size === 0
+    boards: menu.boards.map((board) => {
+      const rule = activeByBoard.get(board.id)
+      return { ...board, activePriceRule: rule ? { id: rule.id, label: rule.label } : null }
+    }),
+    nodes: activeByBoard.size === 0
       ? menu.nodes
-      : menu.nodes.map((node) => (activeBoards.has(node.boardId) && node.altPriceCents != null
-        ? { ...node, priceCents: node.altPriceCents }
-        : node)),
+      : menu.nodes.map((node) => {
+        const ruleId = activeByBoard.get(node.boardId)?.id
+        const price = ruleId ? node.altPrices?.[ruleId] : undefined
+        return price === undefined ? node : { ...node, priceCents: price }
+      }),
   }
 }
 

@@ -2,7 +2,7 @@
 // servidor (para guardar): mismas reglas en los dos lados.
 import { defaultMenuTemplate, normalizeMenuBackgroundImageOpacity } from '../data/menuTemplates'
 import { normalizeMenuCategoryAvailability } from './menuCategoryAvailability'
-import { MAX_PRICE_CENTS, normalizeMenuPriceSchedule } from './menuBulkEdit'
+import { normalizeAltPrices, normalizeMenuPriceRules } from './menuBulkEdit'
 import type { MenuBoardInput, MenuNodeInput, MenuTemplateConfig } from '../types/company'
 
 const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '')
@@ -65,7 +65,7 @@ export function serializeMenuBoard(companyId: string, input: MenuBoardInput) {
     pdfUrl: ownMediaUrl(input.pdfUrl),
     pdfFileName: text(input.pdfFileName, 160),
     pdfPages: typeof input.pdfPages === 'number' && input.pdfPages > 0 ? Math.min(200, Math.trunc(input.pdfPages)) : 0,
-    priceSchedule: normalizeMenuPriceSchedule(input.priceSchedule),
+    priceRules: normalizeMenuPriceRules(input.priceRules),
   }
 }
 
@@ -87,9 +87,7 @@ export function serializeMenuNode(companyId: string, input: MenuNodeInput) {
       ? input.allergens.filter((item): item is string => typeof item === 'string').slice(0, 20).map((item) => item.slice(0, 40))
       : [],
     priceCents: isProduct ? price : null,
-    altPriceCents: isProduct && typeof input.altPriceCents === 'number' && Number.isFinite(input.altPriceCents)
-      ? Math.max(0, Math.min(MAX_PRICE_CENTS, Math.round(input.altPriceCents)))
-      : null,
+    altPrices: isProduct ? normalizeAltPrices(input.altPrices) : {},
     priceCurrency: isProduct && typeof input.priceCurrency === 'string' && input.priceCurrency.trim()
       ? input.priceCurrency.trim().toUpperCase().slice(0, 3)
       : 'EUR',

@@ -961,10 +961,18 @@ export type MenuCardStyle = 'soft' | 'outline' | 'plain'
 export type MenuDensity = 'comfortable' | 'compact'
 export type MenuPhotoShape = 'rounded' | 'square' | 'circle'
 
-/** Otros precios a una hora (p. ej. «Noche» de 20:00 a 02:00): misma carta, otro precio. */
-export interface MenuPriceSchedule {
-  enabled: boolean
+/**
+ * Tarifa: misma carta con otros precios ciertos días, horas o fechas (fin de semana,
+ * noche, festivos…). Si coinciden varias, manda la primera de la lista.
+ */
+export interface MenuPriceRule {
+  id: string
   label: string
+  /** 1 = lunes … 7 = domingo. */
+  days: number[]
+  /** Fechas sueltas «AAAA-MM-DD» (festivos, eventos). */
+  dates: string[]
+  allDay: boolean
   start: string
   end: string
 }
@@ -979,7 +987,7 @@ export interface MenuBoard {
   pdfUrl: string
   pdfFileName: string
   pdfPages: number
-  priceSchedule: MenuPriceSchedule
+  priceRules: MenuPriceRule[]
   createdAt: Date
   updatedAt: Date
 }
@@ -992,7 +1000,7 @@ export interface MenuBoardInput {
   pdfUrl?: string
   pdfFileName?: string
   pdfPages?: number
-  priceSchedule?: MenuPriceSchedule
+  priceRules?: MenuPriceRule[]
 }
 
 export function hasMenuPdf(board: Pick<MenuBoard, 'pdfUrl'> | null | undefined): boolean {
@@ -1010,8 +1018,8 @@ export interface MenuNode {
   description: string
   allergens: string[]
   priceCents: number | null
-  /** Precio en el horario especial de la carta (null = el normal). */
-  altPriceCents: number | null
+  /** Precio en cada tarifa de la carta (id de tarifa → céntimos; si falta, el normal). */
+  altPrices: Record<string, number>
   priceCurrency: string
   photoUrl: string
   active: boolean
@@ -1029,7 +1037,7 @@ export interface MenuNodeInput {
   description: string
   allergens: string[]
   priceCents: number | null
-  altPriceCents?: number | null
+  altPrices?: Record<string, number>
   priceCurrency: string
   photoUrl: string
   active: boolean

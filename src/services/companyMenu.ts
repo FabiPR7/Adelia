@@ -7,7 +7,7 @@ import {
   where,
 } from 'firebase/firestore'
 import { normalizeMenuTemplate } from '../utils/menuSerialize'
-import { normalizeMenuPriceSchedule, type MenuBulkEdit } from '../utils/menuBulkEdit'
+import { normalizeAltPrices, normalizeMenuPriceRules, type MenuBulkEdit } from '../utils/menuBulkEdit'
 import { callCompanyApi } from './companyApi'
 import { db } from '../config/firebase'
 import { COMPANY_MENU_BOARD_LIMIT } from './firestoreQuery'
@@ -38,7 +38,7 @@ function mapBoard(id: string, companyId: string, data: Record<string, unknown>):
     pdfUrl: typeof data.pdfUrl === 'string' ? data.pdfUrl : '',
     pdfFileName: typeof data.pdfFileName === 'string' ? data.pdfFileName : '',
     pdfPages: typeof data.pdfPages === 'number' && data.pdfPages > 0 ? data.pdfPages : 0,
-    priceSchedule: normalizeMenuPriceSchedule(data.priceSchedule),
+    priceRules: normalizeMenuPriceRules(data.priceRules),
     createdAt: (data.createdAt as Timestamp | undefined)?.toDate?.() ?? new Date(),
     updatedAt: (data.updatedAt as Timestamp | undefined)?.toDate?.() ?? new Date(),
   }
@@ -56,7 +56,7 @@ function mapNode(id: string, companyId: string, data: Record<string, unknown>): 
     description: (data.description as string) ?? '',
     allergens: Array.isArray(data.allergens) ? (data.allergens as string[]) : [],
     priceCents: typeof data.priceCents === 'number' ? data.priceCents : null,
-    altPriceCents: typeof data.altPriceCents === 'number' ? data.altPriceCents : null,
+    altPrices: normalizeAltPrices(data.altPrices),
     priceCurrency: typeof data.priceCurrency === 'string' && data.priceCurrency.trim()
       ? data.priceCurrency.trim().toUpperCase()
       : 'EUR',

@@ -35,7 +35,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import ImageUploader from '../../components/ImageUploader'
 import MenuBulkEditModal from '../../components/menu/MenuBulkEditModal'
 import MenuExcelExportModal from '../../components/menu/MenuExcelExportModal'
-import MenuPriceSchedulePanel from '../../components/menu/MenuPriceSchedulePanel'
+import MenuPriceRulesPanel from '../../components/menu/MenuPriceRulesPanel'
 import MenuExcelImportModal, { type MenuExcelImportMode } from '../../components/menu/MenuExcelImportModal'
 import MenuPdfViewer from '../../components/menu/MenuPdfViewer'
 import MenuPreview from '../../components/menu/MenuPreview'
@@ -83,7 +83,7 @@ import {
   updateCompanyMenuNode,
   bulkEditCompanyMenuNodes,
 } from '../../services/companyMenu'
-import { applyBulkEdit, type MenuBulkEdit } from '../../utils/menuBulkEdit'
+import { applyBulkEdit, describePriceRule, type MenuBulkEdit } from '../../utils/menuBulkEdit'
 import { hasMenuPdf, type MenuBoard, type MenuBoardInput, type MenuCategoryAvailability, type MenuNode, type MenuNodeInput, type MenuTemplateConfig } from '../../types'
 import {
   buildMenuTree,
@@ -136,8 +136,8 @@ interface NodeFormState {
   description: string
   allergens: string[]
   priceInput: string
-  /** Precio en el horario especial de la carta (vacío = el normal). */
-  altPriceInput: string
+  /** Precio en cada tarifa de la carta (vacío = el normal). */
+  altPriceInputs: Record<string, string>
   priceCurrency: string
   photoUrl: string
   active: boolean
@@ -155,7 +155,7 @@ function boardToInput(board: MenuBoard): MenuBoardInput {
     pdfUrl: board.pdfUrl,
     pdfFileName: board.pdfFileName,
     pdfPages: board.pdfPages,
-    priceSchedule: board.priceSchedule,
+    priceRules: board.priceRules,
   }
 }
 
@@ -172,7 +172,7 @@ function emptyNodeForm(
     description: '',
     allergens: [],
     priceInput: '',
-    altPriceInput: '',
+    altPriceInputs: {},
     priceCurrency: DEFAULT_MENU_CURRENCY,
     photoUrl: '',
     active: true,
@@ -208,7 +208,9 @@ function nodeToForm(node: MenuNode): NodeFormState {
     description: node.description,
     allergens: [...node.allergens],
     priceInput: node.priceCents != null ? (node.priceCents / 100).toFixed(2).replace('.', ',') : '',
-    altPriceInput: node.altPriceCents != null ? (node.altPriceCents / 100).toFixed(2).replace('.', ',') : '',
+    altPriceInputs: Object.fromEntries(
+      Object.entries(node.altPrices ?? {}).map(([id, cents]) => [id, (cents / 100).toFixed(2).replace('.', ',')]),
+    ),
     priceCurrency: node.priceCurrency || DEFAULT_MENU_CURRENCY,
     photoUrl: node.photoUrl,
     active: node.active,
@@ -703,7 +705,13 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       description: nodeForm.description,
       allergens: nodeForm.allergens,
       priceCents,
-      altPriceCents: nodeForm.nodeType === 'product' ? parseMenuPriceInput(nodeForm.altPriceInput) : null,
+      // Solo las tarifas que siguen existiendo y con precio escrito.
+      altPrices: nodeForm.nodeType === 'product'
+        ? Object.fromEntries((selectedBoard?.priceRules ?? []).flatMap((rule) => {
+          const cents = parseMenuPriceInput(nodeForm.altPriceInputs[rule.id] ?? '')
+          return cents == null ? [] : [[rule.id, cents] as const]
+        }))
+        : {},
       priceCurrency: nodeForm.priceCurrency,
       photoUrl: canUsePhotos || nodeForm.mode === 'edit' ? nodeForm.photoUrl : '',
       active: nodeForm.active,
@@ -1086,12 +1094,13 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
           {node.nodeType === 'product' ? (
             <span className={styles.treePrice}>
               {node.priceCents != null ? formatMenuPrice(node.priceCents, node.priceCurrency) : '—'}
-              {selectedBoard?.priceSchedule.enabled && node.altPriceCents != null ? (
-                <span className={styles.treeAltPrice} title={`Precio de ${selectedBoard.priceSchedule.label.toLowerCase()}`}>
-                  <Clock size={11} aria-hidden="true" />
-                  {formatMenuPrice(node.altPriceCents, node.priceCurrency)}
-                </span>
-              ) : null}
+              {(selectedBoard?.priceRules ?? [])
+                .filter((rule) => node.altPrices?.[rule.id] !== undefined)
+                .map((rule) => (
+                  <span key={rule.id} className={styles.treeAltPrice} title={`Precio de «${rule.label}»`}>
+                    {rule.label} {formatMenuPrice(node.altPrices[rule.id], node.priceCurrency)}
+                  </span>
+                ))}
             </span>
           ) : null}
 
@@ -1548,9 +1557,9 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                         aria-expanded={scheduleOpen}
                       >
                         <Clock size={15} aria-hidden="true" />
-                        {selectedBoard.priceSchedule.enabled
-                          ? `${selectedBoard.priceSchedule.label} ${selectedBoard.priceSchedule.start}–${selectedBoard.priceSchedule.end}`
-                          : 'Precios por horario'}
+                        {selectedBoard.priceRules.length
+                          ? `Tarifas (${selectedBoard.priceRules.length})`
+                          : 'Precios por día u hora'}
                       </button>
                     )}
                     <span className={styles.toolbarSpacer} />
@@ -1573,12 +1582,12 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                   </div>
 
                   {scheduleOpen && selectedBoard ? (
-                    <MenuPriceSchedulePanel
-                      schedule={selectedBoard.priceSchedule}
+                    <MenuPriceRulesPanel
+                      rules={selectedBoard.priceRules}
                       saving={saving}
                       onClose={() => setScheduleOpen(false)}
-                      onSave={async (priceSchedule) => {
-                        await persistBoard({ ...boardToInput(selectedBoard), priceSchedule })
+                      onSave={async (priceRules) => {
+                        await persistBoard({ ...boardToInput(selectedBoard), priceRules })
                         setScheduleOpen(false)
                       }}
                     />
@@ -2301,20 +2310,27 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                     </div>
                   </div>
 
-                  {selectedBoard?.priceSchedule.enabled ? (
-                    <label className={styles.field}>
-                      <span className={styles.fieldLabel}>
-                        Precio de {selectedBoard.priceSchedule.label.toLowerCase()} ({selectedBoard.priceSchedule.start}–{selectedBoard.priceSchedule.end})
-                      </span>
-                      <input
-                        inputMode="decimal"
-                        value={nodeForm.altPriceInput}
-                        onChange={(event) =>
-                          setNodeForm({ ...nodeForm, altPriceInput: sanitizeMenuPriceInput(event.target.value) })
-                        }
-                        placeholder="Vacío = el mismo precio"
-                      />
-                    </label>
+                  {selectedBoard?.priceRules.length ? (
+                    <div className={styles.field}>
+                      <span className={styles.fieldLabel}>Precio en cada tarifa</span>
+                      <div className={styles.rulePriceGrid}>
+                        {selectedBoard.priceRules.map((rule) => (
+                          <label key={rule.id} className={styles.rulePriceItem}>
+                            <span title={describePriceRule(rule)}>{rule.label}</span>
+                            <input
+                              inputMode="decimal"
+                              value={nodeForm.altPriceInputs[rule.id] ?? ''}
+                              onChange={(event) => setNodeForm({
+                                ...nodeForm,
+                                altPriceInputs: { ...nodeForm.altPriceInputs, [rule.id]: sanitizeMenuPriceInput(event.target.value) },
+                              })}
+                              placeholder="Igual"
+                              aria-label={`Precio en «${rule.label}»`}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
                   ) : null}
 
                   <div className={styles.field}>
@@ -2399,7 +2415,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
         <MenuBulkEditModal
           open={bulkOpen}
           products={selectedProducts}
-          schedule={selectedBoard.priceSchedule}
+          rules={selectedBoard.priceRules}
           saving={bulkSaving}
           error={bulkError}
           onClose={() => setBulkOpen(false)}

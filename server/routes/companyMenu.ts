@@ -5,7 +5,7 @@ import { ensureCompanyOwner } from '../auth/verifyRequest.ts'
 import { forgetPublicCompanyMenu } from '../data/publicMenu.ts'
 import { serializeMenuBoard, serializeMenuNode } from '../../src/utils/menuSerialize.ts'
 import type { MenuBoardInput, MenuNodeInput } from '../../src/types/company.ts'
-import { applyBulkEdit, bulkEditIsEmpty, normalizeBulkEdit } from '../../src/utils/menuBulkEdit.ts'
+import { applyBulkEdit, bulkEditIsEmpty, normalizeAltPrices, normalizeBulkEdit } from '../../src/utils/menuBulkEdit.ts'
 
 // La carta del local desde el panel: cartas (menuBoards) y apartados/productos
 // (menuNodes). El servidor comprueba que eres el dueño y guarda con las mismas
@@ -223,7 +223,7 @@ router.put('/:companyId/menu/nodes/:nodeId', async (req: Request<Params>, res: R
 
 /**
  * Editar muchos platos a la vez: subir o bajar precios (en € o %), poner un precio,
- * el precio de noche, alérgenos y mostrar u ocultar. Las cuentas se hacen aquí con
+ * el precio de cada tarifa (finde, noche, festivos…), alérgenos y mostrar u ocultar. Las cuentas se hacen aquí con
  * las mismas reglas que enseña el panel (src/utils/menuBulkEdit.ts).
  */
 router.post('/:companyId/menu/nodes/bulk-edit', async (req: Request<Params>, res: Response) => {
@@ -252,7 +252,7 @@ router.post('/:companyId/menu/nodes/bulk-edit', async (req: Request<Params>, res
       if (!snap.exists || !data || data.nodeType !== 'product') continue
       const patch = applyBulkEdit({
         priceCents: typeof data.priceCents === 'number' ? data.priceCents : null,
-        altPriceCents: typeof data.altPriceCents === 'number' ? data.altPriceCents : null,
+        altPrices: normalizeAltPrices(data.altPrices),
         allergens: Array.isArray(data.allergens) ? data.allergens.filter((item: unknown): item is string => typeof item === 'string') : [],
         active: data.active !== false,
       }, edit)

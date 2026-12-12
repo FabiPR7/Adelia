@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { applyBulkEdit, applyPriceChange, isPriceScheduleActive, normalizeBulkEdit, normalizeMenuPriceSchedule } from '../menuBulkEdit'
+import {
+  activePriceRule,
+  applyBulkEdit,
+  applyPriceChange,
+  describePriceRule,
+  isPriceRuleActive,
+  normalizeBulkEdit,
+  normalizeMenuPriceRules,
+} from '../menuBulkEdit'
 
-const dish = { priceCents: 1200, altPriceCents: null, allergens: ['Gluten'], active: true }
+const dish = { priceCents: 1200, altPrices: {}, allergens: ['Gluten'], active: true }
 
 describe('menuBulkEdit', () => {
   it('sube, baja y pone precios', () => {
@@ -13,14 +21,15 @@ describe('menuBulkEdit', () => {
     expect(applyPriceChange(null, 'set', 9.5)).toBe(950)
   })
 
-  it('el precio de noche parte del normal si no tenía', () => {
-    expect(applyBulkEdit(dish, { price: { mode: 'add', value: 1, target: 'alt' } })).toEqual({ altPriceCents: 1300 })
-    expect(applyBulkEdit({ ...dish, altPriceCents: 1500 }, { price: { mode: 'add', value: 1, target: 'alt' } })).toEqual({ altPriceCents: 1600 })
-    expect(applyBulkEdit({ ...dish, altPriceCents: 1500 }, { clearAltPrice: true })).toEqual({ altPriceCents: null })
+  it('el precio de una tarifa parte del normal si no tenía', () => {
+    expect(applyBulkEdit(dish, { price: { mode: 'add', value: 1, target: 'finde' } })).toEqual({ altPrices: { finde: 1300 } })
+    expect(applyBulkEdit({ ...dish, altPrices: { finde: 1500, noche: 1400 } }, { price: { mode: 'add', value: 1, target: 'finde' } }))
+      .toEqual({ altPrices: { finde: 1600, noche: 1400 } })
+    expect(applyBulkEdit({ ...dish, altPrices: { finde: 1500 } }, { clearRuleId: 'finde' })).toEqual({ altPrices: {} })
   })
 
   it('añade y quita alérgenos sin duplicar, y no cambia lo que ya está igual', () => {
-    expect(applyBulkEdit(dish, { allergensAdd: ['Gluten', 'Huevo'], allergensRemove: [] })).toEqual({ allergens: ['Gluten', 'Huevo'] })
+    expect(applyBulkEdit(dish, { allergensAdd: ['Gluten', 'Huevo'] })).toEqual({ allergens: ['Gluten', 'Huevo'] })
     expect(applyBulkEdit(dish, { allergensRemove: ['Gluten'] })).toEqual({ allergens: [] })
     expect(applyBulkEdit(dish, { allergensAdd: ['Gluten'], active: true })).toEqual({})
   })
@@ -29,16 +38,41 @@ describe('menuBulkEdit', () => {
     expect(normalizeBulkEdit({ price: { mode: 'add', value: -5 }, allergensAdd: ['Veneno', 'Soja'], active: 'yes' }))
       .toEqual({ allergensAdd: ['Soja'] })
     expect(normalizeBulkEdit({ price: { mode: 'percentUp', value: 500 } })).toEqual({})
-    expect(normalizeBulkEdit({ price: { mode: 'set', value: 3.5, target: 'alt' } })).toEqual({ price: { mode: 'set', value: 3.5, target: 'alt' } })
+    expect(normalizeBulkEdit({ price: { mode: 'set', value: 3.5, target: '../x' } })).toEqual({})
+    expect(normalizeBulkEdit({ price: { mode: 'set', value: 3.5, target: 'finde' } })).toEqual({ price: { mode: 'set', value: 3.5, target: 'finde' } })
+  })
+})
+
+describe('tarifas por día, hora y fecha (hora de España)', () => {
+  // Diciembre 2026: España en UTC+1. El 11 es viernes, el 12 sábado, el 14 lunes.
+  const [finde, noche, festivo] = normalizeMenuPriceRules([
+    { id: 'finde', label: 'Fin de semana', days: [6, 7], allDay: true },
+    { id: 'noche', label: 'Noche viernes', days: [5], allDay: false, start: '20:00', end: '02:00' },
+    { id: 'festivo', label: 'Festivos', days: [], dates: ['2026-12-08', 'mal'], allDay: true },
+  ])
+
+  it('fin de semana todo el día', () => {
+    expect(isPriceRuleActive(finde, new Date('2026-12-12T10:00:00Z'))).toBe(true)
+    expect(isPriceRuleActive(finde, new Date('2026-12-14T10:00:00Z'))).toBe(false)
   })
 
-  it('horario de noche que pasa de medianoche (hora de España)', () => {
-    const night = normalizeMenuPriceSchedule({ enabled: true, label: 'Noche', start: '20:00', end: '02:00' })
-    // 12 dic 2026: España en UTC+1.
-    expect(isPriceScheduleActive(night, new Date('2026-12-12T20:30:00Z'))).toBe(true) // 21:30
-    expect(isPriceScheduleActive(night, new Date('2026-12-12T00:30:00Z'))).toBe(true) // 01:30
-    expect(isPriceScheduleActive(night, new Date('2026-12-12T12:00:00Z'))).toBe(false) // 13:00
-    expect(isPriceScheduleActive({ ...night, enabled: false }, new Date('2026-12-12T20:30:00Z'))).toBe(false)
-    expect(normalizeMenuPriceSchedule({ enabled: true, start: '10:00', end: '10:00' }).enabled).toBe(false)
+  it('una noche que pasa de medianoche cuenta para el día en que empieza', () => {
+    expect(isPriceRuleActive(noche, new Date('2026-12-11T20:30:00Z'))).toBe(true) // vie 21:30
+    expect(isPriceRuleActive(noche, new Date('2026-12-12T00:30:00Z'))).toBe(true) // sáb 01:30
+    expect(isPriceRuleActive(noche, new Date('2026-12-12T20:30:00Z'))).toBe(false) // sáb 21:30
+    expect(isPriceRuleActive(noche, new Date('2026-12-11T12:00:00Z'))).toBe(false) // vie 13:00
+  })
+
+  it('festivos por fecha, y si coinciden dos manda la primera', () => {
+    expect(festivo.dates).toEqual(['2026-12-08'])
+    expect(isPriceRuleActive(festivo, new Date('2026-12-08T09:00:00Z'))).toBe(true)
+    expect(activePriceRule([finde, noche], new Date('2026-12-12T00:30:00Z'))?.id).toBe('finde')
+    expect(activePriceRule([noche, finde], new Date('2026-12-12T00:30:00Z'))?.id).toBe('noche')
+    expect(activePriceRule([finde, noche, festivo], new Date('2026-12-14T10:00:00Z'))).toBeNull()
+  })
+
+  it('resumen legible', () => {
+    expect(describePriceRule(finde)).toBe('S D · todo el día')
+    expect(describePriceRule(noche)).toBe('V · 20:00–02:00')
   })
 })
