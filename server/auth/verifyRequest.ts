@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express'
 import { adminAuth, adminDb, canUseAdminSdk } from '../firebase-admin.ts'
 import { getUserRoleWithRest, verifyIdTokenWithRest } from '../rest-firebase.ts'
+import { ADMIN_2FA_REQUIRED, hasAdminSecondFactor } from './adminTwoFactor.ts'
 
 export interface VerifiedRequestUser {
   uid: string
@@ -8,6 +9,13 @@ export interface VerifiedRequestUser {
   /** El correo está verificado: solo así cuentan las reservas hechas como invitado con ese correo. */
   emailVerified: boolean
   data: FirebaseFirestore.DocumentData
+  /** Token ya comprobado (hora de inicio de sesión, marca del segundo paso del admin…). */
+  decoded: Awaited<ReturnType<typeof adminAuth.verifyIdToken>>
+}
+
+/** Admin de verdad: rol admin y esta sesión ha pasado el código del móvil. */
+export function isVerifiedAdmin(user: VerifiedRequestUser): boolean {
+  return user.data.role === 'admin' && hasAdminSecondFactor(user.decoded)
 }
 
 function bearerToken(req: Request): string {
@@ -38,7 +46,7 @@ async function verifyRequestUser(req: Request): Promise<VerifiedRequestUser> {
     ? data.email.trim().toLowerCase()
     : decoded.email?.trim().toLowerCase() ?? ''
 
-  return { uid: decoded.uid, email, emailVerified: decoded.email_verified === true, data }
+  return { uid: decoded.uid, email, emailVerified: decoded.email_verified === true, data, decoded }
 }
 
 export async function verifyCustomerUid(req: Request): Promise<VerifiedRequestUser> {
@@ -56,7 +64,7 @@ export async function verifyCompanyOwner(
   const user = await verifyRequestUser(req)
   const companySnap = await adminDb.collection('companies').doc(companyId).get()
   if (
-    user.data.role !== 'admin'
+    !isVerifiedAdmin(user)
     && user.data.companyId !== companyId
     && companySnap.data()?.ownerUid !== user.uid
   ) {
@@ -138,6 +146,10 @@ export async function verifyAdmin(
     const user = await verifyRequestUser(req)
     if (user.data.role !== 'admin') {
       res.status(403).json({ error: 'Solo el administrador puede realizar esta acción.' })
+      return
+    }
+    if (!hasAdminSecondFactor(user.decoded)) {
+      res.status(403).json({ error: 'Escribe el código de tu app del móvil para entrar al admin.', code: ADMIN_2FA_REQUIRED })
       return
     }
     next()

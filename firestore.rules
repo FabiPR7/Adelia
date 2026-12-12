@@ -14,8 +14,11 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    // Admin solo si esta sesión ha puesto el código del móvil (marca admin2fa = hora de
+    // inicio de sesión, la pone el servidor). Con la contraseña sola no se lee nada de admin.
     function isAdmin() {
-      return isSignedIn() && userDocExists() && userDoc().data.role == 'admin';
+      return isSignedIn() && userDocExists() && userDoc().data.role == 'admin'
+        && request.auth.token.get('admin2fa', 0) == request.auth.token.auth_time;
     }
 
     function hasNoPasswordSecrets(data) {

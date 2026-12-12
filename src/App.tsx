@@ -13,6 +13,7 @@ import CompanyLandingPage from './pages/CompanyLandingPage'
 import CompanyPlansPage from './pages/CompanyPlansPage'
 import CompanyPlanCheckoutSuccessPage from './pages/CompanyPlanCheckoutSuccessPage'
 import UserLoginPage from './pages/UserLoginPage'
+import AdminTwoFactorGate from './components/admin/AdminTwoFactorGate'
 import UserRegisterPage from './pages/UserRegisterPage'
 import UserForgotPasswordPage from './pages/UserForgotPasswordPage'
 import CustomerAppLayout from './components/CustomerAppLayout'
@@ -105,9 +106,11 @@ function AuthenticatedRoutes() {
         path="/admin"
         element={
           <RoleRoute role="admin">
-            <Suspense fallback={<RouteFallback />}>
-              <AdminDashboard />
-            </Suspense>
+            <AdminTwoFactorGate>
+              <Suspense fallback={<RouteFallback />}>
+                <AdminDashboard />
+              </Suspense>
+            </AdminTwoFactorGate>
           </RoleRoute>
         }
       />

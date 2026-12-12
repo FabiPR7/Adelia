@@ -2,6 +2,7 @@ import cors from 'cors'
 import express from 'express'
 import companiesRouter from './routes/companies.ts'
 import authRouter from './routes/auth.ts'
+import adminTwoFactorRouter from './routes/adminTwoFactor.ts'
 import companyEmailRouter from './routes/companyEmail.ts'
 import companyReservationsRouter from './routes/companyReservations.ts'
 import companyStripeRouter from './routes/companyStripe.ts'
@@ -134,6 +135,7 @@ export function createApp() {
   app.use('/api/admin', verifyAdmin, adminRouter)
   app.use('/api/admin', verifyAdmin, adminWritesRouter)
   app.use('/api/public/catalog', publicCatalogRouter)
+  app.use('/api/auth/admin-2fa', adminTwoFactorRouter)
   app.use('/api/auth', authRouter)
   app.use('/api/company', companyReservationsRouter)
   app.use('/api/company', companyReservationChangesRouter)

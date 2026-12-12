@@ -200,6 +200,11 @@ function bucketFor(req: Request): {
     return { name: 'auth', max: 20, windowMs: 15 * 60_000, key: clientKey(req), distributed: true, failClosed: true }
   }
 
+  // Código del móvil del admin: 6 cifras, así que pocos intentos (por usuario y compartido).
+  if (req.method === 'POST' && url.startsWith('/api/auth/admin-2fa/')) {
+    return { name: 'admin2fa', max: 10, windowMs: 15 * 60_000, key: authKey(req), distributed: true, failClosed: true }
+  }
+
   // Cada llamada manda un correo: sin tope propio servía para inundar un buzón.
   if (url.startsWith('/api/auth/customer/send-verification-email')) {
     return { name: 'verifyEmail', max: 4, windowMs: 30 * 60_000, key: authKey(req), distributed: true, failClosed: true }

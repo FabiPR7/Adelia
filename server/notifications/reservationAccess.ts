@@ -1,5 +1,6 @@
 import type { Request } from 'express'
 import { adminAuth, adminDb } from '../firebase-admin.ts'
+import { hasAdminSecondFactor } from '../auth/adminTwoFactor.ts'
 
 function readInternalSecret(req: Request): string | null {
   const configured = process.env.INTERNAL_API_SECRET?.trim()
@@ -18,6 +19,7 @@ function readInternalSecret(req: Request): string | null {
 async function isCompanyOwnerForReservation(
   uid: string,
   companyId: string,
+  adminVerified: boolean,
 ): Promise<boolean> {
   const [companySnap, userSnap] = await Promise.all([
     adminDb.collection('companies').doc(companyId).get(),
@@ -31,7 +33,7 @@ async function isCompanyOwnerForReservation(
   const role = userSnap.data()?.role as string | undefined
   const userCompanyId = userSnap.data()?.companyId as string | undefined
 
-  if (role === 'admin') {
+  if (role === 'admin' && adminVerified) {
     return true
   }
 
@@ -66,7 +68,7 @@ export async function canManageReservationNotifications(
       return false
     }
 
-    return isCompanyOwnerForReservation(decoded.uid, companyId)
+    return isCompanyOwnerForReservation(decoded.uid, companyId, hasAdminSecondFactor(decoded))
   } catch {
     return false
   }
