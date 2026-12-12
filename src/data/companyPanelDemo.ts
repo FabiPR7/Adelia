@@ -1,3 +1,4 @@
+import { DEFAULT_PRICE_SCHEDULE } from '../utils/menuBulkEdit'
 import type { User } from 'firebase/auth'
 import gourmetPhoto from '../assets/promo-card-gourmet.webp'
 import dessertPhoto from '../assets/promo-card-dessert.webp'
@@ -419,6 +420,7 @@ function menuNode(
     description: extras.description ?? '',
     allergens: extras.allergens ?? [],
     priceCents: extras.priceCents ?? null,
+    altPriceCents: extras.altPriceCents ?? null,
     priceCurrency: extras.priceCurrency ?? 'EUR',
     photoUrl: extras.photoUrl ?? '',
     active: extras.active ?? true,
@@ -444,6 +446,7 @@ export function getDemoMenuBoards(): MenuBoard[] {
       pdfUrl: '',
       pdfFileName: '',
       pdfPages: 0,
+      priceSchedule: { ...DEFAULT_PRICE_SCHEDULE },
       createdAt: now,
       updatedAt: now,
     },
@@ -457,6 +460,7 @@ export function getDemoMenuBoards(): MenuBoard[] {
       pdfUrl: '',
       pdfFileName: '',
       pdfPages: 0,
+      priceSchedule: { ...DEFAULT_PRICE_SCHEDULE },
       createdAt: now,
       updatedAt: now,
     },

@@ -5,6 +5,7 @@ import { ensureCompanyOwner } from '../auth/verifyRequest.ts'
 import { forgetPublicCompanyMenu } from '../data/publicMenu.ts'
 import { serializeMenuBoard, serializeMenuNode } from '../../src/utils/menuSerialize.ts'
 import type { MenuBoardInput, MenuNodeInput } from '../../src/types/company.ts'
+import { applyBulkEdit, bulkEditIsEmpty, normalizeBulkEdit } from '../../src/utils/menuBulkEdit.ts'
 
 // La carta del local desde el panel: cartas (menuBoards) y apartados/productos
 // (menuNodes). El servidor comprueba que eres el dueño y guarda con las mismas
@@ -217,6 +218,51 @@ router.put('/:companyId/menu/nodes/:nodeId', async (req: Request<Params>, res: R
     res.json({ ok: true })
   } catch (error) {
     fail(res, error, 'node update')
+  }
+})
+
+/**
+ * Editar muchos platos a la vez: subir o bajar precios (en € o %), poner un precio,
+ * el precio de noche, alérgenos y mostrar u ocultar. Las cuentas se hacen aquí con
+ * las mismas reglas que enseña el panel (src/utils/menuBulkEdit.ts).
+ */
+router.post('/:companyId/menu/nodes/bulk-edit', async (req: Request<Params>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const body = (req.body ?? {}) as { nodeIds?: unknown; edit?: unknown }
+    const ids = body.nodeIds
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_MENU_NODES || !ids.every(idOk)) {
+      res.status(400).json({ error: 'Elige al menos un plato.' })
+      return
+    }
+    const edit = normalizeBulkEdit(body.edit)
+    if (bulkEditIsEmpty(edit)) {
+      res.status(400).json({ error: 'Elige qué quieres cambiar.' })
+      return
+    }
+    const uniqueIds = [...new Set(ids as string[])]
+    const snaps: FirebaseFirestore.DocumentSnapshot[] = []
+    for (let offset = 0; offset < uniqueIds.length; offset += 300) {
+      snaps.push(...await adminDb.getAll(...uniqueIds.slice(offset, offset + 300).map((id) => nodes(companyId).doc(id))))
+    }
+    const writes: Array<(batch: FirebaseFirestore.WriteBatch) => void> = []
+    for (const snap of snaps) {
+      const data = snap.data()
+      if (!snap.exists || !data || data.nodeType !== 'product') continue
+      const patch = applyBulkEdit({
+        priceCents: typeof data.priceCents === 'number' ? data.priceCents : null,
+        altPriceCents: typeof data.altPriceCents === 'number' ? data.altPriceCents : null,
+        allergens: Array.isArray(data.allergens) ? data.allergens.filter((item: unknown): item is string => typeof item === 'string') : [],
+        active: data.active !== false,
+      }, edit)
+      if (Object.keys(patch).length === 0) continue
+      writes.push((batch) => batch.update(snap.ref, { ...patch, updatedAt: FieldValue.serverTimestamp() }))
+    }
+    await commitInChunks(writes)
+    res.json({ updated: writes.length })
+  } catch (error) {
+    fail(res, error, 'nodes bulk edit')
   }
 })
 

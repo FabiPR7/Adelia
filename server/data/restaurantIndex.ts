@@ -6,7 +6,7 @@ import { cityKey, distanceKm, encodeGeohash, geohashPrefixesForRadius } from '..
 import { discoveryBoosts, discoveryBoostTier, type DiscoveryBoost } from '../league/monthlyLeague.ts'
 import { countBookableTables } from './companyTables.ts'
 import { ensureRemoteCatalog } from './remoteCatalog.ts'
-import { listPublicCompanyMenu } from './publicMenu.ts'
+import { listStoredPublicCompanyMenu } from './publicMenu.ts'
 import { companyMainPhoto } from '../utils/companyMainPhoto.ts'
 import { buildBookingRules } from '../reservations/bookingRules.ts'
 
@@ -600,7 +600,7 @@ export async function loadRestaurantIndexExtras(
   await ensureRemoteCatalog()
   const [bookableTables, menu] = await Promise.all([
     countBookableTables(companyId, data.planId),
-    listPublicCompanyMenu(companyId).catch(() => ({ boards: [], nodes: [] })),
+    listStoredPublicCompanyMenu(companyId).catch(() => ({ boards: [], nodes: [] })),
   ])
   const dishNames = [...new Set(
     menu.nodes

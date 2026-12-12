@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  CheckSquare,
   Clock,
   Copy,
   Download,
@@ -32,7 +33,9 @@ import {
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../utils/cloudinaryUrl'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import ImageUploader from '../../components/ImageUploader'
+import MenuBulkEditModal from '../../components/menu/MenuBulkEditModal'
 import MenuExcelExportModal from '../../components/menu/MenuExcelExportModal'
+import MenuPriceSchedulePanel from '../../components/menu/MenuPriceSchedulePanel'
 import MenuExcelImportModal, { type MenuExcelImportMode } from '../../components/menu/MenuExcelImportModal'
 import MenuPdfViewer from '../../components/menu/MenuPdfViewer'
 import MenuPreview from '../../components/menu/MenuPreview'
@@ -78,7 +81,9 @@ import {
   setCompanyMenuBoardActive,
   updateCompanyMenuBoard,
   updateCompanyMenuNode,
+  bulkEditCompanyMenuNodes,
 } from '../../services/companyMenu'
+import { applyBulkEdit, type MenuBulkEdit } from '../../utils/menuBulkEdit'
 import { hasMenuPdf, type MenuBoard, type MenuBoardInput, type MenuCategoryAvailability, type MenuNode, type MenuNodeInput, type MenuTemplateConfig } from '../../types'
 import {
   buildMenuTree,
@@ -131,6 +136,8 @@ interface NodeFormState {
   description: string
   allergens: string[]
   priceInput: string
+  /** Precio en el horario especial de la carta (vacío = el normal). */
+  altPriceInput: string
   priceCurrency: string
   photoUrl: string
   active: boolean
@@ -148,6 +155,7 @@ function boardToInput(board: MenuBoard): MenuBoardInput {
     pdfUrl: board.pdfUrl,
     pdfFileName: board.pdfFileName,
     pdfPages: board.pdfPages,
+    priceSchedule: board.priceSchedule,
   }
 }
 
@@ -164,6 +172,7 @@ function emptyNodeForm(
     description: '',
     allergens: [],
     priceInput: '',
+    altPriceInput: '',
     priceCurrency: DEFAULT_MENU_CURRENCY,
     photoUrl: '',
     active: true,
@@ -199,6 +208,7 @@ function nodeToForm(node: MenuNode): NodeFormState {
     description: node.description,
     allergens: [...node.allergens],
     priceInput: node.priceCents != null ? (node.priceCents / 100).toFixed(2).replace('.', ',') : '',
+    altPriceInput: node.altPriceCents != null ? (node.altPriceCents / 100).toFixed(2).replace('.', ',') : '',
     priceCurrency: node.priceCurrency || DEFAULT_MENU_CURRENCY,
     photoUrl: node.photoUrl,
     active: node.active,
@@ -236,6 +246,14 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
   const [deleteBoardTarget, setDeleteBoardTarget] = useState<MenuBoard | null>(null)
   const [deleteNodeTarget, setDeleteNodeTarget] = useState<MenuNode | null>(null)
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null)
+  // Editar varios platos a la vez y precios por horario.
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkSaving, setBulkSaving] = useState(false)
+  const [bulkError, setBulkError] = useState<string | null>(null)
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
   const [dropHint, setDropHint] = useState<{ targetId: string | null; position: MenuDropPosition } | null>(null)
   const [createBoardOpen, setCreateBoardOpen] = useState(false)
   const [excelImportOpen, setExcelImportOpen] = useState(false)
@@ -273,6 +291,10 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
 
   useEffect(() => {
     setMenuShareCopied(false)
+    setSelectMode(false)
+    setSelectedIds(new Set())
+    setBulkNotice(null)
+    setScheduleOpen(false)
   }, [selectedBoardId])
 
   const boardNodes = useMemo(
@@ -681,6 +703,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       description: nodeForm.description,
       allergens: nodeForm.allergens,
       priceCents,
+      altPriceCents: nodeForm.nodeType === 'product' ? parseMenuPriceInput(nodeForm.altPriceInput) : null,
       priceCurrency: nodeForm.priceCurrency,
       photoUrl: canUsePhotos || nodeForm.mode === 'edit' ? nodeForm.photoUrl : '',
       active: nodeForm.active,
@@ -906,6 +929,53 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
       0,
     )
 
+  const productIdsUnder = (nodeId: string): string[] => {
+    const ids = new Set(collectDescendantIds(boardNodes, nodeId))
+    return boardNodes.filter((item) => item.nodeType === 'product' && ids.has(item.id)).map((item) => item.id)
+  }
+
+  /** Marcar una familia marca todos sus platos (también los de sus subfamilias). */
+  const toggleSelected = (node: MenuTreeNode) => {
+    const ids = node.nodeType === 'product' ? [node.id] : productIdsUnder(node.id)
+    if (ids.length === 0) return
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      const allIn = ids.every((id) => next.has(id))
+      ids.forEach((id) => (allIn ? next.delete(id) : next.add(id)))
+      return next
+    })
+  }
+
+  const boardProductIds = boardNodes.filter((node) => node.nodeType === 'product').map((node) => node.id)
+  const selectedProducts = boardNodes.filter((node) => node.nodeType === 'product' && selectedIds.has(node.id))
+
+  const exitSelectMode = () => {
+    setSelectMode(false)
+    setSelectedIds(new Set())
+  }
+
+  const applyBulk = async (edit: MenuBulkEdit) => {
+    if (selectedProducts.length === 0) return
+    setBulkSaving(true)
+    setBulkError(null)
+    try {
+      const updated = await bulkEditCompanyMenuNodes(companyId, selectedProducts.map((node) => node.id), edit)
+      const now = new Date()
+      setNodes((current) => current.map((node) => {
+        if (!selectedIds.has(node.id) || node.nodeType !== 'product') return node
+        const patch = applyBulkEdit(node, edit)
+        return Object.keys(patch).length ? { ...node, ...patch, updatedAt: now } : node
+      }))
+      setBulkOpen(false)
+      exitSelectMode()
+      setBulkNotice(updated === 1 ? 'Se ha cambiado 1 plato.' : `Se han cambiado ${updated} platos.`)
+    } catch (err) {
+      setBulkError(getFirestoreErrorMessage(err))
+    } finally {
+      setBulkSaving(false)
+    }
+  }
+
   const renderTreeNode = (node: MenuTreeNode) => {
     const pathLabel = getNodePathLabel(node, boardNodes)
     const isFamily = node.nodeType === 'family'
@@ -923,18 +993,32 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
             getTreeRowDropClass(node),
           ].filter(Boolean).join(' ')}
           style={{ "--depth": node.depth } as CSSProperties}
-          draggable={!demo}
+          draggable={!demo && !selectMode}
           onDragStart={() => setDraggingNodeId(node.id)}
           onDragEnd={handleDragEnd}
           onDragOver={(event) => handleDragOverNode(event, node)}
           onDrop={(event) => handleDropOnNode(event, node)}
           onDoubleClick={() => {
-            if (!demo) {
+            if (!demo && !selectMode) {
               openEditNode(node)
             }
           }}
         >
-          {demo ? null : (
+          {selectMode ? (() => {
+            const ids = isFamily ? productIdsUnder(node.id) : [node.id]
+            const checked = ids.length > 0 && ids.every((id) => selectedIds.has(id))
+            return (
+              <label className={styles.selectBox} onClick={(event) => event.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={ids.length === 0}
+                  onChange={() => toggleSelected(node)}
+                  aria-label={isFamily ? `Elegir todos los platos de ${node.name}` : `Elegir ${node.name}`}
+                />
+              </label>
+            )
+          })() : demo ? null : (
             <span className={styles.dragHandle} aria-hidden="true" title="Arrastra para mover">
               <GripVertical size={15} />
             </span>
@@ -1002,6 +1086,12 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
           {node.nodeType === 'product' ? (
             <span className={styles.treePrice}>
               {node.priceCents != null ? formatMenuPrice(node.priceCents, node.priceCurrency) : '—'}
+              {selectedBoard?.priceSchedule.enabled && node.altPriceCents != null ? (
+                <span className={styles.treeAltPrice} title={`Precio de ${selectedBoard.priceSchedule.label.toLowerCase()}`}>
+                  <Clock size={11} aria-hidden="true" />
+                  {formatMenuPrice(node.altPriceCents, node.priceCurrency)}
+                </span>
+              ) : null}
             </span>
           ) : null}
 
@@ -1439,6 +1529,30 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                         </button>
                       </>
                     )}
+                    {demo || boardProductIds.length === 0 ? null : (
+                      <button
+                        type="button"
+                        className={selectMode ? styles.secondaryBtnSmall : styles.ghostBtn}
+                        onClick={() => (selectMode ? exitSelectMode() : (setSelectMode(true), setBulkNotice(null)))}
+                        aria-pressed={selectMode}
+                      >
+                        <CheckSquare size={15} aria-hidden="true" />
+                        {selectMode ? 'Terminar' : 'Editar varios'}
+                      </button>
+                    )}
+                    {demo || !selectedBoard ? null : (
+                      <button
+                        type="button"
+                        className={styles.ghostBtn}
+                        onClick={() => setScheduleOpen((open) => !open)}
+                        aria-expanded={scheduleOpen}
+                      >
+                        <Clock size={15} aria-hidden="true" />
+                        {selectedBoard.priceSchedule.enabled
+                          ? `${selectedBoard.priceSchedule.label} ${selectedBoard.priceSchedule.start}–${selectedBoard.priceSchedule.end}`
+                          : 'Precios por horario'}
+                      </button>
+                    )}
                     <span className={styles.toolbarSpacer} />
                     <button type="button" className={styles.ghostBtn} onClick={() => setExcelExportOpen(true)}>
                       <Download size={15} aria-hidden="true" />
@@ -1457,6 +1571,51 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                       </LockedControl>
                     )}
                   </div>
+
+                  {scheduleOpen && selectedBoard ? (
+                    <MenuPriceSchedulePanel
+                      schedule={selectedBoard.priceSchedule}
+                      saving={saving}
+                      onClose={() => setScheduleOpen(false)}
+                      onSave={async (priceSchedule) => {
+                        await persistBoard({ ...boardToInput(selectedBoard), priceSchedule })
+                        setScheduleOpen(false)
+                      }}
+                    />
+                  ) : null}
+
+                  {selectMode ? (
+                    <div className={styles.selectionBar} role="region" aria-label="Platos elegidos">
+                      <span className={styles.selectionCount}>
+                        {selectedProducts.length === 0
+                          ? 'Marca platos o una familia entera'
+                          : `${selectedProducts.length} ${selectedProducts.length === 1 ? 'plato elegido' : 'platos elegidos'}`}
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.ghostBtn}
+                        onClick={() => setSelectedIds(selectedProducts.length === boardProductIds.length ? new Set() : new Set(boardProductIds))}
+                      >
+                        {selectedProducts.length === boardProductIds.length ? 'Quitar todos' : 'Todos'}
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.primaryBtnSmall}
+                        disabled={selectedProducts.length === 0}
+                        onClick={() => { setBulkError(null); setBulkOpen(true) }}
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                        Cambiar
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {bulkNotice ? (
+                    <p className={styles.bulkNotice} role="status">
+                      <Check size={14} aria-hidden="true" />
+                      {bulkNotice}
+                    </p>
+                  ) : null}
 
                   {hasMenuPdf(selectedBoard) ? (
                     <p className={styles.infoNote}>
@@ -2142,6 +2301,22 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                     </div>
                   </div>
 
+                  {selectedBoard?.priceSchedule.enabled ? (
+                    <label className={styles.field}>
+                      <span className={styles.fieldLabel}>
+                        Precio de {selectedBoard.priceSchedule.label.toLowerCase()} ({selectedBoard.priceSchedule.start}–{selectedBoard.priceSchedule.end})
+                      </span>
+                      <input
+                        inputMode="decimal"
+                        value={nodeForm.altPriceInput}
+                        onChange={(event) =>
+                          setNodeForm({ ...nodeForm, altPriceInput: sanitizeMenuPriceInput(event.target.value) })
+                        }
+                        placeholder="Vacío = el mismo precio"
+                      />
+                    </label>
+                  ) : null}
+
                   <div className={styles.field}>
                     <span className={styles.fieldLabelRow}>
                       <span className={styles.fieldLabel}>Alérgenos</span>
@@ -2218,6 +2393,18 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {selectedBoard ? (
+        <MenuBulkEditModal
+          open={bulkOpen}
+          products={selectedProducts}
+          schedule={selectedBoard.priceSchedule}
+          saving={bulkSaving}
+          error={bulkError}
+          onClose={() => setBulkOpen(false)}
+          onApply={(edit) => void applyBulk(edit)}
+        />
       ) : null}
 
       <MenuExcelExportModal

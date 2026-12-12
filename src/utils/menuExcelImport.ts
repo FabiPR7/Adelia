@@ -591,6 +591,7 @@ export function buildMenuImportNodes(
         description: row.description.trim(),
         allergens: row.allergens,
         priceCents: row.priceCents,
+        altPriceCents: existingProduct.altPriceCents ?? null,
         priceCurrency: existingProduct.priceCurrency || priceCurrency,
         photoUrl: existingProduct.photoUrl,
         active: existingProduct.active,

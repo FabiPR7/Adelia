@@ -961,6 +961,14 @@ export type MenuCardStyle = 'soft' | 'outline' | 'plain'
 export type MenuDensity = 'comfortable' | 'compact'
 export type MenuPhotoShape = 'rounded' | 'square' | 'circle'
 
+/** Otros precios a una hora (p. ej. «Noche» de 20:00 a 02:00): misma carta, otro precio. */
+export interface MenuPriceSchedule {
+  enabled: boolean
+  label: string
+  start: string
+  end: string
+}
+
 export interface MenuBoard {
   id: string
   companyId: string
@@ -971,6 +979,7 @@ export interface MenuBoard {
   pdfUrl: string
   pdfFileName: string
   pdfPages: number
+  priceSchedule: MenuPriceSchedule
   createdAt: Date
   updatedAt: Date
 }
@@ -983,6 +992,7 @@ export interface MenuBoardInput {
   pdfUrl?: string
   pdfFileName?: string
   pdfPages?: number
+  priceSchedule?: MenuPriceSchedule
 }
 
 export function hasMenuPdf(board: Pick<MenuBoard, 'pdfUrl'> | null | undefined): boolean {
@@ -1000,6 +1010,8 @@ export interface MenuNode {
   description: string
   allergens: string[]
   priceCents: number | null
+  /** Precio en el horario especial de la carta (null = el normal). */
+  altPriceCents: number | null
   priceCurrency: string
   photoUrl: string
   active: boolean
@@ -1017,6 +1029,7 @@ export interface MenuNodeInput {
   description: string
   allergens: string[]
   priceCents: number | null
+  altPriceCents?: number | null
   priceCurrency: string
   photoUrl: string
   active: boolean
