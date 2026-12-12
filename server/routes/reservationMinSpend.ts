@@ -4,7 +4,7 @@ import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { verifyCustomerUid } from '../auth/verifyRequest.ts'
 import { createRateLimit } from '../middleware/rateLimit.ts'
-import { resolveCompanyPromotionPin } from '../utils/companyPromotionPin.ts'
+import { PIN_LOCKED_MESSAGE, isPromotionPinLocked, recordWrongPromotionPin, resolveCompanyPromotionPin } from '../utils/companyPromotionPin.ts'
 import { normalizePromotionPinCode } from '../utils/promotionPin.ts'
 import { recordTimeLimitedPromotionClaimForVerification } from '../utils/recordTimeLimitedClaim.ts'
 import { readGamificationFromDocs, userGamificationRef, writeGamification } from '../data/userGamification.ts'
@@ -122,8 +122,13 @@ router.post(
       res.status(429).json({ error: PIN_ATTEMPTS_MESSAGE })
       return
     }
+    if (await isPromotionPinLocked(companyRef)) {
+      res.status(429).json({ error: PIN_LOCKED_MESSAGE })
+      return
+    }
     const currentPin = await resolveCompanyPromotionPin(companyRef, companySnap.data()!)
     if (currentPin !== normalizedPin) {
+      await recordWrongPromotionPin(companyRef)
       res.status(403).json({ error: 'Código PIN incorrecto. Pídeselo de nuevo al empleado.' })
       return
     }

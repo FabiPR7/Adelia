@@ -13,6 +13,7 @@ import {
 import { MAX_REVIEW_REPLY_LENGTH, MIN_REVIEW_REPLY_LENGTH } from '../../src/types/review.ts'
 import type { PromotionPinRotation, PromotionPinSettings } from '../../src/types/company.ts'
 import { createCustomerNotification } from '../notifications/service.ts'
+import { promotionPinGuardRef } from '../utils/companyPromotionPin.ts'
 
 // PIN de promociones y respuestas a reseñas desde el panel. El servidor comprueba
 // que eres el dueño del local y guarda; el navegador ya no escribe en la base de datos.
@@ -108,7 +109,10 @@ router.put('/:companyId/promotion-pin', async (req: Request<Params>, res: Respon
       lastRotatedAt: now,
       updatedAt: now,
     }
-    await adminDb.collection('companies').doc(companyId).collection('private').doc('promotionPin').set(serializePin(settings))
+    const companyRef = adminDb.collection('companies').doc(companyId)
+    await companyRef.collection('private').doc('promotionPin').set(serializePin(settings))
+    // PIN nuevo puesto por el dueño: los fallos de antes ya no cuentan (quita el bloqueo).
+    await promotionPinGuardRef(companyRef).delete()
     res.json(pinResponse(settings))
   } catch (error) {
     console.error('Company promotion PIN save error:', error)

@@ -57,6 +57,8 @@ import { remoteCatalogMiddleware } from './data/remoteCatalog.ts'
 import { InputError } from './security/validate.ts'
 import { compressResponses } from './security/compressResponses.ts'
 
+const MAX_BODY_BYTES = 256 * 1024
+
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
@@ -66,6 +68,16 @@ export function createApp() {
 
   app.use(securityHeaders)
   app.use(compressResponses)
+  // Otra web que llama a la API: 403 directo. Antes saltaba como «error interno»
+  // (500) y llenaba el registro de fallos falsos.
+  app.use((req, res, next) => {
+    const origin = req.headers.origin
+    if (typeof origin === 'string' && !isAllowedOrigin(origin)) {
+      res.status(403).json({ error: 'Origen no permitido.' })
+      return
+    }
+    next()
+  })
   app.use(cors({
     origin(origin, callback) {
       if (!origin || isAllowedOrigin(origin)) {
@@ -87,6 +99,17 @@ export function createApp() {
     },
   )
 
+  // En Cloud Functions el cuerpo llega ya leído (hasta 10 MB) y express.json no
+  // vuelve a mirar su tamaño: el tope de 256 KB no se aplicaba. Se mira aquí.
+  app.use((req, res, next) => {
+    const length = Number(req.headers['content-length'] ?? 0)
+    const rawLength = (req as { rawBody?: Buffer }).rawBody?.length ?? 0
+    if (length > MAX_BODY_BYTES || rawLength > MAX_BODY_BYTES) {
+      res.status(413).json({ error: 'Los datos enviados son demasiado grandes.' })
+      return
+    }
+    next()
+  })
   app.use(express.json({ limit: '256kb' }))
   app.use(express.urlencoded({ extended: false, limit: '32kb' }))
   // Los identificadores de la URL se usan como rutas de la base de datos: una barra

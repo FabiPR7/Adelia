@@ -42,7 +42,7 @@ import {
 import { getLevelForXpFromCatalog, listMissionCatalogEntries } from '../data/gameCatalog.ts'
 import { getWeekKey, getMonthKey } from '../gamification/companyProgress.ts'
 import { createRateLimit } from '../middleware/rateLimit.ts'
-import { resolveCompanyPromotionPin } from '../utils/companyPromotionPin.ts'
+import { PIN_LOCKED_MESSAGE, isPromotionPinLocked, recordWrongPromotionPin, resolveCompanyPromotionPin } from '../utils/companyPromotionPin.ts'
 import { normalizePromotionPinCode } from '../utils/promotionPin.ts'
 import { parseCompanyReservationMode } from '../utils.ts'
 import { resolveConsumptionCapture } from '../utils/consumptionCapture.ts'
@@ -668,7 +668,12 @@ router.post('/claim-ladder', async (req: Request, res: Response) => {
       return
     }
     const pinCompanySnap = await companyRef.get()
+    if (await isPromotionPinLocked(companyRef)) {
+      res.status(429).json({ error: PIN_LOCKED_MESSAGE })
+      return
+    }
     if (!pinCompanySnap.exists || (await resolveCompanyPromotionPin(companyRef, pinCompanySnap.data() ?? {})) !== pin) {
+      if (pinCompanySnap.exists) await recordWrongPromotionPin(companyRef)
       res.status(403).json({ error: 'Código PIN incorrecto. Pídeselo de nuevo al empleado.' })
       return
     }
@@ -1216,7 +1221,12 @@ router.post('/promotions/register-consumption', registerConsumptionRateLimit, as
       res.status(429).json({ error: PIN_ATTEMPTS_MESSAGE })
       return
     }
+    if (await isPromotionPinLocked(companyRef)) {
+      res.status(429).json({ error: PIN_LOCKED_MESSAGE })
+      return
+    }
     const currentPin = await resolveCompanyPromotionPin(companyRef, companyData)
+    if (currentPin !== pin) await recordWrongPromotionPin(companyRef)
     const decision = evaluateWalkInConsumption({
       pinMatches: currentPin === pin,
       reservationRequired,

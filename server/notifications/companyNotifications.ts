@@ -17,6 +17,7 @@ export type CompanyNotificationType =
   | 'league_result'
   | 'frame_earned'
   | 'frame_gift'
+  | 'pin_rotated'
 
 export interface CompanyNotificationPayload {
   type: CompanyNotificationType

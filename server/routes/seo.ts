@@ -152,17 +152,18 @@ export function injectHead(template: string, head: ReturnType<typeof buildRestau
   // `<` escapado: el JSON va dentro de un <script> y no puede cerrarlo.
   const jsonLd = JSON.stringify(head.jsonLd).replace(/</g, '\\u003c')
   let html = template
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
-    .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/, `$1${description}$2`)
-    .replace(/(<meta\s+property="og:title"\s+content=")[^"]*(")/, `$1${title}$2`)
-    .replace(/(<meta\s+property="og:description"\s+content=")[^"]*(")/, `$1${description}$2`)
-    .replace(/(<meta\s+property="og:image"\s+content=")[^"]*(")/, `$1${image}$2`)
+    .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${title}</title>`)
+    .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/, (_match, open: string, close: string) => `${open}${description}${close}`)
+    .replace(/(<meta\s+property="og:title"\s+content=")[^"]*(")/, (_match, open: string, close: string) => `${open}${title}${close}`)
+    .replace(/(<meta\s+property="og:description"\s+content=")[^"]*(")/, (_match, open: string, close: string) => `${open}${description}${close}`)
+    .replace(/(<meta\s+property="og:image"\s+content=")[^"]*(")/, (_match, open: string, close: string) => `${open}${image}${close}`)
   const extra = [
     `<link rel="canonical" href="${url}" />`,
     `<meta property="og:url" content="${url}" />`,
     `<script type="application/ld+json">${jsonLd}</script>`,
   ].join('\n    ')
-  html = html.replace('</head>', `    ${extra}\n  </head>`)
+  // Con función: un «$'» o «$&» en la descripción del local ya no copia trozos de la página.
+  html = html.replace('</head>', () => `    ${extra}\n  </head>`)
   return html
 }
 

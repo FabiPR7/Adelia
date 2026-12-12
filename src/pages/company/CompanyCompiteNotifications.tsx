@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Frame,
   Gift,
+  Lock,
   Medal,
   MessageSquare,
   Star,
@@ -41,6 +42,7 @@ const TYPE_ICON: Record<CompanyNotificationType, LucideIcon> = {
   frame_earned: Frame,
   frame_gift: Gift,
   admin_message: Bell,
+  pin_rotated: Lock,
 }
 
 function formatRelativeTime(iso: string): string {

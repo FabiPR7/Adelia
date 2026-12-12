@@ -5,7 +5,7 @@ import { Router, type Request, type Response } from 'express'
 import { adminDb } from '../firebase-admin.ts'
 import { verifyCustomerUid } from '../auth/verifyRequest.ts'
 import { createRateLimit } from '../middleware/rateLimit.ts'
-import { resolveCompanyPromotionPin } from '../utils/companyPromotionPin.ts'
+import { PIN_LOCKED_MESSAGE, isPromotionPinLocked, recordWrongPromotionPin, resolveCompanyPromotionPin } from '../utils/companyPromotionPin.ts'
 import { normalizePromotionPinCode } from '../utils/promotionPin.ts'
 import { parseCompanyReservationMode } from '../utils.ts'
 import { clampPromotionsToPlan, parseStoredPlanId, planAllowsPromotions } from '../company/planLimits.ts'
@@ -311,7 +311,12 @@ router.post('/validate-pin', validatePinRateLimit, async (req: Request, res: Res
       res.status(429).json({ error: PIN_ATTEMPTS_MESSAGE })
       return
     }
+    if (await isPromotionPinLocked(companyRef)) {
+      res.status(429).json({ error: PIN_LOCKED_MESSAGE })
+      return
+    }
     const currentPin = await resolveCompanyPromotionPin(companyRef, companySnap.data()!)
+    if (currentPin !== normalizedPin) await recordWrongPromotionPin(companyRef)
     res.json({ valid: currentPin === normalizedPin })
   } catch (error) {
     console.error('Validate promotion pin error:', error)
