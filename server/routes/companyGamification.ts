@@ -19,6 +19,7 @@ import {
   syncCompanyGamificationDoc,
 } from '../gamification/syncCompany.ts'
 import { activeFraudBan } from '../trust/fraudSignals.ts'
+import { createdAtMillis, designProgress, evaluateDesignUnlocks, readDesignCollection, readPanelVisits, recordPanelVisit } from '../league/designUnlocks.ts'
 
 const router = Router()
 
@@ -26,6 +27,8 @@ router.post('/gamification/sync', async (req: Request, res: Response) => {
   try {
     const account = await verifyCompanyAccount(req)
     const payload = await syncCompanyGamificationDoc(account.companyId, { fresh: req.body?.fresh === true })
+    // Días que entra al panel (para los diseños de «entra 7 días seguidos»).
+    await recordPanelVisit(account.companyId).catch((error) => console.error('panel visit error:', error))
     res.json(payload)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo actualizar Compite.'
@@ -183,6 +186,59 @@ router.post('/gamification/showcase', async (req: Request, res: Response) => {
     }
     console.error('company showcase error:', error)
     res.status(500).json({ error: 'No se pudo guardar la vitrina.' })
+  }
+})
+
+/**
+ * Diseños que se ganan en Compite: cuáles tiene, el progreso de los demás y los
+ * marcos que tiene (sus adornos sirven para cupones y QR). Guarda los recién ganados.
+ */
+router.get('/gamification/designs', async (req: Request, res: Response) => {
+  try {
+    const account = await verifyCompanyAccount(req)
+    const [statsSnap, companySnap, boosts, trophies] = await Promise.all([
+      companyGamificationRef(account.companyId).get(),
+      adminDb.collection(COLLECTIONS.companies).doc(account.companyId).get(),
+      discoveryBoosts().catch(() => null),
+      trophiesForCompany(account.companyId).catch(() => []),
+    ])
+    const stats = statsSnap.data()
+    const example = isExampleAccount(stats)
+    const level = getCompanyLevelForXp(Number(stats?.xp) || 0).level
+    const snapshot = await prestigeSnapshotFor(account.companyId, stats, trophies)
+      .catch(() => ({ badges: [], achievements: [], counts: {} }))
+    const inputs = {
+      now: new Date(),
+      createdAtMs: createdAtMillis(companySnap.data()?.createdAt),
+      level,
+      panel: readPanelVisits(stats?.panelVisits),
+      counts: snapshot.counts ?? {},
+    }
+    const { collection, progress } = example
+      ? { collection: {}, progress: designProgress(inputs, {}, true) }
+      : activeFraudBan(stats)
+      ? { collection: readDesignCollection(stats?.designCollection), progress: designProgress(inputs, readDesignCollection(stats?.designCollection)) }
+      : await evaluateDesignUnlocks(account.companyId, inputs, stats?.designCollection)
+    // En pausa de Compite no se ganan nuevos: solo los que ya tenía.
+    const owned = activeFraudBan(stats) && !example
+      ? Object.keys(collection)
+      : progress.filter((item) => item.owned || collection[item.id]).map((item) => item.id)
+    const frames = example
+      ? ALL_FRAME_IDS
+      : wearableFrames({
+        level,
+        champion: boosts?.get(account.companyId)?.champion === true,
+        collection: readFrameCollection(stats?.frameCollection),
+      })
+    res.json({ owned, progress, frames, everything: example })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    if (/sesión|autoriz|Perfil no encontrado/i.test(message)) {
+      res.status(401).json({ error: message })
+      return
+    }
+    console.error('company designs error:', error)
+    res.status(500).json({ error: 'No se pudieron cargar los diseños.' })
   }
 })
 

@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   LayoutList,
   Link2,
+  Lock,
   Palette,
   Pencil,
   Plus,
@@ -120,6 +121,7 @@ import {
 } from '../../constants/fileUpload'
 import { uploadPdfToCloudinary } from '../../utils/cloudinaryUpload'
 import styles from './CompanyMenu.module.css'
+import { useDesignUnlocks } from '../../hooks/useDesignUnlocks'
 import { useQrScanCounts } from '../../hooks/useQrScanCounts'
 import QrScanBadge from '../../components/QrScanBadge'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
@@ -275,6 +277,8 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
   const [menuShareCopied, setMenuShareCopied] = useState(false)
   const [isMenuSheetPickerOpen, setIsMenuSheetPickerOpen] = useState(false)
   const qrScanCounts = useQrScanCounts(companyId)
+  const designUnlocks = useDesignUnlocks()
+  const [designLockNote, setDesignLockNote] = useState<{ group: 'template' | 'font'; text: string } | null>(null)
   // Promociones activas que enseñan el producto que se va a borrar (siguen enseñándolo).
   const [deletePromoNames, setDeletePromoNames] = useState<string[]>([])
   // Cambiar de carta con el diseño sin guardar: se pregunta antes (antes se perdía sin avisar).
@@ -580,11 +584,30 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
     })
   }
 
+  // Lo que la carta ya tiene guardado se queda aunque ahora esté bloqueado.
+  const templateLocked = (templateId: string) =>
+    templateId !== selectedBoard?.template.templateId && !designUnlocks.has('menuTemplate', templateId)
+  const fontLocked = (fontId: string, value: string) =>
+    value !== selectedBoard?.template.fontFamily && !designUnlocks.has('menuFont', fontId)
+  const showDesignGoal = (group: 'template' | 'font', kind: 'menuTemplate' | 'menuFont', id: string) => {
+    const info = designUnlocks.lockInfo(kind, id)
+    if (!info) return
+    setDesignLockNote({
+      group,
+      text: `«${info.name}» se gana en Compite: ${info.label.charAt(0).toLowerCase()}${info.label.slice(1)} (${Math.min(info.value, info.target)}/${info.target}).`,
+    })
+  }
+
   const applyTemplatePreset = (templateId: string) => {
     const preset = getMenuTemplatePreset(templateId)
     if (!preset) {
       return
     }
+    if (templateLocked(templateId)) {
+      showDesignGoal('template', 'menuTemplate', templateId)
+      return
+    }
+    setDesignLockNote(null)
 
     // La plantilla cambia colores y fuente; las opciones de estilo (subtítulo, barra de
     // categorías, buscador, forma de los platos…) se mantienen.
@@ -1782,20 +1805,28 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                       <section className={styles.designSection}>
                         <h3>Plantilla</h3>
                         <div className={styles.templateGridSmall} role="list" aria-label="Plantillas de carta">
-                          {MENU_TEMPLATE_PRESETS.map((preset) => (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              role="listitem"
-                              className={`${styles.templateChip} ${templateDraft.templateId === preset.id ? styles.templateChipActive : ''}`}
-                              onClick={() => applyTemplatePreset(preset.id)}
-                              title={preset.description}
-                            >
-                              <span className={styles.templateChipSwatch} style={{ background: preset.swatch }} />
-                              <span className={styles.templateChipName}>{preset.name}</span>
-                            </button>
-                          ))}
+                          {MENU_TEMPLATE_PRESETS.map((preset) => {
+                            const locked = templateLocked(preset.id)
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                role="listitem"
+                                className={`${styles.templateChip} ${templateDraft.templateId === preset.id ? styles.templateChipActive : ''} ${locked ? styles.templateChipLocked : ''}`}
+                                onClick={() => applyTemplatePreset(preset.id)}
+                                title={locked ? `${preset.name}: se gana en Compite` : preset.description}
+                                aria-label={locked ? `${preset.name}, bloqueada` : undefined}
+                              >
+                                <span className={styles.templateChipSwatch} style={{ background: preset.swatch }} />
+                                <span className={styles.templateChipName}>{preset.name}</span>
+                                {locked ? <Lock size={12} className={styles.templateChipLock} aria-hidden="true" /> : null}
+                              </button>
+                            )
+                          })}
                         </div>
+                        {designLockNote?.group === 'template' ? (
+                          <p className={styles.designLockNote} role="status"><Lock size={13} aria-hidden="true" /> {designLockNote.text}</p>
+                        ) : null}
                       </section>
 
                       <section className={styles.designSection}>
@@ -1826,16 +1857,26 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                             value={MENU_FONT_OPTIONS.find((option) => option.value === templateDraft.fontFamily)?.id ?? 'inter'}
                             onChange={(event) => {
                               const font = MENU_FONT_OPTIONS.find((option) => option.id === event.target.value)
+                              if (font && fontLocked(font.id, font.value)) {
+                                showDesignGoal('font', 'menuFont', font.id)
+                                return
+                              }
                               if (font) {
+                                setDesignLockNote(null)
                                 setTemplateDraft({ ...templateDraft, fontFamily: font.value })
                               }
                             }}
                           >
                             {MENU_FONT_OPTIONS.map((option) => (
-                              <option key={option.id} value={option.id}>{option.label}</option>
+                              <option key={option.id} value={option.id}>
+                                {fontLocked(option.id, option.value) ? `🔒 ${option.label}` : option.label}
+                              </option>
                             ))}
                           </select>
                         </label>
+                        {designLockNote?.group === 'font' ? (
+                          <p className={styles.designLockNote} role="status"><Lock size={13} aria-hidden="true" /> {designLockNote.text}</p>
+                        ) : null}
                         <div className={styles.lockedField}>
                           <div className={styles.designField}>
                             <span>Disposición</span>

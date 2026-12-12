@@ -153,7 +153,7 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
   }
   for (const notification of notifications) {
     if (feed.length >= 6) break
-    if (!['league_result', 'level_up', 'badge_unlocked', 'mission_completed', 'frame_earned', 'frame_gift'].includes(notification.type)) continue
+    if (!['league_result', 'level_up', 'badge_unlocked', 'mission_completed', 'frame_earned', 'frame_gift', 'design_earned'].includes(notification.type)) continue
     feed.push({
       key: notification.id,
       sign: notification.type === 'mission_completed' ? '✓' : '★',

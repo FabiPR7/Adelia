@@ -1,0 +1,115 @@
+/* Compite › Perfil competidor: diseños que se ganan con retos. */
+
+.group + .group {
+  margin-top: 1.1rem;
+}
+
+.groupTitle {
+  margin: 0 0 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--a-muted);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--a-border);
+  border-radius: 12px;
+  background: var(--a-surface-2);
+}
+
+.itemOwned {
+  border-color: rgba(212, 175, 55, 0.45);
+}
+
+.sample {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+.sampleFont {
+  background: #f7f1e8;
+  color: #3a2a1f;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.sampleDot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--a-text);
+}
+
+.goal {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--a-muted);
+}
+
+.bar {
+  height: 4px;
+  margin-top: 0.2rem;
+  border-radius: 999px;
+  background: var(--a-border);
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #d4af37;
+}
+
+.stateOwned,
+.stateLocked {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stateOwned {
+  color: #d4af37;
+}
+
+.stateLocked {
+  color: var(--a-muted);
+}

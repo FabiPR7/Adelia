@@ -1,4 +1,5 @@
 import {
+  Palette,
   AlertTriangle,
   BookOpen,
   Award,
@@ -41,6 +42,7 @@ const TYPE_ICON: Record<CompanyNotificationType, LucideIcon> = {
   league_result: Medal,
   frame_earned: Frame,
   frame_gift: Gift,
+  design_earned: Palette,
   admin_message: Bell,
   pin_rotated: Lock,
 }

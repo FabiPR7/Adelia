@@ -3,6 +3,7 @@ import { db } from '../config/firebase'
 import { getIdToken } from './auth'
 import type { CompanyNotification } from '../types/companyNotifications'
 import { CARD_FRAMES, cardFrameName, type CardFrameId } from '../data/cardFrames'
+import { DESIGN_UNLOCKS, designGoalLabel } from '../data/designUnlocks'
 import type { CompanyGamificationState, CompanyRankingEntry } from '../types/companyGamification'
 import type { GamificationLevel } from '../types/gamification'
 import {
@@ -469,4 +470,43 @@ export async function fetchCompanyLeague(month?: string): Promise<CompanyLeagueV
     return demoLeague()
   }
   return companyApi(`/league${month ? `?month=${encodeURIComponent(month)}` : ''}`)
+}
+
+// ---------- Diseños que se ganan en Compite ----------
+
+export interface DesignProgressItem {
+  id: string
+  label: string
+  value: number
+  target: number
+  owned: boolean
+}
+
+export interface CompanyDesignsView {
+  /** Diseños ganados (ids de src/data/designUnlocks). */
+  owned: string[]
+  progress: DesignProgressItem[]
+  /** Marcos que tiene: sus adornos sirven para cupones y QR. */
+  frames: string[]
+  everything: boolean
+}
+
+function demoDesigns(): CompanyDesignsView {
+  // El panel de ejemplo enseña unos ganados y otros con candado.
+  const progress: DesignProgressItem[] = DESIGN_UNLOCKS.map((unlock, index) => {
+    const owned = index % 3 !== 2
+    const value = owned ? unlock.target : Math.floor(unlock.target * 0.6)
+    return { id: unlock.id, label: designGoalLabel(unlock), value, target: unlock.target, owned }
+  })
+  return {
+    owned: progress.filter((item) => item.owned).map((item) => item.id),
+    progress,
+    frames: DEMO_FRAMES.filter((frame) => frame.status === 'owned').map((frame) => frame.id),
+    everything: false,
+  }
+}
+
+export async function fetchCompanyDesigns(): Promise<CompanyDesignsView> {
+  if (isCompanyDemoSession()) return demoDesigns()
+  return companyApi<CompanyDesignsView>('/gamification/designs')
 }

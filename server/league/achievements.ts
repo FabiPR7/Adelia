@@ -30,6 +30,8 @@ export interface AchievementInputs {
   venueTypes: string[]
   /** Puestos 1-3 de su ciudad en las ligas cerradas. */
   podiumRanks: number[]
+  /** Escaneos por tipo de QR (para los diseños que se ganan en Compite). */
+  scans?: { carta: number; promo: number }
 }
 
 /** Suma un contador anidado («qr.total») en todos los documentos de métricas del local. */
@@ -93,6 +95,7 @@ export async function loadAchievementInputs(
       favorites: favoritesCount ?? sumField(metricDocs, 'favorites.add'),
       promoClaims: sumField(metricDocs, 'promo.claims'),
     },
+    scans: { carta: sumField(metricDocs, 'qr.carta'), promo: sumField(metricDocs, 'qr.promo') },
     dishNames: menuSnap?.docs.map((doc) => String(doc.data().name ?? '')).filter(Boolean) ?? [],
     venueTypes: Array.isArray(company.venueTypes) ? company.venueTypes.map(String) : [],
     podiumRanks,
@@ -138,4 +141,23 @@ export async function achievementsForCompany(
   const podiumRanks = options.trophies.filter((trophy) => trophy.scope === 'city' && trophy.rank >= 1 && trophy.rank <= 3).map((trophy) => trophy.rank)
   const inputs = await loadAchievementInputs(companyId, history, podiumRanks)
   return computeAchievements(inputs, options.everything === true)
+}
+
+/** Recuentos que usan los diseños de Compite (de los mismos datos que los trofeos). */
+export function achievementCounts(inputs: AchievementInputs): Record<string, number> {
+  return {
+    ...inputs.metrics,
+    menuScans: inputs.scans?.carta ?? 0,
+    promoScans: inputs.scans?.promo ?? 0,
+  }
+}
+
+/** Trofeos y recuentos a la vez (una sola lectura). */
+export async function achievementsAndCounts(
+  companyId: string,
+  options: { history: CompanyHistoryDocs; trophies: Array<{ rank: number; scope: string }>; everything?: boolean },
+): Promise<{ achievements: AchievementStatus[]; counts: Record<string, number> }> {
+  const podiumRanks = options.trophies.filter((trophy) => trophy.scope === 'city' && trophy.rank >= 1 && trophy.rank <= 3).map((trophy) => trophy.rank)
+  const inputs = await loadAchievementInputs(companyId, options.history, podiumRanks)
+  return { achievements: computeAchievements(inputs, options.everything === true), counts: achievementCounts(inputs) }
 }

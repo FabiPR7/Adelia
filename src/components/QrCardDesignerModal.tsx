@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Download, X } from 'lucide-react'
+import { Download, Lock, X } from 'lucide-react'
+import { cardFrameName, type CardFrameId } from '../data/cardFrames'
+import { useDesignUnlocks } from '../hooks/useDesignUnlocks'
 import {
   CARD_COLOR_PRESETS,
   CARD_LAYOUTS,
@@ -59,6 +61,10 @@ function QrCardDesignerModal({ heading, content, defaultTitle, storageKey, filen
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const renderId = useRef(0)
+  const unlocks = useDesignUnlocks()
+  // Lo que ya tenía puesto al abrir se queda aunque ahora esté bloqueado.
+  const initial = useRef(design)
+  const [lockNote, setLockNote] = useState<{ group: string; text: string } | null>(null)
 
   useEffect(() => {
     const id = ++renderId.current
@@ -84,6 +90,7 @@ function QrCardDesignerModal({ heading, content, defaultTitle, storageKey, filen
 
   const update = (patch: Partial<CardDesign>) => {
     setError(null)
+    setLockNote(null)
     setDesign((current) => ({ ...current, ...patch }))
   }
 
@@ -105,6 +112,27 @@ function QrCardDesignerModal({ heading, content, defaultTitle, storageKey, filen
       setDownloading(false)
     }
   }
+
+  const layoutLocked = (id: string) => id !== initial.current.layout && !unlocks.has('cardLayout', id)
+  const colorsLocked = (id: string, colors: CardColors) =>
+    JSON.stringify(colors) !== JSON.stringify(initial.current.colors) && !unlocks.has('cardColors', id)
+  const themeLocked = (id: string) => id !== initial.current.themeId && !unlocks.hasOrnament(id)
+  const showGoal = (group: string, kind: 'cardLayout' | 'cardColors', id: string) => {
+    const info = unlocks.lockInfo(kind, id)
+    if (!info) return
+    setLockNote({ group, text: `«${info.name}» se gana en Compite: ${info.label.charAt(0).toLowerCase()}${info.label.slice(1)} (${Math.min(info.value, info.target)}/${info.target}).` })
+  }
+  const showFrameGoal = (themeName: string, themeId: string) => {
+    const frame = cardFrameName(unlocks.ornamentFrame(themeId) as CardFrameId)
+    setLockNote({
+      group: 'themes',
+      text: frame
+        ? `Los adornos «${themeName}» vienen con el marco «${frame}». Gánalo en Compite › Perfil competidor.`
+        : `Los adornos «${themeName}» se ganan en Compite.`,
+    })
+  }
+  const note = (group: string) =>
+    lockNote?.group === group ? <p className={styles.lockNote} role="status"><Lock size={13} aria-hidden="true" /> {lockNote.text}</p> : null
 
   const activePreset = CARD_COLOR_PRESETS.find(
     (preset) => JSON.stringify(preset.colors) === JSON.stringify(design.colors),
@@ -139,18 +167,23 @@ function QrCardDesignerModal({ heading, content, defaultTitle, storageKey, filen
             <fieldset className={styles.group}>
               <legend>Diseño</legend>
               <div className={styles.segmented}>
-                {CARD_LAYOUTS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={design.layout === item.id}
-                    className={design.layout === item.id ? styles.segActive : undefined}
-                    onClick={() => update({ layout: item.id })}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                {CARD_LAYOUTS.map((item) => {
+                  const locked = layoutLocked(item.id)
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={design.layout === item.id}
+                      className={design.layout === item.id ? styles.segActive : locked ? styles.segLocked : undefined}
+                      onClick={() => (locked ? showGoal('layout', 'cardLayout', item.id) : update({ layout: item.id }))}
+                    >
+                      {locked ? <Lock size={13} aria-label="Bloqueado" /> : null}
+                      {item.label}
+                    </button>
+                  )
+                })}
               </div>
+              {note('layout')}
             </fieldset>
 
             <fieldset className={styles.group}>
@@ -181,42 +214,51 @@ function QrCardDesignerModal({ heading, content, defaultTitle, storageKey, filen
                 >
                   <span className={styles.themeNone}>Sin adornos</span>
                 </button>
-                {CARD_THEMES.map((theme) => (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    title={theme.name}
-                    aria-label={theme.name}
-                    aria-pressed={design.themeId === theme.id}
-                    className={`${styles.theme} ${design.themeId === theme.id ? styles.themeActive : ''}`}
-                    style={{ background: theme.colors.background }}
-                    onClick={() => update({ themeId: theme.id, colors: theme.colors })}
-                  >
-                    <img src={theme.feature} alt="" loading="lazy" />
-                    <span style={{ color: theme.colors.text }}>{theme.name}</span>
-                  </button>
-                ))}
+                {CARD_THEMES.map((theme) => {
+                  const locked = themeLocked(theme.id)
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      title={locked ? `${theme.name} (bloqueado)` : theme.name}
+                      aria-label={locked ? `${theme.name}, bloqueado` : theme.name}
+                      aria-pressed={design.themeId === theme.id}
+                      className={`${styles.theme} ${design.themeId === theme.id ? styles.themeActive : ''} ${locked ? styles.themeLocked : ''}`}
+                      style={{ background: theme.colors.background }}
+                      onClick={() => (locked ? showFrameGoal(theme.name, theme.id) : update({ themeId: theme.id, colors: theme.colors }))}
+                    >
+                      <img src={theme.feature} alt="" loading="lazy" />
+                      <span style={{ color: theme.colors.text }}>{theme.name}</span>
+                      {locked ? <span className={styles.lockBadge} aria-hidden="true"><Lock size={12} /></span> : null}
+                    </button>
+                  )
+                })}
               </div>
+              {note('themes')}
             </fieldset>
 
             <fieldset className={styles.group}>
               <legend>Colores</legend>
               <div className={styles.swatches}>
-                {CARD_COLOR_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    title={preset.label}
-                    aria-label={preset.label}
-                    aria-pressed={activePreset === preset.id}
-                    className={`${styles.swatch} ${activePreset === preset.id ? styles.swatchActive : ''}`}
-                    style={{ background: preset.colors.background, color: preset.colors.accent }}
-                    onClick={() => update({ colors: preset.colors })}
-                  >
-                    <span style={{ background: preset.colors.accent }} />
-                  </button>
-                ))}
+                {CARD_COLOR_PRESETS.map((preset) => {
+                  const locked = colorsLocked(preset.id, preset.colors)
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={locked ? `${preset.label} (bloqueado)` : preset.label}
+                      aria-label={locked ? `${preset.label}, bloqueado` : preset.label}
+                      aria-pressed={activePreset === preset.id}
+                      className={`${styles.swatch} ${activePreset === preset.id ? styles.swatchActive : ''} ${locked ? styles.swatchLocked : ''}`}
+                      style={{ background: preset.colors.background, color: preset.colors.accent }}
+                      onClick={() => (locked ? showGoal('colors', 'cardColors', preset.id) : update({ colors: preset.colors }))}
+                    >
+                      {locked ? <Lock size={12} aria-hidden="true" /> : <span style={{ background: preset.colors.accent }} />}
+                    </button>
+                  )
+                })}
               </div>
+              {note('colors')}
               <div className={styles.pickers}>
                 {COLOR_FIELDS.map((field) => (
                   <label key={field.key} className={styles.picker}>
