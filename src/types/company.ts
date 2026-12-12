@@ -1091,12 +1091,12 @@ export type AccountSection = 'account' | 'plan' | 'appearance'
 export type CompanyTab = 'home' | 'reservations' | ClientsSection | ReportsSection | CompiteSection | 'help' | SettingsSection | AccountSection
 
 export const CLIENTS_SECTIONS: { id: ClientsSection; label: string; hint: string }[] = [
-  // «Fichas», no «Reservas»: se confundía con la pantalla de Reservas de arriba.
-  { id: 'clients-reservations', label: 'Fichas', hint: 'Historial y hábitos de cada cliente' },
-  { id: 'clients-promotions', label: 'Promociones', hint: 'Premios y cupos limitados' },
-  { id: 'clients-reviews', label: 'Reseñas', hint: 'Opiniones y puntuación' },
-  { id: 'clients-email-received', label: 'Reserva hecha', hint: 'Correo al reservar' },
-  { id: 'clients-email-confirmation', label: 'Tras la visita', hint: 'Correo al marcar «Asistió»' },
+  // «Mis clientes», no «Reservas»: se confundía con la pantalla de Reservas de arriba.
+  { id: 'clients-reservations', label: 'Mis clientes', hint: 'Quién viene y cuándo' },
+  { id: 'clients-promotions', label: 'Promociones', hint: 'Ofertas para tus clientes' },
+  { id: 'clients-reviews', label: 'Reseñas', hint: 'Lo que opinan de ti' },
+  { id: 'clients-email-received', label: 'Correo al reservar', hint: 'Lo que recibe al reservar' },
+  { id: 'clients-email-confirmation', label: 'Correo tras visita', hint: 'Lo que recibe después' },
 ]
 
 export const REPORTS_SECTIONS: { id: ReportsSection; label: string; hint: string }[] = [
@@ -1125,7 +1125,7 @@ export const SETTINGS_SECTIONS: { id: SettingsSection; label: string; hint: stri
 export const ACCOUNT_SECTIONS: { id: AccountSection; label: string; hint: string }[] = [
   { id: 'account', label: 'Cuenta', hint: 'Acceso, contraseña y sesiones' },
   { id: 'plan', label: 'Plan y pagos', hint: 'Plan, método de pago, facturas y baja' },
-  { id: 'appearance', label: 'Apariencia', hint: 'Modo claro u oscuro' },
+  { id: 'appearance', label: 'Apariencia', hint: 'Modo oscuro y tamaño de letra' },
 ]
 
 export function isAccountTab(tab: CompanyTab): tab is AccountSection {

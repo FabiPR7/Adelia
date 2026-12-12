@@ -11,7 +11,10 @@ import type { CompanyPromotion } from '../../types/company'
 import type { CompanyReview } from '../../types/review'
 import { cleanReviewExcerpt } from '../../utils/reviewCommentTags'
 import { reservationStatusView } from '../../utils/reservationStatusView'
-import { CalendarCheck, CalendarX, ChevronRight, Clock, Star, Ticket, Users } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { BookOpen, CalendarCheck, CalendarDays, CalendarPlus, CalendarX, ChevronRight, Clock, MessageSquareText, Star, Tag, Ticket, Users, type LucideIcon } from 'lucide-react'
+import { useResolvedPanelTheme } from '../../hooks/usePanelTheme'
+import { zoneForTab, zoneStyle } from '../../utils/panelZones'
 import { activityDayLabel, parseActivity, type ActivityEntry, type ActivityKind } from '../../utils/companyActivity'
 import styles from './CompanyHome.module.css'
 import { formatNumber } from '../../utils/formatNumber'
@@ -21,6 +24,47 @@ interface CompanyHomeProps {
   onOpenTab: (tab: CompanyTab) => void
   /** Abre Reservas en ese día (para marcar la asistencia que quedó pendiente). */
   onOpenReservationsDay?: (date: Date) => void
+  /** Abre Reservas con el formulario de reserva nueva (no se pasa si no se puede). */
+  onNewReservation?: () => void
+}
+
+interface QuickAction {
+  key: string
+  tab: CompanyTab
+  label: string
+  hint: string
+  Icon: LucideIcon
+  onClick: () => void
+}
+
+/** «¿Qué quieres hacer?»: botones grandes, uno por tarea, con el color de su zona. */
+function QuickActions({ actions }: { actions: QuickAction[] }) {
+  const theme = useResolvedPanelTheme()
+  return (
+    <section className={styles.quick} aria-labelledby="quick-title">
+      <h2 id="quick-title" className={styles.quickTitle}>¿Qué quieres hacer?</h2>
+      <div className={styles.quickGrid}>
+        {actions.map(({ key, tab, label, hint, Icon, onClick }) => (
+          <button
+            key={key}
+            type="button"
+            className={styles.quickButton}
+            style={zoneStyle(zoneForTab(tab), theme) as CSSProperties}
+            onClick={onClick}
+          >
+            <span className={styles.quickIcon} aria-hidden="true">
+              <Icon size={24} strokeWidth={2} />
+            </span>
+            <span className={styles.quickText}>
+              <strong>{label}</strong>
+              <span>{hint}</span>
+            </span>
+            <ChevronRight size={18} className={styles.quickChevron} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </section>
+  )
 }
 
 function startOfDay(date: Date): Date {
@@ -137,7 +181,7 @@ function delta(
 
 
 /** Portada del panel: el servicio de hoy, cómo va la semana y lo que necesita atención. */
-function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHomeProps) {
+function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay, onNewReservation }: CompanyHomeProps) {
   const { company } = useAuth()
   const { notifications } = useCompanyNotifications()
   const [reservations, setReservations] = useState<Reservation[]>([])
@@ -411,6 +455,19 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay }: CompanyHom
           </p>
         </div>
       </header>
+
+      <QuickActions
+        actions={[
+          onNewReservation
+            ? { key: 'new', tab: 'reservations', label: 'Apuntar una reserva', hint: 'Por teléfono o en la puerta', Icon: CalendarPlus, onClick: onNewReservation }
+            : { key: 'new', tab: 'reservations', label: 'Ver el calendario', hint: 'Todas tus reservas', Icon: CalendarPlus, onClick: () => onOpenTab('reservations') },
+          { key: 'today', tab: 'reservations', label: 'Reservas de hoy', hint: `${data.todayActive.length} ${data.todayActive.length === 1 ? 'reserva' : 'reservas'} · ${data.guestsToday} personas`, Icon: CalendarDays, onClick: () => onOpenTab('reservations') },
+          { key: 'clients', tab: 'clients-reservations', label: 'Mis clientes', hint: 'Quién viene y cuándo', Icon: Users, onClick: () => onOpenTab('clients-reservations') },
+          { key: 'promos', tab: 'clients-promotions', label: 'Promociones', hint: data.activePromotions.length > 0 ? `${data.activePromotions.length} activas` : 'Crea una oferta', Icon: Tag, onClick: () => onOpenTab('clients-promotions') },
+          { key: 'menu', tab: 'menu', label: 'Mi carta', hint: 'Platos, precios y QR', Icon: BookOpen, onClick: () => onOpenTab('menu') },
+          { key: 'reviews', tab: 'clients-reviews', label: 'Reseñas', hint: 'Lee y responde', Icon: MessageSquareText, onClick: () => onOpenTab('clients-reviews') },
+        ]}
+      />
 
       {error ? (
         <div className={styles.error} role="alert">

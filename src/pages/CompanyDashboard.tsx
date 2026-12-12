@@ -1,4 +1,4 @@
-import { Suspense, lazy, useRef, useState, useEffect, type ReactNode } from 'react'
+import { Suspense, lazy, useRef, useState, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Armchair,
@@ -27,6 +27,7 @@ import {
   Users,
   UsersRound,
   type LucideIcon,
+  Menu,
 } from 'lucide-react'
 import ConfirmDialog from '../components/ConfirmDialog'
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog'
@@ -62,6 +63,8 @@ import {
 } from '../data/companyPlanLimits'
 import { syncCompanyGamification } from '../services/companyGamification'
 import { useResolvedPanelTheme } from '../hooks/usePanelTheme'
+import { usePanelTextSize } from '../hooks/usePanelTextSize'
+import { zoneForTab, zoneStyle } from '../utils/panelZones'
 import styles from './CompanyDashboard.module.css'
 
 const CompanyHome = lazy(() => import('./company/CompanyHome'))
@@ -118,7 +121,7 @@ function settingsSectionLabel(tab: CompanyTab): string {
 
 /** Grupo del menú al que pertenece la sección (se muestra encima del título). */
 function groupLabelForTab(tab: CompanyTab): string {
-  if (tab === 'home' || tab === 'reservations') return 'Operación'
+  if (tab === 'home' || tab === 'reservations') return 'Tu día'
   if (isClientsTab(tab)) return 'Clientes'
   if (isReportsTab(tab)) return 'Informes'
   if (isCompiteTab(tab)) return 'Compite'
@@ -169,10 +172,24 @@ const TAB_ICONS: Partial<Record<CompanyTab, LucideIcon>> = {
   help: LifeBuoy,
 }
 
-function NavIcon({ tab }: { tab: CompanyTab }) {
+/** Icono de la sección en su cuadradito del color de su zona. */
+function NavIcon({ tab, size = 18 }: { tab: CompanyTab; size?: number }) {
+  const theme = useResolvedPanelTheme()
   const Icon = TAB_ICONS[tab]
-  return Icon ? <Icon size={16} strokeWidth={1.75} aria-hidden="true" className={styles.navIcon} /> : null
+  return Icon ? (
+    <span className={styles.navIcon} style={zoneStyle(zoneForTab(tab), theme) as CSSProperties} aria-hidden="true">
+      <Icon size={size} strokeWidth={2} />
+    </span>
+  ) : null
 }
+
+/** Barra de abajo en el móvil: lo que más se usa, a un toque. */
+const BOTTOM_TABS: Array<{ tab: CompanyTab; label: string }> = [
+  { tab: 'home', label: 'Inicio' },
+  { tab: 'reservations', label: 'Reservas' },
+  { tab: 'clients-reservations', label: 'Clientes' },
+  { tab: 'clients-promotions', label: 'Promos' },
+]
 
 /* Favoritos del menú: se guardan en este navegador, uno por local. */
 const MAX_FAVORITES = 8
@@ -212,12 +229,13 @@ function sidebarGroupForTab(tab: CompanyTab): SidebarGroupId | null {
   return null
 }
 
+// Todo abierto de entrada: que nadie tenga que adivinar dónde está cada cosa.
 const CLOSED_GROUPS: Record<SidebarGroupId, boolean> = {
-  clients: false,
-  reports: false,
-  settings: false,
-  compite: false,
-  account: false,
+  clients: true,
+  reports: true,
+  settings: true,
+  compite: true,
+  account: true,
 }
 
 interface SidebarNavGroupProps {
@@ -416,6 +434,8 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
   const inPlan = activeTab === 'plan'
   const inAccount = isAccountTab(activeTab)
   const panelTheme = useResolvedPanelTheme()
+  const textSize = usePanelTextSize()
+  const activeZone = zoneForTab(activeTab)
   const inSettingsEditor = isSettingsEditorTab(activeTab)
   const inClients = isClientsTab(activeTab)
   const inCompite = isCompiteTab(activeTab)
@@ -507,7 +527,12 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
     )
 
   return (
-    <div className={`${styles.page} ${demo ? styles.pageDemo : ''}`} data-panel-theme={panelTheme}>
+    <div
+      className={`${styles.page} ${demo ? styles.pageDemo : ''}`}
+      data-panel-theme={panelTheme}
+      data-text-size={textSize}
+      style={zoneStyle(activeZone, panelTheme) as CSSProperties}
+    >
       {demo ? (
         <p className={styles.demoRibbon}>Vista de ejemplo · puedes navegar, no se guarda nada</p>
       ) : null}
@@ -538,17 +563,14 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
         </div>
 
         <nav className={styles.nav} aria-label="Panel principal">
+          {/* Favoritos: solo cuando hay alguno (se añaden con la estrella de cada opción). */}
+          {favorites.length === 0 ? null : (
           <div className={styles.favorites} aria-label="Favoritos">
             <p className={styles.favoritesTitle}>
               <Star size={12} aria-hidden="true" />
               Favoritos
             </p>
-            {favorites.length === 0 ? (
-              <p className={styles.favoritesEmpty}>
-                Pulsa la estrella de una sección para tenerla siempre aquí.
-              </p>
-            ) : (
-              favorites.map((tab) => navRow(
+            {favorites.map((tab) => navRow(
                 tab,
                 <button
                   type="button"
@@ -557,12 +579,12 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
                 >
                   <NavIcon tab={tab} />
                   <span className={styles.navLabel}>{settingsSectionLabel(tab)}</span>
-                  <span className={styles.favoriteGroup}>{groupLabelForTab(tab)}</span>
+                  <span className={styles.navHint}>{groupLabelForTab(tab)}</span>
                 </button>,
                 `fav-${tab}`,
-              ))
-            )}
+              ))}
           </div>
+          )}
 
           {navRow('home', (
             <button
@@ -584,13 +606,13 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
             >
               <NavIcon tab="reservations" />
               <span className={styles.navLabel}>Reservas</span>
-              <span className={styles.navHint}>Calendario y listado del día</span>
+              <span className={styles.navHint}>Calendario del día</span>
             </button>
           ))}
 
           <SidebarNavGroup
             label="Clientes"
-            hint="Reservas, promos y reseñas"
+            hint="Clientes, promos y reseñas"
             open={openGroups.clients}
             active={inClients}
             onToggle={() => toggleGroup('clients')}
@@ -658,7 +680,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
             >
               <NavIcon tab="help" />
               <span className={styles.navLabel}>Ayuda</span>
-              <span className={styles.navHint}>Tutoriales y preguntas frecuentes</span>
+              <span className={styles.navHint}>Vídeos y preguntas</span>
             </button>
           ))}
         </nav>
@@ -690,6 +712,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
             <span className={styles.menuButtonBar} aria-hidden="true" />
             <span className={styles.menuButtonBar} aria-hidden="true" />
           </button>
+          <NavIcon tab={activeTab} size={20} />
           <div className={styles.topBarTitle}>
             <span className={styles.topBarGroup}>{groupLabelForTab(activeTab)}</span>
             <strong>{settingsSectionLabel(activeTab)}</strong>
@@ -762,6 +785,10 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
                       setReservationFocus({ date, key: Date.now() })
                       attemptNavigate('reservations')
                     }}
+                    onNewReservation={demo || !companyAcceptsReservations(company.reservationMode) ? undefined : () => {
+                      attemptNavigate('reservations')
+                      setReservationCreateSignal((value) => value + 1)
+                    }}
                   />
                 ) : null}
                 {activeTab === 'reservations' ? (
@@ -798,6 +825,36 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
             )}
           </Suspense>
         </main>
+
+        <nav className={styles.bottomBar} aria-label="Accesos rápidos">
+          {BOTTOM_TABS.map((item) => {
+            const on = activeTab === item.tab
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                className={`${styles.bottomItem} ${on ? styles.bottomItemOn : ''}`}
+                style={zoneStyle(zoneForTab(item.tab), panelTheme) as CSSProperties}
+                aria-current={on ? 'page' : undefined}
+                onClick={() => attemptNavigate(item.tab)}
+              >
+                <NavIcon tab={item.tab} size={20} />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            className={styles.bottomItem}
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen(true)}
+          >
+            <span className={`${styles.navIcon} ${styles.moreIcon}`} aria-hidden="true">
+              <Menu size={20} strokeWidth={2} />
+            </span>
+            <span>Más</span>
+          </button>
+        </nav>
       </div>
 
       <UnsavedChangesDialog
