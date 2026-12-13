@@ -1,11 +1,13 @@
 .page {
   position: relative;
   isolation: isolate;
-  min-height: 100dvh;
+  /* Alto fijo de la pantalla: lo de arriba se desplaza si hace falta y los
+     botones se quedan siempre a la vista, abajo (sin tener que bajar). */
+  height: 100dvh;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 1rem 1rem max(1.5rem, env(safe-area-inset-bottom));
+  padding: 0.75rem 1rem 0;
   overflow: hidden auto;
   background:
     radial-gradient(circle at 50% 18%, rgba(255, 184, 92, 0.28), transparent 34%),
@@ -83,6 +85,7 @@
   position: relative;
   z-index: 3;
   width: min(100%, 26.5rem);
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -120,11 +123,30 @@
 
 .backLink {
   display: inline-flex;
-  margin-bottom: 0.55rem;
-  color: rgba(255, 249, 242, 0.78);
-  font-size: 0.8rem;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 249, 242, 0.12);
+  border: 1px solid rgba(255, 249, 242, 0.16);
+  color: #fff9f2;
+  font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
+}
+
+.backLink img {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.backLink span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kicker {
@@ -141,9 +163,9 @@
 }
 
 .headline {
-  margin: 0.45rem 0 0;
+  margin: 0.6rem 0 0;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 8vw, 2.7rem);
+  font-size: clamp(1.9rem, 7.5vw, 2.5rem);
   line-height: 0.95;
   letter-spacing: -0.04em;
   text-wrap: balance;
@@ -179,10 +201,12 @@
   font-size: 0.72rem;
 }
 
+/* La tarjeta se ajusta al alto de la pantalla para dejar sitio a los botones. */
 .hero {
   position: relative;
-  width: min(100%, 20.5rem);
-  margin: 1rem 0 0.7rem;
+  width: min(100%, 20.5rem, calc((100dvh - 17rem) * 1.05));
+  min-width: 14rem;
+  margin: 0.85rem 0 0.6rem;
 }
 
 .heroGlow {
@@ -243,13 +267,24 @@
 }
 
 .actions {
-  position: relative;
+  position: sticky;
+  bottom: 0;
   z-index: 4;
-  width: 100%;
+  width: calc(100% + 2rem);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 0.85rem;
+  align-items: center;
+  gap: 0.45rem;
+  margin: auto -1rem 0;
+  padding: 0.9rem 1rem max(0.9rem, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(18, 8, 14, 0) 0%, rgba(18, 8, 14, 0.86) 34%, rgba(18, 8, 14, 0.94) 100%);
+}
+
+.loginLink {
+  color: #fff9f2;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .primaryCta,
@@ -288,11 +323,10 @@
 }
 
 .ctaHint {
-  margin: 0.05rem 0 0;
-  font-size: 0.72rem;
+  margin: 0.1rem 0 0;
+  font-size: 0.85rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: rgba(255, 249, 242, 0.62);
+  color: rgba(255, 249, 242, 0.75);
 }
 
 .lockNote {
@@ -363,8 +397,7 @@
   }
 
   .hero {
-    width: min(100%, 16.2rem);
-    margin: 0.7rem 0 0.5rem;
+    margin: 0.6rem 0 0.4rem;
   }
 
   .blurb {

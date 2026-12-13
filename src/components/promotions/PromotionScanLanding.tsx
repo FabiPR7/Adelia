@@ -8,7 +8,6 @@ import {
   canRedeemPromotionAsCustomer,
   isPromotionSoldOut,
 } from '../../utils/promotionBooking'
-import { formatPromotionMinimumSpendBookingNote } from '../../utils/promotionOffer'
 import PromotionOfferCard from './PromotionOfferCard'
 import styles from './PromotionScanLanding.module.css'
 
@@ -47,7 +46,6 @@ function PromotionScanLanding({
   const soldOut = !isPreview && isPromotionSoldOut(promotion)
   const registerHref = `/cuenta/registro?redirect=${encodeURIComponent(landingPath)}`
   const loginHref = `/cuenta/entrar?redirect=${encodeURIComponent(landingPath)}`
-  const minSpendNote = formatPromotionMinimumSpendBookingNote(promotion)
   const backdropUrl = promotion.photoUrl || promotion.companyPhotoUrl
   const showGuestCtas = isPreview || (!soldOut && !authLoading && !canRedeem)
   const showLockedCtas = !isPreview && !soldOut && !authLoading && canRedeem && promoLocked
@@ -104,19 +102,13 @@ function PromotionScanLanding({
             transition={{ delay: instant ?? 0.15, duration: 0.4 }}
           >
             <Link to={`/reservar/${promotion.companySlug}`} className={styles.backLink}>
-              ← {promotion.companyName}
+              <span aria-hidden="true">←</span>
+              {promotion.companyPhotoUrl ? <img src={promotion.companyPhotoUrl} alt="" /> : null}
+              <span>{promotion.companyName}</span>
             </Link>
           </motion.div>
         )}
 
-        <motion.p
-          className={styles.kicker}
-          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: instant ?? 0.28, duration: 0.45, ease: easeOut }}
-        >
-          Premio exclusivo
-        </motion.p>
         <motion.h1
           className={styles.headline}
           initial={reduceMotion ? false : { opacity: 0, y: 18 }}
@@ -125,22 +117,6 @@ function PromotionScanLanding({
         >
           {soldOut ? 'Plazas agotadas' : showRedeemCtas ? 'Este premio es tuyo' : 'Gánalo ahora'}
         </motion.h1>
-
-        <motion.div
-          className={styles.placeChip}
-          initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: instant ?? 0.48, duration: 0.4, ease: easeOut }}
-        >
-          {promotion.companyPhotoUrl ? (
-            <img src={promotion.companyPhotoUrl} alt="" />
-          ) : (
-            <span className={styles.placeFallback} aria-hidden="true">
-              🍽
-            </span>
-          )}
-          <span>{promotion.companyName}</span>
-        </motion.div>
 
         <motion.div
           className={styles.hero}
@@ -168,17 +144,6 @@ function PromotionScanLanding({
           </motion.p>
         ) : null}
 
-        {minSpendNote ? (
-          <motion.p
-            className={styles.minSpend}
-            initial={reduceMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: instant ?? 0.7, duration: 0.35 }}
-          >
-            {minSpendNote}
-          </motion.p>
-        ) : null}
-
         <motion.div
           className={styles.actions}
           initial={reduceMotion ? false : { opacity: 0, y: 24 }}
@@ -188,12 +153,12 @@ function PromotionScanLanding({
           {showGuestCtas ? (
             <>
               <Link to={registerHref} className={styles.primaryCta}>
-                Quiero este premio
+                Regístrate y gánatelo
               </Link>
-              <Link to={loginHref} className={styles.secondaryCta}>
-                Ya tengo cuenta
-              </Link>
-              <p className={styles.ctaHint}>Gratis · tarda unos segundos</p>
+              <p className={styles.ctaHint}>
+                Cuenta gratis en segundos ·{' '}
+                <Link to={loginHref} className={styles.loginLink}>Ya tengo cuenta</Link>
+              </p>
             </>
           ) : null}
 
