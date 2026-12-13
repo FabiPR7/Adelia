@@ -4,7 +4,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -84,7 +84,7 @@
   bottom: 0.5rem;
   right: 0.5rem;
   z-index: 3;
-  font-size: 0.65rem;
+  font-size: 0.78rem;
   color: #fff;
 }
 
@@ -207,7 +207,7 @@
 }
 
 .frameItem > span {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   line-height: 1.4;
   color: var(--a-muted);
 }
@@ -767,7 +767,7 @@
 }
 
 .frameGoalText {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   line-height: 1.3;
   color: var(--a-muted);
 }

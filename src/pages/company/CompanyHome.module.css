@@ -312,7 +312,7 @@
 
 .table th {
   padding: 0.6rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-text-muted);
   text-align: left;
@@ -372,7 +372,7 @@
   border-radius: 999px;
   background: var(--tone-soft, #efeae4);
   color: var(--tone-ink, #4a443e);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
@@ -391,7 +391,7 @@
 .clientNote {
   max-width: 260px;
   overflow: hidden;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -407,7 +407,7 @@
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--tone-ink, #4a443e);
   white-space: nowrap;
 }
@@ -416,7 +416,7 @@
   display: inline-block;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -541,7 +541,7 @@
 }
 
 .chartValue {
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -558,7 +558,7 @@
 }
 
 .chartLabel {
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   color: var(--color-text-muted);
 }
 
@@ -614,7 +614,7 @@
   border-radius: 999px;
   background: var(--color-ok-bg);
   color: var(--color-ok);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -650,7 +650,7 @@
 
 .activityDay {
   padding: 0.6rem 0.5rem 0.25rem;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -765,7 +765,7 @@
 
 .activityTime {
   flex-shrink: 0;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -784,7 +784,7 @@
   gap: 0.25rem;
   padding: 0.12rem 0.45rem;
   border-radius: 6px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -871,7 +871,7 @@
 }
 
 .replied {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--tone-green, #1f6b45);
 }

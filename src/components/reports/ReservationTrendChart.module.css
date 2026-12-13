@@ -11,7 +11,7 @@
 .xTick,
 .yTickAbove {
   position: absolute;
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   line-height: 1;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;

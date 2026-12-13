@@ -68,7 +68,7 @@
 
 .heroLabel {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -231,13 +231,24 @@
     display: none;
   }
 
+  /* La fecha en una línea entera; debajo, en una sola fila, flechas y «Ir a hoy». */
   .hero {
-    flex-direction: column;
-    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 1rem;
   }
 
   .heroMain {
-    justify-content: space-between;
+    display: contents;
+  }
+
+  .heroMain > div:first-child {
+    flex: 1 1 100%;
+  }
+
+  .hero h2 {
+    font-size: 1.6rem;
+    line-height: 1.15;
   }
 
   .mobileDateNav {
@@ -296,12 +307,12 @@
 
 .viewToggleButton,
 .viewToggleActive {
-  min-height: 32px;
-  padding: 0 0.85rem;
+  min-height: 40px;
+  padding: 0 1rem;
   border: none;
   border-radius: 7px;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.9rem;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -316,7 +327,7 @@
 }
 
 .viewToggleActive {
-  background: var(--tone-pill, var(--color-text));
+  background: var(--color-accent-strong);
   color: var(--color-white);
   font-weight: 600;
 }

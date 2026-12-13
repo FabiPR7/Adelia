@@ -23,7 +23,7 @@ function ClientRetentionChart({ data }: ClientRetentionChartProps) {
           Nuevos del mes
         </span>
         <span className={shared.legendItem}>
-          <span className={shared.legendSwatch} style={{ background: '#8a3f1c' }} />
+          <span className={shared.legendSwatch} style={{ background: 'var(--color-accent-strong, #8a3f1c)' }} />
           Volvieron al mes siguiente
         </span>
       </div>

@@ -12,7 +12,7 @@ function ClientTrendChart({ data }: ClientTrendChartProps) {
       labels={data.labels}
       series={[
         { key: 'newClients', label: 'Primera vez', color: '#3f9a6b', values: data.newClients },
-        { key: 'returning', label: 'Repiten', color: '#8a3f1c', values: data.returning },
+        { key: 'returning', label: 'Repiten', color: 'var(--color-accent-strong, #8a3f1c)', values: data.returning },
       ]}
       emptyText="Nadie ha venido aún en este periodo"
       ariaLabel="Clientes que vienen por primera vez y que repiten"

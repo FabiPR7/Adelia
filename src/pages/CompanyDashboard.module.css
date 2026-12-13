@@ -55,6 +55,18 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/*
+ * Cada pantalla toma el color de su zona: botones principales, pestañas,
+ * enlaces y marcas de «elegido» (Reservas azul, Clientes verde…).
+ */
+.main {
+  --color-accent: var(--zone-solid, #a24a22);
+  --color-accent-strong: var(--zone-solid, #8a3f1c);
+  --color-accent-ink: var(--zone, #8a3f1c);
+  --color-accent-wash: var(--zone-soft, rgba(138, 63, 28, 0.08));
+  --tone-pill: var(--zone-solid, #1c1917);
+}
+
 /* Ajustes → Apariencia → Tamaño de letra: todo el contenido y el menú, más grande. */
 .page[data-text-size='large'] .main,
 .page[data-text-size='large'] .nav {

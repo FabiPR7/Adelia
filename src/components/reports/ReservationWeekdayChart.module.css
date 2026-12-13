@@ -28,9 +28,9 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: #8a3f1c;
+  color: var(--color-accent-strong, #8a3f1c);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
@@ -55,12 +55,12 @@
 }
 
 .peak {
-  background: #8a3f1c;
+  background: var(--color-accent-strong, #8a3f1c);
 }
 
 .label {
   min-height: 0.8rem;
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   line-height: 1.15;
   color: var(--color-text-muted);
   text-align: center;

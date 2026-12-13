@@ -59,7 +59,7 @@
 }
 
 .kicker {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -94,7 +94,7 @@
 }
 
 .brandKicker {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -269,7 +269,7 @@
   gap: 0.3rem;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -313,7 +313,7 @@
 }
 
 .heroKicker {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -377,7 +377,7 @@
 }
 
 .countdownCell span {
-  font-size: 0.62rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: #ffb48f;
@@ -538,7 +538,7 @@
 }
 
 .leagueName {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -556,7 +556,7 @@
 }
 
 .leagueGap {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   opacity: 0.8;
 }
 
@@ -608,7 +608,7 @@
 }
 
 .step span {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -670,7 +670,7 @@
 }
 
 .ringCenter span {
-  font-size: 0.62rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--a-muted);
@@ -700,7 +700,7 @@
   align-self: flex-start;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -744,7 +744,7 @@
 }
 
 .ladderNum {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 800;
   color: var(--a-faint);
 }
@@ -760,7 +760,7 @@
 .ladderLegend {
   display: flex;
   justify-content: space-between;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
@@ -830,7 +830,7 @@
 
 .missionHead span,
 .missionDesc {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--a-muted);
 }
 
@@ -950,7 +950,7 @@
 
 .feedText time,
 .feedText small {
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   color: var(--a-muted);
 }
 
@@ -992,13 +992,13 @@
 .medal_diamond { background: var(--diamond); color: var(--diamond-ink); }
 
 .medalLabel {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.25;
 }
 
 .medalWhen {
-  font-size: 0.66rem;
+  font-size: 0.78rem;
   color: var(--a-muted);
 }
 
@@ -1045,18 +1045,18 @@
 }
 
 .badgeHead span {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--a-muted);
 }
 
 .badgeDesc {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--a-soft);
 }
 
 .badgeProgress {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   color: var(--a-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1123,7 +1123,7 @@
   padding: 0.6rem 0 0;
   border-top: 1px solid var(--a-border);
   list-style: none;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--a-soft);
 }
 
@@ -1191,7 +1191,7 @@
 
 .table th {
   padding: 0 0.75rem;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1244,7 +1244,7 @@
 }
 
 .restMeta {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   color: var(--a-muted);
 }
 

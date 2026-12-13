@@ -220,7 +220,7 @@
 
 .group h3 {
   margin: 0;
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -256,7 +256,7 @@
 }
 
 .counter {
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
@@ -294,7 +294,7 @@
 }
 
 .fieldHint {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -316,7 +316,7 @@
   align-items: center;
   gap: 0.3rem;
   margin-right: 0.25rem;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--ink);
 }
@@ -329,7 +329,7 @@
   background: var(--color-surface);
   color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
@@ -341,7 +341,7 @@
 
 .variablesHint {
   flex-basis: 100%;
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   color: var(--muted);
 }
 
@@ -503,7 +503,7 @@
 }
 
 .segmented button span {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -558,7 +558,7 @@
 }
 
 .switchText span {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -818,7 +818,7 @@
   border-radius: 999px;
   background: rgba(28, 25, 23, 0.78);
   color: #fff;
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
 }
 
 .previewUpdating svg,
@@ -844,7 +844,7 @@
   margin: 0;
   padding: 0.625rem 1rem;
   border-top: 1px solid var(--line-soft);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 

@@ -43,14 +43,14 @@
 }
 
 .returned {
-  background: #8a3f1c;
+  background: var(--color-accent-strong, #8a3f1c);
 }
 
 .value {
   position: absolute;
   left: 0;
   right: 0;
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
   line-height: 1;
   text-align: center;
@@ -59,7 +59,7 @@
 }
 
 .label {
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   line-height: 1.15;
   color: var(--color-text-muted);
   text-align: center;

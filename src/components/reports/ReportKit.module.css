@@ -258,7 +258,7 @@
 }
 
 .leadLabel {
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -347,7 +347,7 @@
 }
 
 .kpiValue small {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--muted);
 }
@@ -362,7 +362,7 @@
 }
 
 .kpiHint {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--faint);
 }
 
@@ -370,7 +370,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: 0.2rem;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -552,7 +552,7 @@
   padding: 0 1rem;
   background: var(--subtle);
   border-bottom: 1px solid var(--line);
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -602,7 +602,7 @@
 /* Segunda línea pequeña dentro de una celda (p. ej. «sin reserva»). */
 .subline {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -625,7 +625,7 @@
   border-radius: 50%;
   background: var(--tone-soft, #efeae4);
   color: var(--tone-ink, #4a443e);
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -645,7 +645,7 @@
 }
 
 .personText span {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -659,7 +659,7 @@
   height: 1.375rem;
   padding: 0 0.55rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -688,7 +688,7 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--subtle);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   white-space: nowrap;
   color: var(--tone-ink, #57504a);
 }
@@ -702,7 +702,7 @@
   border-radius: 6px;
   background: var(--tone-soft, #f1eee9);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -743,7 +743,7 @@
   padding: 0.625rem 1.25rem;
   border-top: 1px solid var(--line);
   background: var(--subtle);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -793,7 +793,7 @@
 }
 
 .funnelRate {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--faint);
 }
 
@@ -848,14 +848,14 @@
 }
 
 .miniStats dd small {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--faint);
 }
 
 .miniNote {
   margin: 0.75rem 0 0;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 

@@ -29,10 +29,14 @@ export function zoneForTab(tab: CompanyTab): PanelZone {
   return 'restaurant'
 }
 
-/** Variables CSS de la zona (--zone y --zone-soft) para pintar con su color. */
+/**
+ * Variables CSS de la zona para pintar con su color: --zone (texto e iconos),
+ * --zone-soft (fondos suaves) y --zone-solid (fondo de botón con letra blanca,
+ * igual en claro y en oscuro).
+ */
 export function zoneStyle(zone: PanelZone, theme: 'light' | 'dark' = 'light'): Record<string, string> {
   const colors = ZONE_COLORS[zone]
   return theme === 'dark'
-    ? { '--zone': colors.dark, '--zone-soft': colors.darkSoft }
-    : { '--zone': colors.color, '--zone-soft': colors.soft }
+    ? { '--zone': colors.dark, '--zone-soft': colors.darkSoft, '--zone-solid': colors.color }
+    : { '--zone': colors.color, '--zone-soft': colors.soft, '--zone-solid': colors.color }
 }

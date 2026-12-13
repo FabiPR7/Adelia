@@ -52,7 +52,7 @@
 }
 
 .toolbarLabel {
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -69,7 +69,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-brown-light);
 }
@@ -86,7 +86,7 @@
 .applySizeButton {
   padding: 0.45rem 0.5rem;
   border-radius: var(--radius-sm);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   border: 1px solid var(--color-brown);
@@ -231,7 +231,7 @@
 .deleteToolButton {
   padding: 0.4rem 0.5rem;
   border-radius: var(--radius-sm);
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid var(--color-border);
@@ -281,7 +281,7 @@
 }
 
 .hint {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
   margin: 0;
 }
@@ -862,7 +862,7 @@
   padding: 0 0.35rem;
   border-radius: 999px;
   background: var(--tone-light, #f3f0ec);
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--tone-muted, #a29a91);
   font-variant-numeric: tabular-nums;
@@ -874,7 +874,7 @@
 
 .paletteTabActive,
 .paletteTabActive:hover {
-  border-bottom-color: #8a3f1c;
+  border-bottom-color: var(--color-accent-strong, #8a3f1c);
   color: var(--tone-ink, #1c1917);
   font-weight: 600;
 }
@@ -886,7 +886,7 @@
 
 .paletteHint {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   line-height: 1.45;
   color: var(--tone-muted, #78716c);
 }
@@ -931,15 +931,15 @@
 .paletteTab:focus-visible,
 .variantChip:focus-visible,
 .contextActions button:focus-visible {
-  outline: 2px solid #8a3f1c;
+  outline: 2px solid var(--color-accent-strong, #8a3f1c);
   outline-offset: 2px;
 }
 
 .paletteTileActive,
 .paletteTileActive:hover {
-  border-color: #8a3f1c;
+  border-color: var(--color-accent-strong, #8a3f1c);
   background: var(--tone-light, #fbf3ee);
-  box-shadow: 0 0 0 1px #8a3f1c;
+  box-shadow: 0 0 0 1px var(--color-accent-strong, #8a3f1c);
 }
 
 .paletteTileArt {
@@ -966,7 +966,7 @@
 .paletteTileLabel {
   max-width: 100%;
   overflow: hidden;
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 500;
   line-height: 1.2;
   text-align: center;
@@ -1088,8 +1088,8 @@
 
 .variantChipActive,
 .variantChipActive:hover {
-  border-color: #8a3f1c;
-  box-shadow: 0 0 0 1px #8a3f1c;
+  border-color: var(--color-accent-strong, #8a3f1c);
+  box-shadow: 0 0 0 1px var(--color-accent-strong, #8a3f1c);
 }
 
 @media (max-width: 640px) {

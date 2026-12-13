@@ -287,6 +287,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
   // Día que abre Reservas al venir de «Marcar asistencia» en Inicio (la más antigua sin marcar).
   const [reservationFocus, setReservationFocus] = useState<{ date: Date; key: number } | null>(null)
   const settingsRef = useRef<CompanySettingsHandle>(null)
+  const navRef = useRef<HTMLElement>(null)
   const favoritesKey = company?.id ? favoritesStorageKey(company.id, demo) : null
   const [favorites, setFavorites] = useState<CompanyTab[]>([])
 
@@ -305,6 +306,18 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
       return next
     })
   }
+
+  // Que la opción en la que estás se vea siempre en el menú (sin bajar a buscarla).
+  useEffect(() => {
+    const active = navRef.current?.querySelector(`.${styles.navItemActive}, .${styles.navSubItemActive}`)
+    if (active instanceof HTMLElement && navRef.current) {
+      const nav = navRef.current
+      const top = active.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop
+      if (top < nav.scrollTop || top + active.offsetHeight > nav.scrollTop + nav.clientHeight) {
+        nav.scrollTop = Math.max(0, top - nav.clientHeight / 3)
+      }
+    }
+  }, [activeTab])
 
   useEffect(() => {
     if (demo || !company?.id || !isCompiteTab(activeTab)) {
@@ -562,7 +575,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
           </button>
         </div>
 
-        <nav className={styles.nav} aria-label="Panel principal">
+        <nav ref={navRef} className={styles.nav} aria-label="Panel principal">
           {/* Favoritos: solo cuando hay alguno (se añaden con la estrella de cada opción). */}
           {favorites.length === 0 ? null : (
           <div className={styles.favorites} aria-label="Favoritos">

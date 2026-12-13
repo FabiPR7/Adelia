@@ -187,7 +187,7 @@
 .avatar {
   width: 34px;
   height: 34px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 .clientText {
@@ -216,7 +216,7 @@
 
 .clientMeta {
   overflow: hidden;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -229,7 +229,7 @@
   border-radius: 999px;
   background: var(--tone-light, #f1efec);
   color: var(--tone-ink, #4a443e);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -240,7 +240,7 @@
   flex-shrink: 0;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -283,7 +283,7 @@
 .historyNote {
   flex-basis: 100%;
   margin: 0.25rem 0 0;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -366,7 +366,7 @@
 }
 
 .stat dt {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -408,7 +408,7 @@
   border-radius: 999px;
   background: var(--tone-light, #f1efec);
   color: var(--tone-ink, #4a443e);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
@@ -427,7 +427,7 @@
 }
 
 .filterField span {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--color-text-muted);
 }
@@ -468,7 +468,7 @@
 .table th {
   padding: 0.6rem 0.75rem;
   background: var(--tone-light, #faf9f7);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-text-muted);
   text-align: left;
@@ -499,7 +499,7 @@
   display: inline-block;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -530,7 +530,7 @@
 }
 
 .legalFooter {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -594,7 +594,7 @@
   padding: 0 0.3rem;
   border-radius: 999px;
   background: var(--tone-soft, #ece8e2);
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 600;
   line-height: 1.125rem;
   text-align: center;
@@ -610,7 +610,7 @@
 }
 
 .clientLast {
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   color: var(--tone-muted, #a29a91);
   white-space: nowrap;
 }
@@ -624,7 +624,7 @@
   padding: 0.625rem 0.875rem;
   border-top: 1px solid var(--tone-line, #efebe6);
   background: var(--tone-light, #faf9f7);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -702,7 +702,7 @@
 }
 
 .habitLabel {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -719,7 +719,7 @@
 }
 
 .habitHint {
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   color: var(--tone-muted, #a29a91);
 }
 
