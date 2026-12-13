@@ -7,6 +7,7 @@ import { sendReservationConfirmationEmail } from './reservationConfirmation.ts'
 import { sendReservationReceivedEmail } from './reservationReceived.ts'
 import { sendReservationCancelledEmail } from './reservationCancelled.ts'
 import { readCompanyOps } from '../data/companyOps.ts'
+import { buildMarketingOptOutUrl, isMarketingOptedOut } from './marketingOptOut.ts'
 
 async function loadReservationEmailPayload(
   reservationId: string,
@@ -34,6 +35,10 @@ async function loadReservationEmailPayload(
     return null
   }
 
+  const cancelToken = typeof data.cancelToken === 'string' ? data.cancelToken : ''
+  // Sin ofertas si el cliente lo pidió al reservar o se dio de baja antes.
+  const promotionsBlocked = data.marketingOptOut === true || await isMarketingOptedOut(email)
+
   const tableName = tableSnap.exists ? ((tableSnap.data()?.name as string) ?? 'Mesa') : 'Mesa'
   const emailTemplates = parseCompanyEmailTemplates(company.emailTemplates)
 
@@ -51,7 +56,9 @@ async function loadReservationEmailPayload(
     pax: Number(data.pax) || 1,
     tableName,
     notes: typeof data.notes === 'string' ? data.notes : '',
-    cancelToken: typeof data.cancelToken === 'string' ? data.cancelToken : '',
+    cancelToken,
+    promotionsBlocked,
+    marketingOptOutUrl: buildMarketingOptOutUrl(reservationId, cancelToken),
     depositAmountCents: typeof data.depositAmountCents === 'number' ? data.depositAmountCents : null,
     depositPerGuestCents: typeof company.depositPerGuestCents === 'number'
       ? company.depositPerGuestCents

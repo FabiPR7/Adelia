@@ -37,6 +37,24 @@ export interface ReservationEmailBuildData {
   depositPerGuestCents?: number | null
   depositCancellationHours?: number | null
   template?: ReservationEmailTemplate
+  /** El cliente se dio de baja de la publicidad: el correo sale sin ofertas. */
+  promotionsBlocked?: boolean
+  /** Enlace para darse de baja de las ofertas (art. 21 de la ley de comercio electrónico). */
+  marketingOptOutUrl?: string
+}
+
+/** Cabeceras de baja en un clic (Gmail, Outlook…) cuando el correo lleva publicidad. */
+export function buildMarketingHeaders(data: ReservationEmailBuildData): Record<string, string> | undefined {
+  const template = resolveTemplate(data.kind, data.template)
+  if (!shouldShowPromotion(data, template) || !data.marketingOptOutUrl) return undefined
+  return {
+    'List-Unsubscribe': `<${data.marketingOptOutUrl}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  }
+}
+
+export function shouldShowPromotion(data: ReservationEmailBuildData, template: ReservationEmailTemplate): boolean {
+  return template.showPromotion && data.promotionsBlocked !== true
 }
 
 function resolveTemplate(
@@ -173,8 +191,19 @@ function buildButtonHtml(label: string, href: string, variant: 'primary' | 'dang
   </table>`
 }
 
-function buildPromotionBlock(template: ReservationEmailTemplate, placeholders: { nombre: string; restaurante: string; fecha?: string; hora?: string }) {
-  if (!template.showPromotion) {
+function optOutLineHtml(optOutUrl: string | undefined): string {
+  if (optOutUrl) {
+    return `¿No quieres recibir ofertas en estos correos? <a href="${escapeHtml(optOutUrl)}" style="color:#8b7355;text-decoration:underline;">Darte de baja</a> es gratis y al momento.`
+  }
+  return `¿No quieres recibir ofertas en estos correos? Escribe a ${escapeHtml(EMAIL_REPLY_TO)} y te damos de baja.`
+}
+
+function buildPromotionBlock(
+  data: ReservationEmailBuildData,
+  template: ReservationEmailTemplate,
+  placeholders: { nombre: string; restaurante: string; fecha?: string; hora?: string },
+) {
+  if (!shouldShowPromotion(data, template)) {
     return ''
   }
 
@@ -193,7 +222,7 @@ function buildPromotionBlock(template: ReservationEmailTemplate, placeholders: {
         <div style="font-size:16px;font-weight:700;color:#5c4a3a;margin-bottom:6px;">${title}</div>
         <div style="font-size:14px;line-height:1.55;color:#5c4a3a;">${message}</div>
         ${codeBlock}
-        <div style="margin-top:10px;font-size:12px;line-height:1.5;color:#8b7355;">¿No quieres recibir ofertas en estos correos? Escribe a ${escapeHtml(EMAIL_REPLY_TO)}.</div>
+        <div style="margin-top:10px;font-size:12px;line-height:1.5;color:#8b7355;">${optOutLineHtml(data.marketingOptOutUrl)}</div>
       </td>
     </tr>
   </table>`
@@ -322,7 +351,7 @@ export function buildReservationEmailHtml(
       </div>`
     : ''
 
-  const promotionBlock = buildPromotionBlock(template, placeholders)
+  const promotionBlock = buildPromotionBlock(data, template, placeholders)
   const actionsBlock = buildActionsBlock(data, template)
 
   return `<!DOCTYPE html>
@@ -382,7 +411,7 @@ export function buildReservationEmailText(data: ReservationEmailBuildData): stri
     lines.push(applyTemplatePlaceholders(template.preDetailsMessage, placeholders), '')
   }
 
-  if (template.showPromotion) {
+  if (shouldShowPromotion(data, template)) {
     lines.push(
       `Publicidad · ${placeholders.restaurante}`,
       applyTemplatePlaceholders(template.promotionTitle, placeholders),
@@ -391,7 +420,9 @@ export function buildReservationEmailText(data: ReservationEmailBuildData): stri
     if (template.promotionCode.trim()) {
       lines.push(`Código: ${template.promotionCode.trim()}`)
     }
-    lines.push(`¿No quieres recibir ofertas en estos correos? Escribe a ${EMAIL_REPLY_TO}.`)
+    lines.push(data.marketingOptOutUrl
+      ? `¿No quieres recibir ofertas en estos correos? Date de baja aquí: ${data.marketingOptOutUrl}`
+      : `¿No quieres recibir ofertas en estos correos? Escribe a ${EMAIL_REPLY_TO} y te damos de baja.`)
     lines.push('')
   }
 

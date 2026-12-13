@@ -1,6 +1,7 @@
 import { Resend } from 'resend'
 import { EMAIL_FROM, EMAIL_REPLY_TO, getResendApiKey } from './config.ts'
 import {
+  buildMarketingHeaders,
   buildReservationEmailHtml,
   buildReservationEmailSubject,
   buildReservationEmailText,
@@ -45,6 +46,7 @@ export async function sendReservationReceivedEmail(
     html: buildReservationEmailHtml(payload, { logoMode: 'cid' }),
     text: buildReservationEmailText(payload),
     attachments: getAdeliaEmailLogoAttachmentsForSend(),
+    headers: buildMarketingHeaders(payload),
   })
 
   if (result.error) {

@@ -10,6 +10,7 @@ import companyReportsRouter from './routes/companyReports.ts'
 import companyAccountRouter from './routes/companyAccount.ts'
 import companyBillingRouter from './routes/companyBilling.ts'
 import publicBookingRouter from './routes/public.ts'
+import emailPreferencesRouter from './routes/emailPreferences.ts'
 import publicBillingRouter from './routes/publicBilling.ts'
 import publicPromotionsRouter from './routes/publicPromotions.ts'
 import publicDiscoveryRouter from './routes/publicDiscovery.ts'
@@ -153,6 +154,7 @@ export function createApp() {
   app.use('/api/public/billing', publicBillingRouter)
   app.use('/api/public/events', appEventsRouter)
   app.use('/api/public/booking', publicBookingRouter)
+  app.use('/api/public/email-preferences', emailPreferencesRouter)
   app.use('/api/public/promotions', publicPromotionsRouter)
   app.use('/api/public/discovery', publicNowRouter)
   app.use('/api/public/discovery', publicDiscoveryRouter)

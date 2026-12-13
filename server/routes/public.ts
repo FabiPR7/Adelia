@@ -3,6 +3,7 @@ import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.t
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { randomUUID } from 'node:crypto'
 import { isValidClientEmail } from '../email/config.ts'
+import { recordMarketingOptOut } from '../email/marketingOptOut.ts'
 import { adminAuth, adminDb } from '../firebase-admin.ts'
 import {
   assertReservationSlotValid,
@@ -1071,6 +1072,12 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
       reservationData.promotionVisitStatus = promotionVisitStatus
     }
 
+    // «No quiero recibir ofertas» al reservar (ley de comercio electrónico, art. 21):
+    // este correo sale sin ofertas y la baja vale para los siguientes.
+    if (req.body?.marketingOptOut === true) {
+      reservationData.marketingOptOut = true
+    }
+
     // Origen: cliente con cuenta o invitado (para el filtro de confianza de premios).
     reservationData.source = customer ? 'customer' : 'guest'
     if (customer) {
@@ -1208,6 +1215,11 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
       message: 'Hemos recibido tu reserva.',
       ...(consumedInventory ? { inventory: consumedInventory } : {}),
     })
+
+    if (req.body?.marketingOptOut === true && email) {
+      void recordMarketingOptOut(email, 'booking_form')
+        .catch((optOutError) => console.error('Booking marketing opt-out error:', optOutError))
+    }
 
     if (customer) {
       try {

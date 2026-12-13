@@ -111,6 +111,7 @@ function PublicBookingPage() {
   const [isBootLoading, setIsBootLoading] = useState(true)
   const [isAvailabilityLoading, setIsAvailabilityLoading] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [marketingOptOut, setMarketingOptOut] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [calendarOpen, setCalendarOpen] = useState(false)
 
@@ -713,6 +714,7 @@ function PublicBookingPage() {
           ? { useExtraPax: true }
           : {}),
         ...(isLoggedCustomer && inviteeIds.length > 0 ? { inviteeUids: inviteeIds } : {}),
+        ...(marketingOptOut ? { marketingOptOut: true } : {}),
       })
 
       if (isLoggedCustomer) {
@@ -1257,9 +1259,20 @@ function PublicBookingPage() {
                       />
                     ) : null}
 
+                    <label className={styles.optOutRow}>
+                      <input
+                        type="checkbox"
+                        checked={marketingOptOut}
+                        onChange={(event) => setMarketingOptOut(event.target.checked)}
+                      />
+                      <span>No quiero recibir ofertas de los locales en mis correos de reserva</span>
+                    </label>
+
                     <p className={styles.hint}>
-                      Tus datos llegan a {company.name} y a Adelia para gestionar esta reserva. Si tienes
-                      alergias, avisa directamente al local. Puedes ejercer tus derechos como se explica en la{' '}
+                      Responsables: {company.name} y Adelia, para gestionar esta reserva y avisarte de ella. Solo
+                      los ven el local y los proveedores que nos ayudan con el servicio; no se venden. Si tienes
+                      alergias, avisa directamente al local. Puedes acceder a tus datos, corregirlos o borrarlos como
+                      se explica en la{' '}
                       <a href="/legal/privacidad" target="_blank" rel="noreferrer">política de privacidad</a>.
                       Al reservar aceptas los{' '}
                       <a href="/legal/terminos" target="_blank" rel="noreferrer">términos de uso</a>.

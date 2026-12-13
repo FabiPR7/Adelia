@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import PublicLegalPage from './pages/PublicLegalPage'
+import DeleteAccountPage from './pages/DeleteAccountPage'
 import PublicDiscoveryPage from './pages/PublicDiscoveryPage'
 import CompanyLandingPage from './pages/CompanyLandingPage'
 import CompanyPlansPage from './pages/CompanyPlansPage'
@@ -197,6 +198,7 @@ function App() {
         path="/legal/:doc"
         element={<PublicLegalPage />}
       />
+      <Route path="/eliminar-cuenta" element={<DeleteAccountPage />} />
       <Route
         path="/reservar/:slug/restaurante"
         element={<Navigate to=".." replace relative="path" />}

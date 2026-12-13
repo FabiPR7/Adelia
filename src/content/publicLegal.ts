@@ -13,7 +13,7 @@ export interface PublicLegalDocument {
 }
 
 export const LEGAL_CONTACT_EMAIL = 'contacto@adeliareservas.com'
-export const LEGAL_UPDATED_LABEL = '21 de noviembre de 2026'
+export const LEGAL_UPDATED_LABEL = '13 de diciembre de 2026'
 /** Versión estable que se guarda en el perfil al aceptar legales en el registro. */
 export const LEGAL_ACCEPTANCE_VERSION = '2026-11-07'
 export const LEGAL_SITE_URL = 'https://adeliareservas.com'
@@ -131,19 +131,22 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
           `El responsable del tratamiento de los datos tratados a través de la plataforma Adelia (sitio web y aplicación para comensales y, en lo que respecta a la cuenta de plataforma, también el panel de restaurantes) es ${LEGAL_ENTITY.legalName} (NIF ${LEGAL_ENTITY.nif}). Domicilio: ${LEGAL_ENTITY.addressLine}, ${LEGAL_ENTITY.postalCode} ${LEGAL_ENTITY.city}, ${LEGAL_ENTITY.country}. Sitio: ${LEGAL_SITE_URL}. Contacto de privacidad y ejercicio de derechos: ${LEGAL_CONTACT_EMAIL}.`,
           'Cuando realizas una reserva en un restaurante concreto, ese establecimiento actúa como responsable autónomo (o, según el caso, corresponsable) del tratamiento necesario para gestionar la reserva y la atención en el local: nombre, contacto, número de comensales, fecha y hora, mesa, comentarios, estado de la reserva y, si procede, fianza. Adelia actúa como encargado del tratamiento o como medio técnico que permite al restaurante recibir y gestionar esos datos. El restaurante debe informarte también conforme a su propia política o cartelería cuando así lo exija la normativa.',
           'Si eres restaurante y usas el panel, tratamos los datos de tu negocio para prestarte el servicio contratado (ficha, carta, mesas, reservas, clientes del local, reseñas e informes). Eres responsable frente a tus comensales de cómo usas esos datos en tu actividad de hostelería.',
+          `Delegado de protección de datos: por el tamaño y la actividad de Adelia no estamos obligados a nombrarlo (art. 37 RGPD y art. 34 LOPDGDD). Cualquier consulta de privacidad la atiende directamente el responsable en ${LEGAL_CONTACT_EMAIL}.`,
         ],
       },
       {
         heading: '2. Ámbito de esta política',
         paragraphs: [
           'Esta política se aplica al uso de Adelia como comensal, tanto en la web como en la aplicación móvil (registro, inicio de sesión, exploración de restaurantes, reservas online, promociones, reseñas, Compite / gamificación, amigos y retos, notificaciones in-app y preferencias) y, en lo pertinente, a visitantes que reservan sin cuenta o navegan el sitio público.',
+          'También se aplica a los responsables de restaurantes que usan el panel (apartado 14) y a los locales que aparecen en Adelia sin haberse dado de alta (apartado 3, «Fichas de locales sin reclamar»).',
           'No cubre sitios web o apps de terceros a los que puedas enlazar desde Adelia (por ejemplo, Google Maps para abrir direcciones), ni el tratamiento exclusivo que haga un restaurante fuera de nuestra plataforma.',
         ],
       },
       {
         heading: '3. Datos que recogemos',
         paragraphs: [
-          'Cuenta de comensal: nombre para mostrar, correo electrónico, número de teléfono, contraseña (gestionada de forma cifrada por Firebase Authentication; Adelia no almacena la contraseña en claro), foto de perfil si la subes o la que aporte Google si inicias sesión con Google, proveedor de autenticación (email/contraseña, Google o Apple), estado de verificación del correo, ciudad/municipio/país/código postal de referencia, coordenadas aproximadas de tu zona («casa») si las facilitas en el onboarding, preferencias alimentarias o de cocina (gustos de exploración, no historial clínico de alergias), restaurantes favoritos, flags de onboarding y del tutorial de producto, y datos de Compite descritos más abajo.',
+          'Cuenta de comensal: nombre para mostrar, correo electrónico, número de teléfono, contraseña (gestionada de forma cifrada por Firebase Authentication; Adelia no almacena la contraseña en claro), foto de perfil si la subes o la que aporte Google si inicias sesión con Google, proveedor de autenticación (email/contraseña, Google o Apple), estado de verificación del correo, ciudad/municipio/país/código postal de referencia, coordenadas aproximadas de tu zona («casa») si las facilitas en el onboarding, preferencias alimentarias o de cocina (gustos de exploración, no historial clínico de alergias), restaurantes favoritos, flags de onboarding y del tutorial de producto, y datos de Compite descritos más abajo. Si verificas tu teléfono, Firebase Authentication (Google) te envía un código por SMS y guardamos que está verificado.',
+          'Cumpleaños (opcional): si lo indicas en tu perfil, guardamos solo el día y el mes (no el año) para felicitarte con un aviso dentro de Adelia ese día. No lo ve nadie más, no se comparte con los restaurantes y puedes borrarlo cuando quieras desde tu perfil.',
           'Inicio de sesión con Google: si eliges Google, recibimos de Google el identificador de cuenta, el email, el nombre y, en su caso, la foto de perfil, en la medida en que Google nos los facilite y tú lo autorices en el flujo de OAuth.',
           'Inicio de sesión con Apple (en la app para iPhone y iPad): si eliges Apple, recibimos de Apple un identificador de cuenta y, según lo que decidas compartir, tu nombre y tu email o una dirección de correo de retransmisión privada que Apple genera para ti.',
           'Reserva (con o sin cuenta): nombre, email y/o teléfono, número de comensales (pax), fecha y franja horaria, mesa o preferencias de mesa, comentarios o notas, estado de la reserva (pendiente, confirmada, cancelada, etc.), identificador de usuario si estás logueado, y datos de promoción asociada si reservas con una promo (por ejemplo, gasto mínimo o visitas). Si tienes una cuenta con el mismo correo verificado, en «Mis reservas» verás también las reservas hechas con ese correo sin haber entrado.',
@@ -153,14 +156,20 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
           'Compite (gamificación): experiencia (XP), nivel, Adelinas, misiones completadas (semanales, mensuales e históricas), inventario de cartas/ítems virtuales, claves de recompensas ya otorgadas, créditos de visita por restaurante, penalizaciones o avisos por cancelaciones, y estado de celebraciones o tutoriales de recompensa. Son recompensas virtuales sin valor de dinero de curso legal.',
           'Social (amigos y retos): solicitudes y amistades (nombre y foto visibles a tus amigos, y los restaurantes donde has estado, que puedes ocultarles en tu perfil), invitaciones a reservas y retos asociados a una reserva, en la medida en que uses esas funciones. Otros clientes pueden encontrarte por tu nombre para enviarte una solicitud.',
           'Reportes y bloqueos: si reportas una reseña o a un usuario guardamos el motivo, lo que escribas y quién lo envía, para revisarlo (la persona reportada no sabe quién ha sido). Si bloqueas a alguien guardamos ese bloqueo mientras exista; solo lo usamos para que no podáis interactuar y no se lo enseñamos a nadie.',
-          '**Ranking de Compite**: tu nombre, foto, ciudad y XP son visibles para otros clientes con cuenta. Si no quieres aparecer, puedes usar un nombre distinto al real y no subir foto, o darte de baja.',
+          '**Ranking de Compite**: tu nombre, foto, ciudad y XP son visibles para otros clientes con cuenta. Si no quieres aparecer, desactiva «Salir en los rankings» en tu perfil: entonces solo te verán tus amigos. También puedes usar un nombre que no sea el real y no subir foto.',
           'Notificaciones in-app: avisos sobre reservas, promos u otros eventos del servicio, guardados en tu cuenta. Los emails transaccionales (confirmación, cancelación, verificación de email, restablecimiento de contraseña, recordatorios) se envían a la dirección que nos facilitas.',
+          'Bajas de publicidad: si marcas «No quiero recibir ofertas» al reservar o te das de baja desde un correo, guardamos esa decisión asociada a un resumen cifrado (hash) de tu correo, no al correo en claro, para no volver a incluir ofertas en tus correos de reserva.',
+          'Mensajes a soporte: si nos escribes desde la web o la app, guardamos tu mensaje, tu nombre y tu correo para contestarte.',
           'CRM del restaurante: al reservar, el local puede conservar en su historial de clientes de Adelia tu nombre, email, teléfono y contadores de visitas asociados a esa relación comercial con el establecimiento.',
-          'Datos técnicos y de seguridad: dirección IP, identificadores de sesión, tipo de dispositivo o navegador en la medida técnica habitual, intentos de acceso fallidos, eventos de seguridad, límites de uso (rate limiting) y, cuando está activo, resultados de reCAPTCHA para proteger el registro u otros formularios frente a abusos.',
-          'Analítica (solo si aceptas cookies analíticas): Firebase Analytics y eventos first-party de uso (por ejemplo, ver ficha de restaurante, abrir carta, entrar en promociones, reclamar una promo, añadir favorito o iniciar reserva), asociados a tu cuenta o a un identificador aleatorio del navegador (`adelia_anon_id`). Los eventos individuales se conservan del orden de ~120 días; los restaurantes ven informes agregados, no tu identidad personal detrás de cada clic.',
+          'Datos técnicos y de seguridad: dirección IP, identificadores de sesión, tipo de dispositivo o navegador en la medida técnica habitual, intentos de acceso fallidos, eventos de seguridad, límites de uso (rate limiting) y, cuando está activo, resultados de reCAPTCHA para proteger el registro u otros formularios frente a abusos. Si la web o la app fallan, se envía un informe técnico del error (mensaje, pantalla y tipo de navegador), sin datos de tu cuenta.',
+          'Contadores anónimos para los restaurantes (web y app, sin cookies): cuando abres la ficha, la carta o una promoción de un local, guardas un favorito, escaneas su QR o reservas, sumamos 1 a los contadores de ese local. No se guarda quién fue. Para no contar dos veces la misma visita usamos durante 2 días un resumen cifrado (hash) e irreversible de tu IP y tu navegador, que después se borra.',
+          'Analítica (solo si aceptas cookies analíticas en la web): Firebase Analytics y eventos de uso (por ejemplo, ver ficha de restaurante, abrir carta, entrar en promociones, reclamar una promo, añadir favorito o iniciar reserva), asociados a tu cuenta o a un identificador aleatorio del navegador (`adelia_anon_id`). Los eventos individuales se borran a los 120 días; los restaurantes ven informes agregados, nunca quién hizo cada clic.',
           'Ubicación: (a) si activas «cerca de mí» o el mapa, el navegador o la app (con el permiso de ubicación de tu móvil, solo mientras la usas) pueden facilitar coordenadas temporales para ordenar locales cercanos; esa posición se usa en el momento y no la guardamos ni la seguimos en segundo plano; (b) en el onboarding puedes guardar una zona o coordenadas de referencia en tu perfil. Puedes retirar el permiso en cualquier momento desde los ajustes de tu dispositivo. No usamos tu ubicación para publicidad de terceros ni para vender perfiles.',
+          'Mapas: en la web los mapas se cargan desde MapTiler, OpenStreetMap y OpenFreeMap. En la app de Android los mapas son de Google Maps y en la de iPhone de Apple Maps: al verlos, tu móvil se conecta con Google o Apple, que reciben datos técnicos (IP, dispositivo) y, si has dado permiso de ubicación y la muestras en el mapa, tu posición, según sus propias políticas.',
+          'Actualizaciones de la app: la app comprueba si hay una versión nueva en los servidores de Expo (EAS Update), que reciben datos técnicos como la IP y el modelo de móvil para servir la actualización.',
           'Fotos (app móvil): si eliges una foto de perfil o de reseña, la app pide permiso para acceder a tu biblioteca de fotos únicamente para que selecciones esa imagen; solo se sube la que elijas (a Cloudinary, como se indica más abajo). No accedemos al resto de tu galería.',
-          'Almacenamiento local del navegador o de la app (además de cookies): preferencias de cookies, favoritos previos al login, estados de UI de promociones, marcas del tutorial de producto, recibos de celebraciones de Compite y datos de sesión de Firebase Authentication. La app móvil no incluye herramientas de analítica ni publicidad de terceros. Detalle en la Política de cookies.',
+          'Almacenamiento local del navegador o de la app (además de cookies): preferencias de cookies, favoritos previos al login, estados de UI de promociones, marcas del tutorial de producto, recibos de celebraciones de Compite y datos de sesión de Firebase Authentication. La app móvil no incluye herramientas de analítica ni publicidad de terceros, ni te sigue entre apps. Detalle en la Política de cookies.',
+          'Fichas de locales sin reclamar: para que puedas descubrir sitios, Adelia muestra fichas de bares y restaurantes que aún no se han dado de alta, con los datos que el propio local hace públicos y que recoge OpenStreetMap (nombre, dirección, horario, teléfono y web del negocio), bajo su licencia abierta ODbL. No se puede reservar, opinar ni canjear nada en ellas. Si el negocio está a nombre de una persona, esos datos pueden ser personales: los tratamos por interés legítimo (art. 6.1.f RGPD) en ofrecer un buscador completo, y el titular puede reclamar la ficha gratis o pedir que la quitemos en cualquier momento con el enlace de la propia ficha o escribiendo a ' + LEGAL_CONTACT_EMAIL + '; la retiramos sin coste.',
           'No pedimos categorías especiales del art. 9 RGPD (salud, ideología, etc.), y las preferencias de cocina son gustos de descubrimiento. **No escribas alergias ni otros datos de salud** en reseñas o notas de reserva: comunícalas directamente al restaurante.',
         ],
       },
@@ -172,6 +181,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
           'Los generan el uso del servicio (estado de reservas, progreso en Compite, eventos técnicos).',
           'Los generan el restaurante al gestionar tu reserva o verificar un consumo o asistencia cuando aplica.',
           'Los aportan proveedores de pago (Stripe) respecto al resultado de la fianza, sin darnos el PAN completo.',
+          'Los datos de las fichas de locales sin reclamar proceden de OpenStreetMap (© colaboradores de OpenStreetMap, licencia ODbL), que recoge información pública de los negocios.',
         ],
       },
       {
@@ -182,8 +192,12 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
           'Mostrar y reclamar promociones, Compite (misiones, niveles, inventario), amigos, retos e invitaciones: art. 6.1.b.',
           'Publicar y moderar reseñas asociadas a visitas: art. 6.1.b e interés legítimo en la integridad del servicio (art. 6.1.f), ponderado con tus derechos.',
           'Procesar fianzas o depósitos a través de Stripe Connect hacia la cuenta del restaurante: art. 6.1.b y, en lo aplicable, obligaciones legales y prevención del fraude (arts. 6.1.c y 6.1.f).',
-          `Enviar emails y notificaciones in-app relacionados con el servicio (confirmaciones, cancelaciones, verificación, reset de contraseña, recordatorios de reserva): art. 6.1.b. Adelia no envía newsletter ni publicidad propia a comensales. Algunos correos de reserva pueden incluir un bloque señalado como publicidad del propio restaurante, por tu relación previa con él (art. 21.2 LSSI); puedes oponerte gratis en ${LEGAL_CONTACT_EMAIL}.`,
-          'Mostrar tu nombre, foto, ciudad y XP en el ranking y permitir que te encuentren tus amigos: art. 6.1.b, porque forma parte de Compite. Publicar tus reseñas: art. 6.1.b.',
+          `Enviar emails y notificaciones in-app relacionados con el servicio (confirmaciones, cancelaciones, verificación, reset de contraseña, recordatorios de reserva): art. 6.1.b. Adelia no envía newsletter ni publicidad propia a comensales.`,
+          'Ofertas del restaurante en los correos de tu reserva: algunos correos de reserva pueden incluir un bloque señalado como «Publicidad» con una oferta del propio local en el que has reservado, por tu relación previa con él (art. 21.2 LSSI). Puedes negarte gratis al reservar (casilla «No quiero recibir ofertas»), con el enlace «Darte de baja» de cada correo o escribiéndonos; desde ese momento tus correos de reserva salen sin ofertas de ningún local.',
+          'Felicitarte por tu cumpleaños y mostrar tus preferencias de privacidad (ranking, visitas que ven tus amigos): tu consentimiento al rellenarlo o activarlo (art. 6.1.a), que retiras borrando el dato o cambiando la opción en tu perfil.',
+          'Mostrar tu nombre, foto, ciudad y XP en el ranking y permitir que te encuentren tus amigos: art. 6.1.b, porque forma parte de Compite (puedes salir del ranking en tu perfil). Publicar tus reseñas: art. 6.1.b.',
+          'Contadores anónimos de visitas a fichas, cartas y promociones para los informes de cada restaurante: interés legítimo (art. 6.1.f) en medir la audiencia del servicio, sin cookies ni identificar a nadie.',
+          'Mostrar fichas de locales sin reclamar con datos públicos de OpenStreetMap: interés legítimo (art. 6.1.f), con derecho a oponerte y pedir que se retiren.',
           'Seguridad, prevención de abusos, bloqueo de cuentas fraudulentas, rate limiting y registros de acceso: interés legítimo (art. 6.1.f).',
           'Cookies no esenciales, Firebase Analytics y eventos first-party de producto: tu consentimiento (art. 6.1.a), que puedes retirar en cualquier momento desde el banner o la Política de cookies.',
           'Cumplir obligaciones legales, atender reclamaciones de consumidores o requerimientos de autoridad competente: art. 6.1.c.',
@@ -199,7 +213,8 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
           'Stripe (Stripe Payments Europe / entidades del grupo Stripe): procesamiento de fianzas y pagos de comensales hacia la cuenta Connect del restaurante, y cobro de la suscripción del restaurante a Adelia (planes Sala/Local, mensual, anual o pago único): trata el email y los datos de facturación, los identificadores de cliente y suscripción y el estado del cobro. Adelia no almacena el número completo de tarjeta. Stripe actúa conforme a su propia política y a su condición de proveedor de servicios de pago.',
           'Resend (u otro proveedor equivalente de correo transaccional): envío de emails del servicio (desde dominios como adeliareservas.com).',
           'Cloudinary: alojamiento y entrega (CDN) de imágenes y vídeos que subes (foto de perfil, media de reseñas). Guardamos la URL del recurso; el archivo lo aloja Cloudinary.',
-          'MapTiler y/o OpenStreetMap (teselas de mapa) y servicios de geocodificación / autocompletado de ciudades (por ejemplo Photon/Komoot u equivalentes en servidor): para mostrar mapas y ayudarte a indicar zona o dirección. El uso concreto depende de la configuración del entorno.',
+          'Mapas y búsqueda de ciudades: MapTiler, OpenStreetMap y OpenFreeMap (mapas de la web), Google Maps (mapas de la app en Android) y Apple Maps (en iPhone). Para sugerirte ciudades o direcciones, nuestro servidor consulta Open-Meteo y Photon (Komoot) solo con el texto que escribes, sin enviar tus datos de cuenta.',
+          'Expo (EAS Update): entrega de actualizaciones de la app móvil.',
           'Google (reCAPTCHA): cuando está activado, para distinguir humanos de bots en registro u otros formularios. Puede implicar tratamiento por Google según su política de reCAPTCHA.',
           'Proveedores de infraestructura y seguridad estrictamente necesarios para operar (por ejemplo, logs de red o límites de abuso), siempre bajo contrato o medidas equivalentes cuando traten datos personales.',
           'Autoridades públicas cuando exista obligación legal o requerimiento válido.',
@@ -209,7 +224,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
       {
         heading: '7. Transferencias internacionales',
         paragraphs: [
-          `Varios encargados (Google/Firebase, Stripe, Cloudinary, Resend, etc.) pueden tratar datos en o desde países fuera del Espacio Económico Europeo. Cuando ello ocurre, se basan en una decisión de adecuación de la Comisión Europea, en cláusulas contractuales tipo u otras garantías del capítulo V del RGPD. Puedes solicitar más información escribiendo a ${LEGAL_CONTACT_EMAIL}.`,
+          `Varios encargados (Google/Firebase, Stripe, Cloudinary, Resend, etc.) pueden tratar datos en o desde países fuera del Espacio Económico Europeo. Cuando ello ocurre, se basan en una decisión de adecuación de la Comisión Europea (incluido el Marco de Privacidad de Datos UE-EE. UU. para las empresas adheridas), en cláusulas contractuales tipo u otras garantías del capítulo V del RGPD. Puedes solicitar más información escribiendo a ${LEGAL_CONTACT_EMAIL}.`,
         ],
       },
       {
@@ -221,6 +236,12 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
           'Datos de Compite e inventario: mientras la cuenta exista o hasta la baja / anonimización.',
           'Eventos de analítica first-party: 120 días a nivel de evento individual; agregados pueden conservarse más tiempo sin identificación directa.',
           'Tokens de restablecimiento de contraseña: 1 hora.',
+          'Resumen cifrado para no contar dos veces una visita: 2 días.',
+          'Bajas de publicidad: mientras sigan vigentes, para poder respetarlas; si vuelves a aceptar ofertas, se borran.',
+          'Cumpleaños y preferencias: hasta que los cambies o borres tu cuenta.',
+          'Fichas de locales sin reclamar: hasta que el local la reclame (se sustituye por la suya) o pida que la quitemos.',
+          'Datos de facturación de los planes de restaurantes: 6 años, por obligación mercantil y fiscal.',
+          'Copias de seguridad: hacemos una copia diaria de la base de datos que se borra sola a los 14 días, así que lo que se elimina desaparece también de las copias en ese plazo.',
           'Registros de seguridad e intentos de acceso: el mínimo útil para investigar abusos (normalmente meses, salvo incidente que exija más).',
           'Emails: el proveedor de correo puede conservar logs técnicos el tiempo de su política; el contenido se envía para la finalidad transaccional.',
         ],
@@ -230,8 +251,9 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
         paragraphs: [
           'Puedes ejercer los derechos de acceso, rectificación, supresión («derecho al olvido»), oposición, limitación del tratamiento, portabilidad y a no ser objeto de decisiones automatizadas con efectos jurídicos, en los términos del RGPD.',
           'Puedes retirar en cualquier momento el consentimiento de cookies analíticas sin que ello afecte a la licitud del tratamiento previo.',
-          `Para ejercer derechos frente a Adelia como responsable de la plataforma, escribe a ${LEGAL_CONTACT_EMAIL} indicando el derecho que solicitas, un email de contacto y, si es preciso, datos que permitan verificar tu identidad. Responderemos en el plazo legal.`,
-          `Como comensal, también puedes eliminar tu cuenta tú mismo desde la app (Perfil → Ajustes de cuenta → «Eliminar cuenta») o desde la web (pestaña Perfil → «Eliminar cuenta»). Si no puedes entrar en tu cuenta, escribe a ${LEGAL_CONTACT_EMAIL} desde el correo de la cuenta y la eliminaremos. Eso borra o anonimiza los datos de cuenta, Compite, social y reseñas asociadas a tu identidad, y tu ficha de cliente en los restaurantes con los que quede relación. Las reservas y consumos históricos se anonimizan: el local conserva el hueco y los importes, sin tu nombre, email ni teléfono. Si tu correo está verificado, también se anonimizan las reservas hechas solo con ese correo.`,
+          `Para ejercer derechos frente a Adelia como responsable de la plataforma, escribe a ${LEGAL_CONTACT_EMAIL} indicando el derecho que solicitas, un email de contacto y, si es preciso, datos que permitan verificar tu identidad. Es gratis y te contestaremos en un mes como máximo (ampliable dos meses más en casos complejos, avisándote).`,
+          `Para dejar de recibir ofertas en tus correos de reserva no hace falta escribirnos: usa el enlace «Darte de baja» de cualquiera de esos correos.`,
+          `Como comensal, también puedes eliminar tu cuenta tú mismo desde la app (Perfil → Ajustes de cuenta → «Eliminar cuenta») o desde la web (pestaña Perfil → «Eliminar cuenta»). Si no puedes entrar en tu cuenta o no tienes la app, sigue los pasos de ${LEGAL_SITE_URL}/eliminar-cuenta o escribe a ${LEGAL_CONTACT_EMAIL} desde el correo de la cuenta y la eliminaremos. Eso borra o anonimiza los datos de cuenta, Compite, social y reseñas asociadas a tu identidad, y tu ficha de cliente en los restaurantes con los que quede relación. Las reservas y consumos históricos se anonimizan: el local conserva el hueco y los importes, sin tu nombre, email ni teléfono. Si tu correo está verificado, también se anonimizan las reservas hechas solo con ese correo.`,
           'La portabilidad (copia de tus datos de cuenta en formato estructurado) se atiende bajo solicitud al email de contacto.',
           'Si el tratamiento lo realiza el restaurante como responsable de una reserva concreta, puedes dirigirte también a ese establecimiento; te ayudaremos a redirigir la petición cuando sea razonable.',
           'Tienes derecho a presentar una reclamación ante la Agencia Española de Protección de Datos ([www.aepd.es](https://www.aepd.es)).',
@@ -240,9 +262,9 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
       {
         heading: '10. Seguridad',
         paragraphs: [
-          'Aplicamos medidas técnicas y organizativas razonables: autenticación gestionada por Firebase, comunicación HTTPS, reglas de acceso a base de datos, separación de roles (comensal / restaurante / administración), limitación de intentos de acceso y revisión de incidencias.',
+          'Aplicamos medidas técnicas y organizativas razonables: autenticación gestionada por Firebase, comunicación HTTPS, reglas de acceso a base de datos, separación de roles (comensal / restaurante / administración), doble verificación para la administración, limitación de intentos de acceso, copias de seguridad diarias en la Unión Europea y revisión de incidencias.',
           `Ningún sistema es 100 % seguro. Si detectas un acceso no autorizado a tu cuenta, cambia la contraseña y avísanos en ${LEGAL_CONTACT_EMAIL}.`,
-          'Si se produce una violación de seguridad que afecte a tus datos personales con alto riesgo, te informaremos sin dilación indebida conforme al art. 34 RGPD, además de notificar a la autoridad de control cuando proceda (art. 33).',
+          'Si se produce una violación de seguridad que afecte a tus datos personales con alto riesgo, te informaremos sin dilación indebida conforme al art. 34 RGPD, además de notificar a la Agencia Española de Protección de Datos en un máximo de 72 horas cuando proceda (art. 33). Documentamos cualquier incidente, aunque no haya que notificarlo.',
         ],
       },
       {
@@ -270,6 +292,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
       {
         heading: '14. Restaurantes (información adicional)',
         paragraphs: [
+          'Datos del responsable del restaurante: nombre, correo y teléfono de contacto, datos del negocio (nombre comercial, dirección, horarios, fotos, carta), y para los planes de pago los datos de facturación (razón social, NIF, dirección) y el estado de la suscripción, que gestiona Stripe. Los tratamos para prestarte el servicio contratado (art. 6.1.b), emitir facturas y cumplir obligaciones fiscales (art. 6.1.c) y proteger tu cuenta (art. 6.1.f). Te escribimos solo sobre tu cuenta, tu plan y el funcionamiento del servicio.',
           'Si usas el panel de restaurante, eres responsable de informar a tus comensales sobre tu tratamiento (en local, web o carta) y de usar Adelia solo para gestionar tu actividad de hostelería y reservas.',
           'No debes cargar bases de datos obtenidas sin base legal ni usar el historial de clientes para finalidades incompatibles (spam masivo, cesión ilícita, etc.).',
           'La relación entre Adelia y el restaurante sobre estos datos se rige por el contrato de encargo de tratamiento, publicado junto a estos documentos, que el restaurante acepta en el alta.',
@@ -446,6 +469,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
         heading: '5. Obligaciones del restaurante',
         paragraphs: [
           'Tener base legal para el tratamiento, informar a sus clientes, atender sus derechos y no usar los datos para fines incompatibles ni enviar publicidad sin base legal.',
+          'Las bajas de publicidad que pidan los comensales (al reservar o desde un correo) las aplica Adelia automáticamente en todos los correos de reserva. El restaurante debe respetarlas también si contacta con sus clientes por otros medios.',
         ],
       },
       {
@@ -484,12 +508,13 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
           '`_ga` y `_ga_*` (Google Analytics for Firebase, tercero): medir visitas y uso de pantallas. Duran hasta 2 años. Google puede tratar estos datos fuera del EEE, con las garantías de nuestra política de privacidad.',
           '`adelia_anon_id` (propia, almacenamiento local) y eventos de uso (ver ficha, carta, promociones, favoritos, inicio de reserva): mejorar Adelia y dar a cada restaurante informes agregados. Se asocian a tu cuenta si has entrado o a ese identificador aleatorio. Los eventos se borran a los 120 días.',
           'No las usamos para publicidad de terceros ni para crear perfiles publicitarios.',
+          'Aunque las rechaces, sumamos contadores anónimos de visitas a cada local (ver ficha, carta o promociones) sin guardar ninguna cookie ni identificador en tu navegador; se explica en la política de privacidad.',
         ],
       },
       {
         heading: '4. Otros servicios que intervienen',
         paragraphs: [
-          'Al mostrar imágenes y mapas, tu navegador conecta con Cloudinary, MapTiler u OpenStreetMap, que pueden registrar tu IP para servir el contenido.',
+          'Al mostrar imágenes y mapas, tu navegador conecta con Cloudinary, MapTiler, OpenStreetMap u OpenFreeMap, que pueden registrar tu IP para servir el contenido. No guardan cookies propias en Adelia.',
           'En el pago de una fianza intervienen Stripe y sus cookies necesarias, y también en la contratación de un plan, en su propio dominio.',
         ],
       },

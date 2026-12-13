@@ -32,6 +32,7 @@ import RestaurantPrestige from './RestaurantPrestige'
 import { useRestaurantBrowse } from './useRestaurantBrowse'
 import { ThemeHeroDecor, ThemeSceneCta, profileThemeVars } from './ProfileThemeDecor'
 import { themeForPrestige, useRestaurantPrestige } from '../../hooks/useRestaurantPrestige'
+import { LEGAL_CONTACT_EMAIL } from '../../content/publicLegal'
 import styles from './BookingRestaurantLanding.module.css'
 
 const MAX_TEASER_PROMOTIONS = 3
@@ -339,6 +340,12 @@ export default function BookingRestaurantLanding({
               <span>Datos públicos de © OpenStreetMap y foto ilustrativa. Todavía no se puede reservar ni hay promociones.</span>
             </div>
             <Link to={claimHref} className={styles.claimButton}>¿Es tu local? Reclámalo gratis</Link>
+            <a
+              className={styles.claimRemove}
+              href={`mailto:${LEGAL_CONTACT_EMAIL}?subject=${encodeURIComponent(`Quitar la ficha de ${company.name}`)}`}
+            >
+              ¿Prefieres que no salga en Adelia? Pide que la quitemos
+            </a>
           </div>
         </div>
       ) : (

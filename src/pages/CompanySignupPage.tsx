@@ -422,7 +422,8 @@ function CompanySignupPage() {
                   <a href="/legal/terminos" target="_blank" rel="noreferrer">términos de uso</a>, el{' '}
                   <a href="/legal/aviso-legal" target="_blank" rel="noreferrer">aviso legal</a> y el{' '}
                   <a href="/legal/encargo" target="_blank" rel="noreferrer">contrato de encargo de tratamiento</a>.
-                  He leído la <a href="/legal/privacidad" target="_blank" rel="noreferrer">política de privacidad</a>.
+                  He leído la <a href="/legal/privacidad" target="_blank" rel="noreferrer">política de privacidad</a>:
+                  Adelia usa mis datos para darme el servicio y facturarlo.
                 </span>
               </label>
               {error ? <p className={styles.error}>{error}</p> : null}

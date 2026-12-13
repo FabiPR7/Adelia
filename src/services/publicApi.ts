@@ -165,6 +165,8 @@ export interface PublicBookingPayload {
   useDepositPass?: boolean
   useExtraPax?: boolean
   inviteeUids?: string[]
+  /** «No quiero recibir ofertas» en los correos de reserva. */
+  marketingOptOut?: boolean
 }
 
 async function readPublicError(response: Response, fallback: string): Promise<string> {

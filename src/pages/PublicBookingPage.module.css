@@ -384,6 +384,26 @@
   color: var(--color-brown);
 }
 
+.formCard .optOutRow {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.formCard .optOutRow input {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--color-brown);
+}
+
 .hint,
 .loadingInline,
 .summary {
