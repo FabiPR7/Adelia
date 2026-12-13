@@ -994,6 +994,134 @@ router.post('/claim', async (req: Request, res: Response) => {
   }
 })
 
+/**
+ * Promo «Normal»: sin reserva ni condiciones. El cliente la canjea en el local con
+ * el código que le dice el personal. Como mucho una vez al día por cliente y promo
+ * (además de los límites de plazas y usos que ponga el local).
+ */
+router.post('/claim-standard', registerConsumptionRateLimit, async (req: Request, res: Response) => {
+  try {
+    const customer = await verifyCustomerUid(req)
+    const companyId = String(req.body?.companyId ?? '').trim()
+    const promotionId = String(req.body?.promotionId ?? '').trim()
+    const pin = normalizePromotionPinCode(String(req.body?.pin ?? ''))
+    if (!companyId || !promotionId) {
+      res.status(400).json({ error: 'Canje no válido.' })
+      return
+    }
+    if (pin.length !== 4) {
+      res.status(400).json({ error: 'El código PIN debe tener 4 dígitos.' })
+      return
+    }
+
+    const companyRef = adminDb.collection('companies').doc(companyId)
+    const promotionRef = companyRef.collection('promotions').doc(promotionId)
+    const [companySnap, promotionSnap] = await Promise.all([companyRef.get(), promotionRef.get()])
+    const promotion = promotionSnap.data()
+    if (!companySnap.exists || !promotionSnap.exists || promotion?.active !== true || promotion?.type !== 'standard') {
+      res.status(404).json({ error: 'Promoción no encontrada.' })
+      return
+    }
+    const company = companySnap.data()!
+    if (isShowcaseCompany(company)) {
+      res.status(403).json({ error: SHOWCASE_BLOCKED })
+      return
+    }
+    if (company.ownerUid === customer.uid) {
+      res.status(403).json({ error: 'No puedes canjear premios de tu propio restaurante.' })
+      return
+    }
+
+    if (!(await takePromotionPinAttempt(customer.uid, companyId))) {
+      res.status(429).json({ error: PIN_ATTEMPTS_MESSAGE })
+      return
+    }
+    if (await isPromotionPinLocked(companyRef)) {
+      res.status(429).json({ error: PIN_LOCKED_MESSAGE })
+      return
+    }
+    const currentPin = await resolveCompanyPromotionPin(companyRef, company)
+    if (currentPin !== pin) {
+      await recordWrongPromotionPin(companyRef)
+      res.status(403).json({ error: 'Código PIN incorrecto. Pídeselo de nuevo al empleado.' })
+      return
+    }
+
+    const today = new Date().toISOString().slice(0, 10)
+    const claimId = `standard-${customer.uid}-${promotionId}-${today}`
+    const claim = {
+      promotionId,
+      companyId,
+      companyName: String(company.name ?? 'Restaurante'),
+      companySlug: String(company.slug ?? ''),
+      title: String(promotion.title ?? ''),
+      prizeLabel: String(promotion.offerHighlight ?? promotion.title ?? 'Promoción'),
+      claimedAt: new Date().toISOString(),
+      description: String(promotion.description ?? ''),
+      detail: 'Siempre disponible',
+      photoUrl: String(promotion.photoUrl ?? ''),
+      companyPhotoUrl: String(company.logoUrl ?? ''),
+      promotionType: 'standard' as const,
+    }
+
+    const claimed = await adminDb.runTransaction(async (transaction) => {
+      const [current, freshPromotionSnap, existingClaim] = await Promise.all([
+        readCurrentGamification(transaction, customer.uid),
+        transaction.get(promotionRef),
+        transaction.get(promotionClaimRef(claimId)),
+      ])
+      assertCustomerCanUsePromos(current)
+      if (existingClaim.exists) {
+        throw new ClaimError(409, 'Ya has usado esta promoción hoy. Vuelve otro día.')
+      }
+      const freshPromotion = freshPromotionSnap.data() ?? {}
+      const maxRedemptions = typeof freshPromotion.maxRedemptions === 'number' ? freshPromotion.maxRedemptions : null
+      const currentRedemptions = typeof freshPromotion.currentRedemptions === 'number' ? freshPromotion.currentRedemptions : 0
+      if (maxRedemptions != null && maxRedemptions > 0 && currentRedemptions >= maxRedemptions) {
+        throw new ClaimError(409, 'Esta promoción ya no tiene plazas.')
+      }
+      const claimLimit = readMaxClaimsPerCustomer(freshPromotion)
+      if (claimLimit != null && countClaimsForPromotion(current.claimedPromotions, promotionId) >= claimLimit) {
+        throw new ClaimError(409, customerLimitMessage(claimLimit))
+      }
+      const wrote = await writeClaimInTransaction(
+        transaction,
+        customer.uid,
+        claimId,
+        claim,
+        appendClaimToState(current, claim),
+      )
+      if (wrote) {
+        transaction.update(promotionRef, { currentRedemptions: FieldValue.increment(1) })
+      }
+      return wrote
+    })
+
+    if (claimed) {
+      await notifyPromotionClaimed(
+        customer.uid,
+        promotionId,
+        companyId,
+        String(promotion.title ?? 'tu premio'),
+        undefined,
+        claimId,
+      ).catch(() => undefined)
+    }
+
+    res.json({ success: true })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'No se pudo registrar el canje.'
+    const status = error instanceof ClaimError
+      ? error.status
+      : message.includes('cliente')
+        ? 401
+        : message === PROMO_LOCK_CLAIM_MESSAGE
+          ? 403
+          : 500
+    res.status(status).json({ error: message })
+  }
+})
+
 router.post('/inventory/apply-token', async (req: Request, res: Response) => {
   try {
     const customer = await verifyCustomerUid(req)

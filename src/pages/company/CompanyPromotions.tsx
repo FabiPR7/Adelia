@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
 import {
   Check,
   Download,
@@ -24,7 +24,9 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import { PROMOTION_TYPE_ORDER, PROMOTION_TYPE_STYLE } from '../../utils/promotionTypeStyle'
 import { takeNewPromotionFormRequest } from './promotionFormRequest'
 import ImageUploader from '../../components/ImageUploader'
 import PromotionPhotoCollage from '../../components/promotions/PromotionPhotoCollage'
@@ -34,6 +36,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useCompanyDemo } from '../../context/CompanyDemoContext'
 import { getCompanyPlan, parseCompanyPlanId } from '../../data/companyPlans'
 import {
+  planAllowsPromotions,
   planAllowsPromotionType,
   planMaxPromosOfType,
   planRequiredForPromoCount,
@@ -95,7 +98,7 @@ interface CompanyPromotionsProps {
   companyId: string
 }
 
-const PROMOTION_TYPES: PromotionType[] = ['reservation_ladder', 'time_limited', 'attendance']
+const PROMOTION_TYPES: PromotionType[] = PROMOTION_TYPE_ORDER
 const PROMOTION_OFFER_KINDS = Object.keys(PROMOTION_OFFER_KIND_LABELS) as PromotionOfferKind[]
 const PIN_ROTATIONS: PromotionPinRotation[] = ['daily', 'weekly', 'monthly', 'manual']
 
@@ -188,6 +191,11 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused' | 'soldout'>('all')
+  // Una sola lista: «Todas» o un tipo concreto (cada tipo con su color).
+  const [typeFilter, setTypeFilter] = useState<'all' | PromotionType>('all')
+  const [typePickerOpen, setTypePickerOpen] = useState(false)
+  const [pickerError, setPickerError] = useState<string | null>(null)
+  const [pinOpen, setPinOpen] = useState(false)
   // Cómo estaba el formulario al abrirlo: si cambió, se pregunta antes de cerrar sin guardar.
   const [formSnapshot, setFormSnapshot] = useState('')
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -372,32 +380,48 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
 
   const filteredPromotions = useMemo(
     () => promotions
-      .filter((promotion) => promotion.type === selectedType)
+      .filter((promotion) => typeFilter === 'all' || promotion.type === typeFilter)
       .sort((left, right) => {
-        if (selectedType === 'reservation_ladder') {
+        // Primero las activas; luego por tipo; las de visitas, de menos a más visitas.
+        if (left.active !== right.active) return left.active ? -1 : 1
+        const byType = PROMOTION_TYPES.indexOf(left.type) - PROMOTION_TYPES.indexOf(right.type)
+        if (byType !== 0) return byType
+        if (left.type === 'reservation_ladder') {
           return (left.requiredReservations ?? 0) - (right.requiredReservations ?? 0)
         }
         return right.updatedAt.getTime() - left.updatedAt.getTime()
       }),
-    [promotions, selectedType],
+    [promotions, typeFilter],
   )
 
   const selectedTypeCount = promotions.filter((promotion) => promotion.type === selectedType).length
   const selectedTypeMax = planMaxPromosOfType(planId, selectedType)
   const selectedTypeAllowed = planAllowsPromotionType(planId, selectedType)
   const canCreatePromo = selectedTypeAllowed && (selectedTypeMax == null || selectedTypeCount < selectedTypeMax)
-  const nextPromoPlanId = planRequiredForPromoCount(selectedType, selectedTypeCount + 1)
 
-  const promoCapMessage = () => {
-    const typeLabel = PROMOTION_TYPE_LABELS[selectedType].toLowerCase()
+  const promoCapMessage = (type: PromotionType = selectedType) => {
+    const typeLabel = PROMOTION_TYPE_LABELS[type].toLowerCase()
     const planName = getCompanyPlan(planId).name
-    if (selectedTypeMax == null) {
+    const typeMax = planMaxPromosOfType(planId, type)
+    const typeCount = promotions.filter((promotion) => promotion.type === type).length
+    const nextPlan = planRequiredForPromoCount(type, typeCount + 1)
+    if (typeMax == null) {
       return `No puedes crear más promociones de ${typeLabel}.`
     }
-    if (nextPromoPlanId === planId || planMaxPromosOfType(nextPromoPlanId, selectedType) === selectedTypeMax) {
-      return `En ${planName} el máximo es ${selectedTypeMax} promociones de ${typeLabel}.`
+    if (nextPlan === planId || planMaxPromosOfType(nextPlan, type) === typeMax) {
+      return `En ${planName} el máximo es ${typeMax} promociones de ${typeLabel}.`
     }
-    return `En ${planName} puedes tener ${selectedTypeMax} promociones de ${typeLabel}. Pasa a ${requiredPlanName(promotionTypeCapability(selectedType), nextPromoPlanId)} para crear más.`
+    return `En ${planName} puedes tener ${typeMax} promociones de ${typeLabel}. Pasa a ${requiredPlanName(promotionTypeCapability(type), nextPlan)} para crear más.`
+  }
+
+  /** ¿Se puede crear una más de este tipo con el plan? null = sí; si no, el motivo. */
+  const createBlockedReason = (type: PromotionType): string | null => {
+    if (!planAllowsPromotionType(planId, type)) {
+      return `Este tipo de promoción está en el plan ${requiredPlanName(promotionTypeCapability(type))}.`
+    }
+    const typeMax = planMaxPromosOfType(planId, type)
+    const typeCount = promotions.filter((promotion) => promotion.type === type).length
+    return typeMax != null && typeCount >= typeMax ? promoCapMessage(type) : null
   }
 
   useEffect(() => {
@@ -412,36 +436,12 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     }
   }, [planId, selectedType, selectedTypeAllowed])
 
-  const startCreate = () => {
-    if (!selectedTypeAllowed) {
-      setFormError(`Este tipo de promoción está en el plan ${requiredPlanName(promotionTypeCapability(selectedType))}.`)
-      return
-    }
-
-    if (!canCreatePromo) {
-      setFormError(promoCapMessage())
-      return
-    }
-
-    setEditingId(null)
-    const fresh = defaultPromotionInput(selectedType)
-    setForm(fresh)
-    setFormSnapshot(JSON.stringify(fresh))
-    setFormError(null)
-  }
-
   const startEdit = (promotion: CompanyPromotion) => {
+    setSelectedType(promotion.type)
     setEditingId(promotion.id)
     const current = promotionToInput(promotion)
     setForm(current)
     setFormSnapshot(JSON.stringify(current))
-    setFormError(null)
-  }
-
-  const handleTypeChange = (type: PromotionType) => {
-    setSelectedType(type)
-    setEditingId(null)
-    setForm(defaultPromotionInput(type))
     setFormError(null)
   }
 
@@ -550,14 +550,26 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
     }
   }
 
+  // «Nueva promoción»: primero se elige el tipo (cada uno con su color).
   const openCreate = () => {
-    if (!selectedTypeAllowed || !canCreatePromo) {
-      startCreate()
+    setPickerError(null)
+    setTypePickerOpen(true)
+  }
+
+  const chooseCreateType = (type: PromotionType) => {
+    const blocked = createBlockedReason(type)
+    if (blocked) {
+      setPickerError(blocked)
       return
     }
-
-    startCreate()
+    setSelectedType(type)
+    setEditingId(null)
+    const fresh = defaultPromotionInput(type)
+    setForm(fresh)
+    setFormSnapshot(JSON.stringify(fresh))
+    setFormError(null)
     setCreatedNotice(null)
+    setTypePickerOpen(false)
     setDrawerOpen(true)
   }
 
@@ -623,7 +635,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
   const typeCounts = PROMOTION_TYPES.reduce<Record<PromotionType, number>>((counts, type) => {
     counts[type] = promotions.filter((promotion) => promotion.type === type).length
     return counts
-  }, { reservation_ladder: 0, time_limited: 0, attendance: 0 })
+  }, { reservation_ladder: 0, time_limited: 0, attendance: 0, standard: 0 })
 
   const promotionStatus = (promotion: CompanyPromotion): 'active' | 'paused' | 'soldout' => {
     if (!promotion.active) {
@@ -659,89 +671,66 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
 
   return (
     <div className={styles.wrapper}>
-      <header className={styles.header}>
-        <div className={styles.headerText}>
-          <h2 className={styles.title}>Promociones</h2>
-          <p className={styles.subtitle}>
-            Crea ofertas por visitas, por franja horaria o con cupo. Tus clientes las ven en tu ficha y
-            las canjean en el local con tu código.
-          </p>
-        </div>
-        <div className={styles.headerActions}>
+      <div className={styles.topRow}>
+        <LockedControl
+          locked={!planAllowsPromotions(planId)}
+          feature="crear promociones"
+          capabilityId="promos_offer"
+        >
+          <button type="button" className={styles.primaryButton} onClick={openCreate}>
+            <Plus size={18} aria-hidden="true" />
+            Nueva promoción
+          </button>
+        </LockedControl>
+        <button
+          type="button"
+          className={styles.iconButton}
+          onClick={() => void loadPromotions(true)}
+          disabled={loading}
+          title="Actualizar"
+          aria-label="Actualizar"
+        >
+          <RefreshCw size={16} aria-hidden="true" className={loading ? styles.spin : undefined} />
+        </button>
+      </div>
+
+      {/* Resumen en una línea: lo demás está en Informes. */}
+      <p className={styles.summary}>
+        <span><strong>{activeCount}</strong> {activeCount === 1 ? 'activa' : 'activas'}</span>
+        <span><strong>{pausedCount}</strong> {pausedCount === 1 ? 'pausada' : 'pausadas'}</span>
+        {soldOutCount > 0 ? (
+          <span className={styles.summaryWarn}><strong>{soldOutCount}</strong> {soldOutCount === 1 ? 'agotada' : 'agotadas'}</span>
+        ) : null}
+        {spotsTotal > 0 ? <span><strong>{spotsUsed} de {spotsTotal}</strong> plazas usadas</span> : null}
+      </p>
+
+      <section className={styles.pinBar} aria-labelledby="promotion-pin-title">
+        <div className={styles.pinBarRow}>
+          <span className={styles.pinIcon} aria-hidden="true">
+            <KeyRound size={16} />
+          </span>
+          <span className={styles.pinBarText}>
+            <span id="promotion-pin-title" className={styles.pinBarLabel}>Código de canje</span>
+            <span className={styles.pinBarHint}>
+              {pinLoading ? 'Cargando…' : `Cambia: ${PROMOTION_PIN_ROTATION_LABELS[pinRotation].toLowerCase()}`}
+            </span>
+          </span>
+          <strong className={styles.pinBarCode}>{pinLoading ? '····' : pinCode || '—'}</strong>
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={() => void loadPromotions(true)}
-            disabled={loading}
+            onClick={() => setPinOpen((open) => !open)}
+            aria-expanded={pinOpen}
           >
-            <RefreshCw size={15} aria-hidden="true" className={loading ? styles.spin : undefined} />
-            Actualizar
+            {pinOpen ? 'Cerrar' : 'Cambiar'}
           </button>
-          <LockedControl
-            locked={!canCreatePromo || !selectedTypeAllowed}
-            feature="crear más promociones"
-            capabilityId={promotionTypeCapability(selectedType)}
-            requiredPlanId={nextPromoPlanId}
-          >
-            {demo ? null : (
-              <button type="button" className={styles.primaryButton} onClick={openCreate}>
-                <Plus size={16} aria-hidden="true" />
-                Nueva promoción
-              </button>
-            )}
-          </LockedControl>
         </div>
-      </header>
+        {pinError && <p className={styles.inlineError}>{pinError}</p>}
+        {pinSavedMessage && <p className={styles.inlineSuccess}>{pinSavedMessage}</p>}
 
-      <div className={styles.kpis}>
-        <div className={styles.kpi}>
-          <span className={styles.kpiLabel}>Activas</span>
-          <span className={styles.kpiValue}>
-            {activeCount}
-            <small>de {promotions.length}</small>
-          </span>
-          <span className={styles.kpiHint}>Visibles para tus clientes</span>
-        </div>
-        <div className={styles.kpi}>
-          <span className={styles.kpiLabel}>Plazas ocupadas</span>
-          <span className={styles.kpiValue}>
-            {spotsTotal > 0 ? spotsUsed : '—'}
-            {spotsTotal > 0 ? <small>de {spotsTotal}</small> : null}
-          </span>
-          <span className={styles.kpiHint}>
-            {spotsTotal > 0 ? 'En las promociones con plazas limitadas' : 'Ninguna tiene plazas limitadas'}
-          </span>
-        </div>
-        <div className={styles.kpi}>
-          <span className={styles.kpiLabel}>Agotadas</span>
-          <span className={`${styles.kpiValue} ${soldOutCount > 0 ? styles.kpiWarn : ''}`}>{soldOutCount}</span>
-          <span className={styles.kpiHint}>
-            {soldOutCount > 0 ? 'Amplía plazas o crea otra' : 'Ninguna sin plazas'}
-          </span>
-        </div>
-        <div className={styles.kpi}>
-          <span className={styles.kpiLabel}>Pausadas</span>
-          <span className={styles.kpiValue}>{pausedCount}</span>
-          <span className={styles.kpiHint}>Guardadas, pero ocultas</span>
-        </div>
-      </div>
-
-      <section className={styles.pinCard} aria-labelledby="promotion-pin-title">
-        <span className={styles.pinIcon} aria-hidden="true">
-          <KeyRound size={18} />
-        </span>
-        <div className={styles.pinIntro}>
-          <h3 id="promotion-pin-title">Código de canje</h3>
-          <p>
-            {pinLoading
-              ? 'Cargando código…'
-              : formatPromotionPinRotationHint(pinRotation, pinNextRotationAt)}
-          </p>
-          {pinError && <p className={styles.inlineError}>{pinError}</p>}
-          {pinSavedMessage && <p className={styles.inlineSuccess}>{pinSavedMessage}</p>}
-        </div>
-
-        {pinLoading ? null : (
+        {pinOpen && !pinLoading ? (
+          <div className={styles.pinEditor}>
+            <p className={styles.pinEditorHint}>{formatPromotionPinRotationHint(pinRotation, pinNextRotationAt)}</p>
           <div className={styles.pinControls}>
             <label className={styles.pinField}>
               <span className={styles.fieldLabel}>Código</span>
@@ -802,45 +791,43 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
               </div>
             )}
           </div>
-        )}
+          </div>
+        ) : null}
       </section>
 
       <section className={styles.listCard}>
-        <div className={styles.tabsBar} role="tablist" aria-label="Tipo de promoción">
+        <div className={styles.typeFilters} role="group" aria-label="Filtrar por tipo">
+          <button
+            type="button"
+            className={`${styles.typeChip} ${typeFilter === 'all' ? styles.typeChipOn : ''}`}
+            aria-pressed={typeFilter === 'all'}
+            onClick={() => setTypeFilter('all')}
+          >
+            Todas
+            <span className={styles.typeChipCount}>{promotions.length}</span>
+          </button>
           {PROMOTION_TYPES.map((type) => {
-            const typeLocked = !planAllowsPromotionType(planId, type)
-            const button = (
+            const look = PROMOTION_TYPE_STYLE[type]
+            return (
               <button
                 key={type}
                 type="button"
-                role="tab"
-                aria-selected={selectedType === type}
-                className={`${styles.tab} ${selectedType === type ? styles.tabActive : ''}`}
-                onClick={() => handleTypeChange(type)}
+                className={`${styles.typeChip} ${typeFilter === type ? styles.typeChipOn : ''}`}
+                style={{ '--type': look.color, '--type-soft': look.soft } as CSSProperties}
+                aria-pressed={typeFilter === type}
+                onClick={() => setTypeFilter(type)}
               >
-                {PROMOTION_TYPE_LABELS[type]}
-                <span className={styles.tabCount}>{typeCounts[type]}</span>
+                <span className={styles.typeDot} aria-hidden="true" />
+                {look.short}
+                <span className={styles.typeChipCount}>{typeCounts[type]}</span>
               </button>
-            )
-
-            if (!typeLocked) {
-              return button
-            }
-
-            return (
-              <LockedControl
-                key={type}
-                locked
-                feature={PROMOTION_TYPE_LABELS[type].toLowerCase()}
-                capabilityId={promotionTypeCapability(type)}
-              >
-                {button}
-              </LockedControl>
             )
           })}
         </div>
 
+        {promotions.length > 5 || statusFilter !== 'all' || normalizedSearch ? (
         <div className={styles.listToolbar}>
+          {promotions.length > 6 ? (
           <label className={styles.searchField}>
             <Search size={15} aria-hidden="true" />
             <input
@@ -851,6 +838,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
               aria-label="Buscar promoción por nombre"
             />
           </label>
+          ) : null}
           <div className={styles.statusFilter} role="group" aria-label="Filtrar por estado">
             {STATUS_FILTERS.map((option) => (
               <button
@@ -864,11 +852,14 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
               </button>
             ))}
           </div>
-          <p className={styles.typeHint}>
-            <Info size={14} aria-hidden="true" />
-            {PROMOTION_TYPE_HINTS[selectedType]}
-          </p>
         </div>
+        ) : null}
+        {typeFilter !== 'all' ? (
+          <p className={`${styles.typeHint} ${styles.typeHintBar}`}>
+            <Info size={14} aria-hidden="true" />
+            {PROMOTION_TYPE_HINTS[typeFilter]}
+          </p>
+        ) : null}
 
         {error && <div className={styles.errorBanner} role="alert">{error}</div>}
         {formError && !drawerOpen && <div className={styles.errorBanner} role="alert">{formError}</div>}
@@ -883,7 +874,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
             <span className={styles.stateIcon} aria-hidden="true">
               <Tag size={20} />
             </span>
-            {normalizedSearch || statusFilter !== 'all' ? (
+            {normalizedSearch || statusFilter !== 'all' || (typeFilter !== 'all' && promotions.length > 0) ? (
               <>
                 <p className={styles.stateTitle}>Nada con estos filtros</p>
                 <button
@@ -892,6 +883,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                   onClick={() => {
                     setSearchQuery('')
                     setStatusFilter('all')
+                    setTypeFilter('all')
                   }}
                 >
                   Quitar filtros
@@ -899,9 +891,9 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
               </>
             ) : (
               <>
-                <p className={styles.stateTitle}>Aún no tienes promociones de «{PROMOTION_TYPE_LABELS[selectedType]}»</p>
-                <p>{PROMOTION_TYPE_HINTS[selectedType]}</p>
-                {demo || !canCreatePromo ? null : (
+                <p className={styles.stateTitle}>Aún no tienes promociones</p>
+                <p>Crea una oferta y tus clientes la verán en tu ficha.</p>
+                {demo || !planAllowsPromotions(planId) ? null : (
                   <button type="button" className={styles.primaryButton} onClick={openCreate}>
                     <Plus size={16} aria-hidden="true" />
                     Crear la primera
@@ -936,6 +928,10 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                     <tr
                       key={promotion.id}
                       className={editingId === promotion.id ? styles.rowSelected : undefined}
+                      style={{
+                        '--type': PROMOTION_TYPE_STYLE[promotion.type].color,
+                        '--type-soft': PROMOTION_TYPE_STYLE[promotion.type].soft,
+                      } as CSSProperties}
                       onClick={(event) => {
                         if ((event.target as HTMLElement).closest('button')) {
                           return
@@ -957,6 +953,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                             />
                           </span>
                           <span className={styles.promoText}>
+                            <span className={styles.typeBadge}>{PROMOTION_TYPE_STYLE[promotion.type].short}</span>
                             <strong>{promotion.title}</strong>
                             <span>{promotionSummary(promotion)}</span>
                           </span>
@@ -1034,14 +1031,61 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
             </table>
             <div className={styles.tableFooter}>
               {/* Creadas de las que deja el plan (antes «3 de 3» parecía un tope). */}
-              {selectedTypeMax != null
-                ? `${selectedTypeCount} de ${selectedTypeMax} promociones que permite tu plan`
-                : `${selectedTypeCount} ${selectedTypeCount === 1 ? 'promoción' : 'promociones'}`}
-              {visiblePromotions.length < selectedTypeCount ? ` · mostrando ${visiblePromotions.length}` : ''}
+              {typeFilter !== 'all' && planMaxPromosOfType(planId, typeFilter) != null
+                ? `${typeCounts[typeFilter]} de ${planMaxPromosOfType(planId, typeFilter)} de este tipo que permite tu plan`
+                : `${promotions.length} ${promotions.length === 1 ? 'promoción' : 'promociones'}`}
+              {visiblePromotions.length < (typeFilter === 'all' ? promotions.length : typeCounts[typeFilter])
+                ? ` · mostrando ${visiblePromotions.length}`
+                : ''}
             </div>
           </div>
         )}
       </section>
+
+      {typePickerOpen ? createPortal(
+        <div className={styles.pickerBackdrop} onClick={() => setTypePickerOpen(false)}>
+          <div
+            className={styles.picker}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="promotion-type-picker-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className={styles.pickerHead}>
+              <h3 id="promotion-type-picker-title">¿Qué promoción quieres crear?</h3>
+              <button type="button" className={styles.iconButton} onClick={() => setTypePickerOpen(false)} aria-label="Cerrar">
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className={styles.pickerList}>
+              {PROMOTION_TYPES.map((type) => {
+                const look = PROMOTION_TYPE_STYLE[type]
+                const blocked = !planAllowsPromotionType(planId, type)
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    className={styles.pickerOption}
+                    style={{ '--type': look.color, '--type-soft': look.soft } as CSSProperties}
+                    onClick={() => chooseCreateType(type)}
+                  >
+                    <span className={styles.pickerDot} aria-hidden="true" />
+                    <span className={styles.pickerText}>
+                      <strong>{PROMOTION_TYPE_LABELS[type]}</strong>
+                      <span>{PROMOTION_TYPE_HINTS[type]}</span>
+                    </span>
+                    {blocked ? (
+                      <span className={styles.pickerPlan}>Plan {requiredPlanName(promotionTypeCapability(type))}</span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+            {pickerError ? <p className={styles.inlineError} role="alert">{pickerError}</p> : null}
+          </div>
+        </div>,
+        document.body,
+      ) : null}
 
       {drawerOpen ? (
         <>
@@ -1270,6 +1314,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                         {selectedType === 'reservation_ladder' && 'Qué tiene que hacer el cliente para conseguir el premio.'}
                         {selectedType === 'time_limited' && 'La franja horaria en la que se puede usar.'}
                         {selectedType === 'attendance' && 'Horario, plazas y tiempo para llegar.'}
+                        {selectedType === 'standard' && 'Sin condiciones: siempre disponible. Si quieres, limita plazas o usos.'}
                       </p>
                     </div>
                   </header>

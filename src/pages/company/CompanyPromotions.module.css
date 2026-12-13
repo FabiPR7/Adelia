@@ -1693,3 +1693,424 @@
   font-size: 0.8125rem;
   line-height: 1.45;
 }
+
+/* ── Cabecera compacta: botón, resumen en una línea y código de canje ── */
+
+.topRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topRow > :first-child {
+  flex: 1 1 auto;
+}
+
+.topRow .primaryButton {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.topRow > .iconButton {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.summary strong {
+  color: var(--color-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryWarn strong {
+  color: #b45309;
+}
+
+.pinBar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.pinBarRow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.pinBarRow .pinIcon {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  background: var(--color-accent-wash);
+}
+
+.pinBarText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pinBarLabel {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.pinBarHint {
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pinBarCode {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.pinBarRow .secondaryButton {
+  flex-shrink: 0;
+  min-height: 40px;
+}
+
+.pinEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.pinEditorHint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* ── Filtros por tipo: cada tipo con su color ── */
+
+.typeFilters {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--tone-line, #f0ece7);
+  scrollbar-width: none;
+}
+
+.typeFilters::-webkit-scrollbar {
+  display: none;
+}
+
+.typeChip {
+  --type: var(--color-text);
+  --type-soft: var(--tone-light, #f6f4f1);
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.typeChip:hover {
+  border-color: var(--type);
+}
+
+.typeChipOn,
+.typeChipOn:hover {
+  border-color: var(--type);
+  background: var(--type-soft);
+  color: var(--type);
+}
+
+.typeChip:focus-visible {
+  outline: 2px solid var(--type);
+  outline-offset: 2px;
+}
+
+.typeDot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--type);
+}
+
+.typeChipCount {
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: rgba(28, 25, 23, 0.07);
+  font-size: 0.78rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cada fila con una franja del color de su tipo y su etiqueta. */
+.table tbody tr td:first-child {
+  box-shadow: inset 4px 0 0 var(--type, transparent);
+}
+
+.promoText .typeBadge {
+  align-self: flex-start;
+  overflow: visible;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--type-soft);
+  color: var(--type);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ── Ventana para elegir el tipo al crear ── */
+
+.pickerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(28, 25, 23, 0.45);
+}
+
+.picker {
+  width: min(100%, 30rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 1.1rem;
+  border-radius: 18px;
+  background: var(--color-surface, #fff);
+  box-shadow: 0 24px 60px rgba(28, 25, 23, 0.25);
+  color: var(--color-text, #1c1917);
+}
+
+.pickerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.pickerHead h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.pickerList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pickerOption {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 64px;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-border, #e7e2dc);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--type-soft) 0%, transparent 75%);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.pickerOption:hover {
+  border-color: var(--type);
+}
+
+.pickerOption:active {
+  transform: scale(0.98);
+}
+
+.pickerOption:focus-visible {
+  outline: 2px solid var(--type);
+  outline-offset: 2px;
+}
+
+.pickerDot {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--type);
+}
+
+.pickerText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.pickerText strong {
+  font-size: 1rem;
+  color: var(--type);
+}
+
+.pickerText span {
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--color-text-muted, #6b625a);
+}
+
+.pickerPlan {
+  flex-shrink: 0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(28, 25, 23, 0.07);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .pickerBackdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .picker {
+    width: 100%;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: max(1.1rem, env(safe-area-inset-bottom));
+  }
+
+  .pinBarHint {
+    display: none;
+  }
+
+  .typeFilters {
+    padding: 0.65rem 0.75rem;
+  }
+}
+
+.typeHintBar {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--tone-line, #f0ece7);
+}
+
+/* Móvil: cada promoción como una tarjeta — foto y nombre arriba; estado, plazas y botones abajo. */
+@media (max-width: 640px) {
+  .table tbody tr td:first-child {
+    box-shadow: none;
+  }
+
+  .table tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.6rem 0.75rem;
+    padding: 0.85rem 1rem 0.85rem 1.15rem;
+    box-shadow: inset 4px 0 0 var(--type, transparent);
+  }
+
+  .table td.colRules {
+    display: none;
+  }
+
+  .table td.colStatus {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .table td.colSpots {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  .table td.colActions {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .colSpots .spots {
+    max-width: 9rem;
+  }
+
+  .rowActions .iconButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pinBarCode {
+    font-size: 1.15rem;
+    letter-spacing: 0.12em;
+  }
+
+  .pinBarLabel {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .pinBarRow .pinIcon {
+    display: none;
+  }
+
+  .pinBarText {
+    overflow: hidden;
+  }
+
+  .summary {
+    gap: 0.25rem 0.75rem;
+    font-size: 0.85rem;
+  }
+}
+
+/* En pantallas grandes el botón no ocupa todo el ancho. */
+@media (min-width: 641px) {
+  .topRow > :first-child {
+    flex: 0 1 auto;
+  }
+
+  .topRow .primaryButton {
+    width: auto;
+    padding: 0 1.5rem;
+  }
+}
+
+/* El resumen largo se corta con «…» en vez de ensanchar la tabla. */
+@media (min-width: 641px) {
+  .promoText {
+    max-width: 14rem;
+  }
+}

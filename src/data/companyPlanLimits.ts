@@ -17,6 +17,7 @@ import {
 const PROMO_TYPE_CAPABILITY: Record<PromotionType, string> = {
   reservation_ladder: 'promos_offer',
   time_limited: 'promos_limited',
+  standard: 'promos_standard',
   attendance: 'promos_attendance',
 }
 

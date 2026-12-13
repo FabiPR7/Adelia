@@ -195,6 +195,10 @@ export function resolvePromotionDetail(promotion: PromotionDisplayFields): strin
     return `${minutes} min`
   }
 
+  if (promotion.type === 'standard') {
+    return 'Siempre disponible'
+  }
+
   return promotion.detail?.trim() ?? ''
 }
 

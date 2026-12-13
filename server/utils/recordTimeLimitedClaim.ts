@@ -133,6 +133,10 @@ function buildDetail(data: FirebaseFirestore.DocumentData): string {
     return `${from}-${to}`.replace(/^-|-$/g, '').trim() || 'Tiempo limitado'
   }
 
+  if (data.type === 'standard') {
+    return 'Siempre disponible'
+  }
+
   return ''
 }
 

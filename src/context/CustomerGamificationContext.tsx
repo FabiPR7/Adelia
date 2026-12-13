@@ -21,6 +21,7 @@ import {
   getCustomerReservationLists,
   recordPromotionClaim,
   recordTimeLimitedPromotionClaim,
+  recordStandardPromotionClaim,
   applyInventoryReservationToken,
   useInventoryItem,
   claimSeasonInventoryPack,
@@ -85,6 +86,7 @@ interface CustomerGamificationContextValue extends CustomerGamificationView {
     promotion: PublicPromotion,
     reservationId: string,
   ) => Promise<void>
+  claimStandardPromotion: (promotion: PublicPromotion, pin: string) => Promise<void>
   applyReservationToken: (itemId: string, companyId: string) => Promise<{
     visits: number
     coverCents: number
@@ -558,6 +560,18 @@ export function CustomerGamificationProvider({ children }: { children: ReactNode
     void refreshGamificationData({ silent: true })
   }, [claimedPromotions, profile, refreshGamificationData, refreshProfile, user])
 
+  const claimStandardPromotion = useCallback(async (promotion: PublicPromotion, pin: string) => {
+    if (!user || !profile) {
+      return
+    }
+    if (isCustomerPromoLocked(profile)) {
+      throw new Error(PROMO_LOCK_CLAIM_MESSAGE)
+    }
+    await recordStandardPromotionClaim(promotion.companyId, promotion.id, pin)
+    await refreshProfile()
+    void refreshGamificationData({ silent: true })
+  }, [profile, refreshGamificationData, refreshProfile, user])
+
   const applyReservationToken = useCallback(async (itemId: string, companyId: string) => {
     if (!user || !profile) {
       throw new Error('Debes iniciar sesión como cliente.')
@@ -650,6 +664,7 @@ export function CustomerGamificationProvider({ children }: { children: ReactNode
       claimedPromotions,
       claimPromotion,
       claimTimeLimitedPromotion,
+      claimStandardPromotion,
       applyReservationToken,
       registerPromotionConsumption: registerPromotionConsumptionVisit,
       useOwnedInventoryItem,
@@ -677,6 +692,7 @@ export function CustomerGamificationProvider({ children }: { children: ReactNode
       claimedPromotions,
       claimPromotion,
       claimTimeLimitedPromotion,
+      claimStandardPromotion,
       applyReservationToken,
       registerPromotionConsumptionVisit,
       useOwnedInventoryItem,

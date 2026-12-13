@@ -29,7 +29,7 @@ export interface ClaimedPromotionRecord {
   detail?: string
   photoUrl?: string
   companyPhotoUrl?: string
-  promotionType?: 'reservation_ladder' | 'time_limited' | 'attendance'
+  promotionType?: 'reservation_ladder' | 'time_limited' | 'attendance' | 'standard'
   reservationId?: string
 }
 

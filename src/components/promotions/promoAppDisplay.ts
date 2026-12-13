@@ -20,6 +20,7 @@ export function promotionTypeLabel(type: string): string {
   if (type === 'reservation_ladder') return 'Fidelidad'
   if (type === 'time_limited') return 'Horario'
   if (type === 'attendance') return 'Asistencia'
+  if (type === 'standard') return 'Siempre'
   return 'Promo'
 }
 

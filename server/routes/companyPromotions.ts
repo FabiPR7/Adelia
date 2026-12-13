@@ -69,7 +69,7 @@ function parseOffer(value: unknown): PromotionOfferConfig {
 function parseInput(body: unknown): PromotionInput | null {
   if (!body || typeof body !== 'object') return null
   const row = body as Partial<PromotionInput>
-  if (row.type !== 'reservation_ladder' && row.type !== 'time_limited' && row.type !== 'attendance') return null
+  if (row.type !== 'reservation_ladder' && row.type !== 'time_limited' && row.type !== 'attendance' && row.type !== 'standard') return null
   const numOrNull = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
   return {
     type: row.type,

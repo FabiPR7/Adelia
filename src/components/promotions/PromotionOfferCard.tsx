@@ -21,6 +21,7 @@ function promoTypeIcon(type: PublicPromotion['type']): string {
   if (type === 'time_limited') return '⏱'
   if (type === 'attendance') return '📍'
   if (type === 'reservation_ladder') return '🎯'
+  if (type === 'standard') return '✨'
   return '🍽'
 }
 

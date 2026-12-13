@@ -185,6 +185,7 @@ function CustomerPromotionsTab() {
     ladderRuntime,
     claimedPromotions,
     claimPromotion,
+    claimStandardPromotion,
     claimTimeLimitedPromotion,
     applyReservationToken,
     registerPromotionConsumption,
@@ -629,7 +630,8 @@ function CustomerPromotionsTab() {
   }
 
   const handleClaimConfirmed = async (promotion: PublicPromotion, pin: string) => {
-    if (userClaimKey) {
+    // La «Normal» se puede volver a usar otro día: no se marca como ya reclamada.
+    if (userClaimKey && promotion.type !== 'standard') {
       persistClaimedPromotionId(userClaimKey, promotion.id)
     }
 
@@ -639,6 +641,12 @@ function CustomerPromotionsTab() {
         entityId: promotion.id,
         entityKind: 'promotion',
       })
+    }
+
+    if (promotion.type === 'standard') {
+      await claimStandardPromotion(promotion, pin)
+      setView('reclamadas')
+      return
     }
 
     const companyLadder = companyLadderMap.get(promotion.companyId) ?? [promotion]
@@ -762,6 +770,7 @@ function CustomerPromotionsTab() {
           onReserve={handleReserve}
           onToggleSave={handleToggleSavePromotion}
           onOpenLadderMap={openLadderMap}
+          onClaimInVenue={handleClaimRequest}
           onVerify={linkedReservation ? () => setVerifyReservation(linkedReservation) : undefined}
           availability={claim ? null : availabilityById.get(promotion.id) ?? null}
         />

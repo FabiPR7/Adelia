@@ -26,6 +26,8 @@ interface PromotionDetailViewProps {
   onReserve: (promotion: PublicPromotion) => void
   onToggleSave: (promotion: PublicPromotion) => void
   onOpenLadderMap: (promotion: PublicPromotion) => void
+  /** Promo «Normal»: canjear en el local con el código del personal. */
+  onClaimInVenue?: (promotion: PublicPromotion) => void
   onVerify?: () => void
   /** Si se puede usar ahora y, si no, por qué (candado). */
   availability?: PromotionAvailability | null
@@ -80,6 +82,13 @@ function buildHowSteps(promotion: PublicPromotion): string[] {
       'Desbloquea y reclama el premio',
     ]
   }
+  if (promotion.type === 'standard') {
+    return [
+      'Ve al local cuando quieras',
+      'Pide el código al personal',
+      'Canjéalo y disfruta la oferta',
+    ]
+  }
   if (promotion.activeFromTime && promotion.activeToTime) {
     return [
       'Elige una hora dentro del tramo',
@@ -106,6 +115,7 @@ function PromotionDetailView({
   onReserve,
   onToggleSave,
   onOpenLadderMap,
+  onClaimInVenue,
   onVerify,
   availability = null,
 }: PromotionDetailViewProps) {
@@ -304,6 +314,10 @@ function PromotionDetailView({
         {isLadder ? (
           <button type="button" className={styles.primaryButton} onClick={() => onOpenLadderMap(promotion)}>
             Ver mi progreso
+          </button>
+        ) : promotion.type === 'standard' && onClaimInVenue && !promoLocked && !blocked ? (
+          <button type="button" className={styles.primaryButton} onClick={() => onClaimInVenue(promotion)}>
+            Canjear en el local
           </button>
         ) : blocked ? (
           <Link to={restaurantHref} className={styles.primaryButtonMuted}>

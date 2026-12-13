@@ -612,7 +612,8 @@ export type ClientsSection =
   | 'clients-promotions'
   | 'clients-reviews'
 
-export type PromotionType = 'reservation_ladder' | 'time_limited' | 'attendance'
+/** «standard» = Normal: sin condiciones, siempre disponible (se pide en el local). */
+export type PromotionType = 'reservation_ladder' | 'time_limited' | 'attendance' | 'standard'
 
 export type PromotionPinRotation = 'daily' | 'weekly' | 'monthly' | 'manual'
 
@@ -698,12 +699,14 @@ export const PROMOTION_TYPE_LABELS: Record<PromotionType, string> = {
   reservation_ladder: 'Por reservas o consumos',
   time_limited: 'Franja horaria',
   attendance: 'Asistencia puntual',
+  standard: 'Normal',
 }
 
 export const PROMOTION_TYPE_HINTS: Record<PromotionType, string> = {
   reservation_ladder: 'Ofertas escalables: el cliente canjea primero la de menos reservas o consumos.',
   time_limited: 'Solo vale en una franja horaria: el cliente reserva dentro de ella.',
   attendance: 'El cliente debe presentarse en un plazo; si no viene, se libera el cupo.',
+  standard: 'Sin condiciones: está siempre y el cliente la pide en el local.',
 }
 
 export const PROMOTION_OFFER_KIND_LABELS: Record<PromotionOfferKind, string> = {
@@ -748,8 +751,9 @@ export function defaultPromotionInput(type: PromotionType): PromotionInput {
     requiredReservations: null,
     minimumSpendEnabled: false,
     minimumSpendCents: null,
-    activeFromTime: '12:00',
-    activeToTime: '16:00',
+    // La normal no tiene franja: está siempre.
+    activeFromTime: type === 'standard' ? '' : '12:00',
+    activeToTime: type === 'standard' ? '' : '16:00',
     maxRedemptions: type === 'attendance' ? 10 : null,
     arrivalWindowMinutes: type === 'attendance' ? 30 : null,
     maxClaimsPerCustomer: null,

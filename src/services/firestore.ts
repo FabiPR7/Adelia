@@ -484,6 +484,15 @@ export async function recordTimeLimitedPromotionClaim(
 }
 
 
+/** Promo «Normal»: se canjea en el local con el código que da el personal. */
+export async function recordStandardPromotionClaim(
+  companyId: string,
+  promotionId: string,
+  pin: string,
+): Promise<void> {
+  await callCustomerGamificationApi('/claim-standard', { companyId, promotionId, pin })
+}
+
 export async function acknowledgeCelebrations(payload: {
   level?: number
   missionIds?: string[]

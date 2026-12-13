@@ -79,7 +79,7 @@ export const COMPANY_PLANS: CompanyPlan[] = [
       '3 cartas con fotografías y disposición en lista o cuadrícula',
       'Importación Excel de productos de la carta',
       'QR de carta y de reservas con la imagen de tu local',
-      'Hasta 3 promociones Oferta (premio por número de reservas)',
+      'Hasta 3 promociones Oferta (premio por número de reservas) y 3 normales',
       'Ficha e historial de los clientes que te reservan',
       'Informes de reservas y de clientes',
       'Fianzas de reserva para asegurar tu mesa',
@@ -110,7 +110,7 @@ export const COMPANY_PLANS: CompanyPlan[] = [
       'Hasta 50 mesas y 5 mapas activos: el cliente elige mesa al reservar',
       'Hasta 5 cartas, digitales o en PDF, con fotos y todas las plantillas',
       'Importación Excel de productos y carta en PDF',
-      'Hasta 10 promociones de cada tipo: Oferta, tiempo limitado y asistencia',
+      'Hasta 10 promociones de cada tipo: Oferta, normal, tiempo limitado y asistencia',
       'Todos los informes: reservas, clientes, productos y reseñas',
       'Compite: visibilidad, descuentos de la app y premios para el restaurante',
       'Mayor visibilidad en el descubrimiento de Adelia',
@@ -235,6 +235,11 @@ export const COMPANY_PLAN_CAPABILITIES: CompanyPlanCapability[] = [
   {
     id: 'promos_offer',
     label: 'Promos Oferta (premio por número de reservas)',
+    values: { free: false, basic: 3, premium: 10, premium_plus: 10 },
+  },
+  {
+    id: 'promos_standard',
+    label: 'Promos normales (sin condiciones, siempre)',
     values: { free: false, basic: 3, premium: 10, premium_plus: 10 },
   },
   {
@@ -748,6 +753,7 @@ export function formatPlanCapValue(capability: CompanyPlanCapability, planId: Co
     capability.id === 'promos_offer'
     || capability.id === 'promos_limited'
     || capability.id === 'promos_attendance'
+    || capability.id === 'promos_standard'
   ) {
     return value === 1 ? '1 de este tipo' : `Hasta ${value} de este tipo`
   }

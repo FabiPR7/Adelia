@@ -178,6 +178,10 @@ function buildHighlight(
     return 'Limitado'
   }
 
+  if (data.type === 'standard') {
+    return 'Siempre'
+  }
+
   return 'Puntual'
 }
 
@@ -194,6 +198,10 @@ function buildDetail(data: FirebaseFirestore.DocumentData): string {
 
   if (data.type === 'attendance') {
     return `${typeof data.arrivalWindowMinutes === 'number' ? data.arrivalWindowMinutes : 30} min`
+  }
+
+  if (data.type === 'standard') {
+    return 'Siempre disponible'
   }
 
   return ''
