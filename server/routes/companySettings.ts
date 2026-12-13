@@ -17,7 +17,7 @@ import {
   validateCompanyReservationSettings,
   validateCompanySettingsPayload,
 } from '../company/sharedRules.ts'
-import { parseStoredPlanId, planAllowsDeposits } from '../company/planLimits.ts'
+import { parseStoredPlanId, planAllowsDeposits, planMaxPhotos, planMaxVideos } from '../company/planLimits.ts'
 import { companyCanChargeDeposits } from '../reservations/bookingRules.ts'
 import { countOutsideSchedule } from '../company/reservationsOutsideSchedule.ts'
 import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
@@ -145,6 +145,25 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
     }
 
     const currentData = companySnap.data() ?? {}
+    // Fotos y vídeos según el plan. Lo que ya tenía subido se respeta: puede
+    // guardar con más del tope siempre que no añada nuevos.
+    if (!contactOnly && !reservationOnly) {
+      const storedPlan = parseStoredPlanId(currentData.planId)
+      const hadPhotos = Array.isArray(currentData.photos) ? currentData.photos.length : 0
+      const hadVideos = Array.isArray(currentData.videos) ? currentData.videos.length : 0
+      const maxPhotos = planMaxPhotos(storedPlan)
+      const maxVideos = planMaxVideos(storedPlan)
+      if (normalized.photos.length > Math.max(maxPhotos, hadPhotos)) {
+        res.status(400).json({ error: `Tu plan permite hasta ${maxPhotos} fotos.` })
+        return
+      }
+      if (normalized.videos.length > Math.max(maxVideos, hadVideos)) {
+        res.status(400).json({
+          error: maxVideos === 0 ? 'Los vídeos van con el plan Local.' : `Tu plan permite hasta ${maxVideos} vídeos.`,
+        })
+        return
+      }
+    }
     // Fianza: solo con un plan que la incluya y Stripe listo. Si no, las reservas que
     // la necesitan no se podrían hacer (nadie podría pagarla).
     if (!contactOnly && !profileOnly && normalized.reservationMode !== 'none' && normalized.depositEnabled) {

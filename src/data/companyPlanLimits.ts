@@ -137,6 +137,30 @@ export function planAllowsMenuPhotos(planId: CompanyPlanId): boolean {
   return planHasCapability(planId, 'menu_photos')
 }
 
+/** Fotos que puede tener el perfil público con este plan (Mesa 3, Sala 5, Local 10). */
+export function planMaxPhotos(planId: CompanyPlanId): number {
+  const value = planCapabilityValue(planId, 'photos')
+  if (typeof value === 'number' && value > 0) {
+    return value
+  }
+  return planId === 'free' ? 3 : planId === 'basic' ? 5 : 10
+}
+
+/** Primer plan que deja tener esta cantidad de fotos. */
+export function planRequiredForPhotos(count: number): CompanyPlanId {
+  for (const plan of COMPANY_PLANS) {
+    if (planMaxPhotos(plan.id) >= count) {
+      return plan.id
+    }
+  }
+  return 'premium'
+}
+
+/** Vídeos del perfil público: 2 con Local, ninguno con Mesa ni Sala. */
+export function planMaxVideos(planId: CompanyPlanId): number {
+  return planHasCapability(planId, 'videos') ? 2 : 0
+}
+
 export function planAllowsMenuPdf(planId: CompanyPlanId): boolean {
   return planHasCapability(planId, 'menu_pdf')
 }

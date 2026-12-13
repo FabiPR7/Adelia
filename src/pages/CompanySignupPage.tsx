@@ -13,7 +13,6 @@ import { useAuth } from '../context/AuthContext'
 import {
   COMPANY_CHARACTERISTIC_OPTIONS,
   MAX_COMPANY_CHARACTERISTICS,
-  MAX_COMPANY_PHOTOS,
 } from '../data/companyCharacteristics'
 import { COMPANY_AMENITIES, COMPANY_VENUE_TYPES, MAX_COMPANY_VENUE_TYPES } from '../data/companyProfileFacilities'
 import { loginWithUsername } from '../services/auth'
@@ -21,6 +20,10 @@ import { LEGAL_ACCEPTANCE_VERSION } from '../content/publicLegal'
 import { completeFreeCompanySignup, completePaidCompanySignup, fetchSaasCheckoutSession } from '../services/saasBilling'
 import { getCompanyPlan } from '../data/companyPlans'
 import { planIdFromSignupSlug } from '../data/planSignup'
+import { planMaxPhotos } from '../data/companyPlanLimits'
+
+/** El alta empieza siempre en Mesa. */
+const SIGNUP_MAX_PHOTOS = planMaxPhotos('free')
 import { parsePlanCheckoutPeriod, startPlanCheckout } from '../services/companyBilling'
 import type { CitySuggestion } from '../services/citySearch'
 import type { GeoCoordinates } from '../utils/geo'
@@ -512,9 +515,9 @@ function CompanySignupPage() {
               />
               <MediaGalleryUploader
                 label="Fotos"
-                hint={`Hasta ${MAX_COMPANY_PHOTOS}. La primera es la de portada.`}
+                hint={`Hasta ${SIGNUP_MAX_PHOTOS}. La primera es la de portada. Con Sala o Local, más después.`}
                 urls={photos}
-                maxItems={MAX_COMPANY_PHOTOS}
+                maxItems={SIGNUP_MAX_PHOTOS}
                 mediaType="image"
                 onChange={setPhotos}
               />

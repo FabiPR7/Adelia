@@ -171,7 +171,7 @@ export function publicWebsite(value: unknown): string {
 }
 
 function mapPublicCompany(id: string, data: FirebaseFirestore.DocumentData) {
-  const photos = stringList(data.photos, 5)
+  const photos = stringList(data.photos, 10)
   const characteristics = stringList(data.characteristics, 20)
   const venueTypes = stringList(data.venueTypes, 3)
   const amenities = stringList(data.amenities, 40)
@@ -207,7 +207,7 @@ function mapPublicCompany(id: string, data: FirebaseFirestore.DocumentData) {
     logoUrl: (data.logoUrl as string) ?? '',
     photos,
     mainPhotoIndex: typeof data.mainPhotoIndex === 'number'
-      ? Math.max(0, Math.min(4, Math.trunc(data.mainPhotoIndex)))
+      ? Math.max(0, Math.min(9, Math.trunc(data.mainPhotoIndex)))
       : 0,
     videos: stringList(data.videos, 2),
     characteristics,

@@ -47,7 +47,7 @@ export const COMPANY_PLANS: CompanyPlan[] = [
     ],
     features: [
       'Apareces en la web de Adelia: búsqueda y ficha pública del local',
-      'Perfil: logo, hasta 5 fotos, descripción, características y mapa',
+      'Perfil: logo, hasta 3 fotos, descripción, características y mapa',
       'Reservas: calendario, altas manuales, estados y control de asistencia',
       'Correos automáticos de solicitud y de confirmación (plantilla Adelia)',
       'Enlace público de reservas y código QR para la puerta',
@@ -74,6 +74,7 @@ export const COMPANY_PLANS: CompanyPlan[] = [
       { label: 'Promos', value: '3 Oferta' },
     ],
     features: [
+      'Hasta 5 fotos en tu perfil público',
       'Hasta 15 mesas y 1 mapa activo: el cliente elige mesa al reservar',
       '3 cartas con fotografías y disposición en lista o cuadrícula',
       'Importación Excel de productos de la carta',
@@ -113,7 +114,7 @@ export const COMPANY_PLANS: CompanyPlan[] = [
       'Todos los informes: reservas, clientes, productos y reseñas',
       'Compite: visibilidad, descuentos de la app y premios para el restaurante',
       'Mayor visibilidad en el descubrimiento de Adelia',
-      'Vídeos en el perfil público',
+      'Hasta 10 fotos y 2 vídeos en tu perfil público',
     ],
     ctaLabel: 'Contratar Local',
   },
@@ -165,6 +166,11 @@ export const COMPANY_PLAN_CAPABILITIES: CompanyPlanCapability[] = [
     id: 'profile',
     label: 'Perfil público con logo, fotos, descripción y mapa',
     values: { free: true, basic: true, premium: true, premium_plus: true },
+  },
+  {
+    id: 'photos',
+    label: 'Fotos en el perfil público',
+    values: { free: 3, basic: 5, premium: 10, premium_plus: 10 },
   },
   {
     id: 'reservations',
@@ -273,7 +279,7 @@ export const COMPANY_PLAN_CAPABILITIES: CompanyPlanCapability[] = [
   },
   {
     id: 'videos',
-    label: 'Vídeos en el perfil público',
+    label: 'Vídeos en el perfil público (hasta 2)',
     values: { free: false, basic: false, premium: true, premium_plus: true },
   },
   {
@@ -334,8 +340,14 @@ export function applyPlanCatalog(
 
   const capsByPlan = new Map(docs.map((doc) => [doc.id, doc.caps ?? {}]))
   const labels = new Map(capabilityLabels.map((entry) => [entry.id, entry.label]))
+  // Las del documento, en su orden; detrás, las que el código conoce y la base
+  // de datos aún no (p. ej. una capacidad recién añadida), para no perderlas.
   const ids = capabilityLabels.length > 0
-    ? capabilityLabels.map((entry) => entry.id)
+    ? [
+        ...capabilityLabels.map((entry) => entry.id),
+        ...COMPANY_PLAN_CAPABILITIES.map((entry) => entry.id)
+          .filter((id) => !capabilityLabels.some((entry) => entry.id === id)),
+      ]
     : COMPANY_PLAN_CAPABILITIES.map((entry) => entry.id)
   const previous = new Map(COMPANY_PLAN_CAPABILITIES.map((entry) => [entry.id, entry]))
 

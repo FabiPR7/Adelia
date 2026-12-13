@@ -1558,9 +1558,9 @@ function mapCompany(id: string, data: Record<string, unknown>): Company {
     description: (data.description as string) ?? '',
     contactEmail: (data.contactEmail as string) ?? '',
     logoUrl: (data.logoUrl as string) ?? '',
-    photos: Array.isArray(data.photos) ? (data.photos as string[]).slice(0, 5) : [],
+    photos: Array.isArray(data.photos) ? (data.photos as string[]).slice(0, 10) : [],
     mainPhotoIndex: typeof data.mainPhotoIndex === 'number'
-      ? Math.max(0, Math.min(4, Math.trunc(data.mainPhotoIndex)))
+      ? Math.max(0, Math.min(9, Math.trunc(data.mainPhotoIndex)))
       : 0,
     videos: Array.isArray(data.videos) ? (data.videos as string[]).slice(0, 2) : [],
     ...(() => {

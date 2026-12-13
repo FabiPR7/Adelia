@@ -118,5 +118,6 @@ export const COMPANY_CHARACTERISTIC_OPTIONS = [
 export type CompanyCharacteristicOption = (typeof COMPANY_CHARACTERISTIC_OPTIONS)[number]
 
 export const MAX_COMPANY_CHARACTERISTICS = 10
-export const MAX_COMPANY_PHOTOS = 5
+/** Tope absoluto (plan Local). Cada plan tiene el suyo: planMaxPhotos. */
+export const MAX_COMPANY_PHOTOS = 10
 export const MAX_COMPANY_VIDEOS = 2

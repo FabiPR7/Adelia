@@ -27,7 +27,8 @@ function signupProfileFromBody(body: Record<string, unknown>) {
     latitude: typeof body.latitude === 'number' ? body.latitude : null,
     longitude: typeof body.longitude === 'number' ? body.longitude : null,
     logoUrl: typeof body.logoUrl === 'string' ? body.logoUrl : '',
-    photos: Array.isArray(body.photos) ? body.photos as string[] : [],
+    // El alta empieza en Mesa: hasta 3 fotos (con Sala o Local se suben más luego).
+    photos: Array.isArray(body.photos) ? (body.photos as string[]).slice(0, 3) : [],
     characteristics: Array.isArray(body.characteristics) ? body.characteristics as string[] : [],
     venueTypes: Array.isArray(body.venueTypes) ? body.venueTypes as string[] : [],
     amenities: Array.isArray(body.amenities) ? body.amenities as string[] : [],

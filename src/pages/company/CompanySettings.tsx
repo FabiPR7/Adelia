@@ -17,6 +17,9 @@ import {
   planMaxCount,
   planMaxFloorPlans,
   planRequiredForCount,
+  planRequiredForPhotos,
+  planMaxPhotos,
+  planMaxVideos,
   requiredPlanName,
 } from '../../data/companyPlanLimits'
 import { LockedControl, PlanLockHint } from '../../components/PlanLockHint'
@@ -434,6 +437,9 @@ const CompanySettings = forwardRef(function CompanySettings(
   const allowsDeposits = planAllowsDeposits(planId)
   const allowsFloorPlan = planAllowsFloorPlan(planId)
   const maxTables = planMaxCount(planId, 'tables')
+  // Lo que ya tenía subido se queda aunque su plan permita menos: solo no puede añadir más.
+  const maxPhotos = Math.max(planMaxPhotos(planId), company?.photos?.length ?? 0)
+  const maxVideos = Math.max(planMaxVideos(planId), company?.videos?.length ?? 0)
   const maxActiveMaps = planMaxCount(planId, 'active_maps')
   const maxFloorPlans = planMaxFloorPlans(planId) ?? MAX_FLOOR_PLANS
   const [form, setForm] = useState<CompanySettingsPayload | null>(null)
@@ -1837,10 +1843,17 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Fotos</span>
-              <span>Hasta {MAX_COMPANY_PHOTOS}. Marca la principal con ★.</span>
+              <span>Hasta {maxPhotos}. Marca la principal con ★.</span>
               <span className={form.photos.length >= 3 ? styles.rowStatusOk : styles.rowStatusTodo}>
-                <ImageIcon size={13} aria-hidden="true" /> {form.photos.length} de {MAX_COMPANY_PHOTOS}
+                <ImageIcon size={13} aria-hidden="true" /> {form.photos.length} de {maxPhotos}
               </span>
+              {form.photos.length >= maxPhotos && maxPhotos < MAX_COMPANY_PHOTOS ? (
+                <PlanLockHint
+                  feature={`subir hasta ${planMaxPhotos(planRequiredForPhotos(maxPhotos + 1))} fotos`}
+                  capabilityId="photos"
+                  requiredPlanId={planRequiredForPhotos(maxPhotos + 1)}
+                />
+              ) : null}
             </div>
             <div className={`${styles.settingsRowField} ${styles.settingsRowFieldWide}`}>
               <div className={styles.embeddedPicker}>
@@ -1848,7 +1861,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                   label="Fotos del local"
                   hideLabel
                   urls={form.photos}
-                  maxItems={MAX_COMPANY_PHOTOS}
+                  maxItems={maxPhotos}
                   mediaType="image"
                   mainPhotoIndex={form.mainPhotoIndex}
                   onMainPhotoIndexChange={(mainPhotoIndex) => setForm({ ...form, mainPhotoIndex })}
@@ -1864,20 +1877,24 @@ const CompanySettings = forwardRef(function CompanySettings(
           <div className={styles.settingsRow}>
             <div className={styles.settingsRowLabel}>
               <span className={styles.settingsRowTitle}>Vídeos</span>
-              <span>Opcional. Un clip corto.</span>
+              <span>{maxVideos > 0 ? 'Opcional. Un clip corto.' : 'Con el plan Local.'}</span>
             </div>
             <div className={`${styles.settingsRowField} ${styles.settingsRowFieldWide}`}>
-              <div className={styles.embeddedPicker}>
-                <MediaGalleryUploader
-                  label="Vídeos del local"
-                  hideLabel
-                  hint={companyVideoUploadHint(MAX_COMPANY_VIDEOS)}
-                  urls={form.videos}
-                  maxItems={MAX_COMPANY_VIDEOS}
-                  mediaType="video"
-                  onChange={(videos) => setForm({ ...form, videos })}
-                />
-              </div>
+              {maxVideos > 0 ? (
+                <div className={styles.embeddedPicker}>
+                  <MediaGalleryUploader
+                    label="Vídeos del local"
+                    hideLabel
+                    hint={companyVideoUploadHint(Math.min(maxVideos, MAX_COMPANY_VIDEOS))}
+                    urls={form.videos}
+                    maxItems={Math.min(maxVideos, MAX_COMPANY_VIDEOS)}
+                    mediaType="video"
+                    onChange={(videos) => setForm({ ...form, videos })}
+                  />
+                </div>
+              ) : (
+                <PlanLockHint feature="subir vídeos a tu perfil" capabilityId="videos" />
+              )}
             </div>
           </div>
         </div>

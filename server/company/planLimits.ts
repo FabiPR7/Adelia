@@ -16,10 +16,10 @@ const PROMO_TYPE_CAPABILITY: Record<string, string> = {
  * respaldo cuando la colección está vacía o no responde.
  */
 const DEFAULT_CAPS: Record<StoredPlanId, Record<string, RemoteCapValue>> = {
-  free: { menus: 1, menu_photos: false, menu_pdf: false, active_maps: false, deposits: false, promos_offer: false, promos_limited: false, promos_attendance: false },
-  basic: { menus: 3, menu_photos: true, menu_pdf: false, active_maps: 1, deposits: true, promos_offer: 3, promos_limited: false, promos_attendance: false },
-  premium: { menus: 5, menu_photos: true, menu_pdf: true, active_maps: 5, deposits: true, promos_offer: 10, promos_limited: 10, promos_attendance: 10 },
-  premium_plus: { menus: 5, menu_photos: true, menu_pdf: true, active_maps: 5, deposits: true, promos_offer: 10, promos_limited: 10, promos_attendance: 10 },
+  free: { photos: 3, videos: false, menus: 1, menu_photos: false, menu_pdf: false, active_maps: false, deposits: false, promos_offer: false, promos_limited: false, promos_attendance: false },
+  basic: { photos: 5, videos: false, menus: 3, menu_photos: true, menu_pdf: false, active_maps: 1, deposits: true, promos_offer: 3, promos_limited: false, promos_attendance: false },
+  premium: { photos: 10, videos: true, menus: 5, menu_photos: true, menu_pdf: true, active_maps: 5, deposits: true, promos_offer: 10, promos_limited: 10, promos_attendance: 10 },
+  premium_plus: { photos: 10, videos: true, menus: 5, menu_photos: true, menu_pdf: true, active_maps: 5, deposits: true, promos_offer: 10, promos_limited: 10, promos_attendance: 10 },
 }
 
 export function parseStoredPlanId(value: unknown): StoredPlanId {
@@ -91,6 +91,18 @@ export function planAllowsMenuGrid(planId: StoredPlanId): boolean {
 
 export function planMaxActiveMaps(planId: StoredPlanId): number | null {
   return capabilityMax(planId, 'active_maps')
+}
+
+/** Fotos del perfil público: Mesa 3, Sala 5, Local 10 (nunca más de 10). */
+export function planMaxPhotos(planId: StoredPlanId): number {
+  const max = capabilityMax(planId, 'photos')
+  return max == null ? 10 : Math.min(max, 10)
+}
+
+/** Vídeos del perfil público: 2 con Local, ninguno con Mesa ni Sala. */
+export function planMaxVideos(planId: StoredPlanId): number {
+  const max = capabilityMax(planId, 'videos')
+  return max == null ? 2 : Math.min(max, 2)
 }
 
 export function planAllowsDeposits(planId: StoredPlanId): boolean {
