@@ -341,7 +341,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
       {
         heading: '4. Reseñas',
         paragraphs: [
-          'Solo puede publicar una reseña quien tiene una cuenta con una reserva confirmada en ese local; comprobamos esa relación antes de publicarla. Las reseñas muestran el nombre de quien las escribe y la fecha.',
+          'Solo puede publicar una reseña quien tiene cuenta y ha ido al local: con una reserva suya que ya ha pasado (y a la que no faltó) o con un consumo validado por el local. Nuestro servidor lo comprueba antes de publicarla, y la ficha lo indica junto a las reseñas. Las reseñas muestran el nombre de quien las escribe y la fecha.',
           'Las reseñas se publican sin pago y con independencia de la puntuación. El restaurante puede responder, pero no puede borrarlas ni cambiarlas. Las recompensas que recibe quien opina no dependen de que la opinión sea positiva.',
           'Debes contar tu experiencia real. Están prohibidas las reseñas falsas, compradas o escritas por el propio local o por encargo suyo, y puede suspenderse la cuenta de quien las publique.',
         ],
@@ -469,7 +469,7 @@ export const PUBLIC_LEGAL_DOCUMENTS: Record<PublicLegalDocId, PublicLegalDocumen
         heading: '5. Obligaciones del restaurante',
         paragraphs: [
           'Tener base legal para el tratamiento, informar a sus clientes, atender sus derechos y no usar los datos para fines incompatibles ni enviar publicidad sin base legal.',
-          'Las bajas de publicidad que pidan los comensales (al reservar o desde un correo) las aplica Adelia automáticamente en todos los correos de reserva. El restaurante debe respetarlas también si contacta con sus clientes por otros medios.',
+          'Las bajas de publicidad que pidan los comensales (al reservar o desde un correo) las aplica Adelia automáticamente en todos los correos de reserva.',
         ],
       },
       {
