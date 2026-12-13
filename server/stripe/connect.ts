@@ -19,19 +19,26 @@ function companyStripeRefreshUrl(tab = 'reservation-settings'): string {
   return `${getAppBaseUrl()}/panel?tab=${encodeURIComponent(tab)}&stripe=refresh`
 }
 
+/** Error con mensaje para el restaurante (en español, sin detalles técnicos). */
+export class StripeConnectSetupError extends Error {}
+
+const CROSS_MODE_ACCOUNT_MESSAGE = /created with a (test|live) ?mode key|similar object exists in (test|live) mode/i
+
 /**
  * La clave actual no puede acceder a esa cuenta: se conectó con otra clave (por
  * ejemplo en modo de prueba) o el restaurante revocó el acceso.
  */
-/** Error con mensaje para el restaurante (en español, sin detalles técnicos). */
-export class StripeConnectSetupError extends Error {}
-
 export function isStripeAccountUnavailable(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false
   }
-  const { type, code } = error as { type?: unknown; code?: unknown }
-  return type === 'StripePermissionError' || code === 'account_invalid' || code === 'resource_missing'
+  const { type, code, message } = error as { type?: unknown; code?: unknown; message?: unknown }
+  if (type === 'StripePermissionError' || code === 'account_invalid' || code === 'resource_missing') {
+    return true
+  }
+  // Cuenta creada en modo prueba usada con la clave real (o al revés): Stripe
+  // responde sin código, solo con el mensaje.
+  return typeof message === 'string' && CROSS_MODE_ACCOUNT_MESSAGE.test(message)
 }
 
 export async function readCompanyStripeSnapshot(companyId: string): Promise<CompanyStripeSnapshot> {

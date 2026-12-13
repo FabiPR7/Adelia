@@ -3,7 +3,7 @@ import { buildBookingRules } from '../reservations/bookingRules.ts'
 import { countBookableTables } from '../data/companyTables.ts'
 import { Router, type Request, type Response } from 'express'
 import { adminDb } from '../firebase-admin.ts'
-import { verifyCustomerUid } from '../auth/verifyRequest.ts'
+import { RequestAuthError, verifyCustomerUid } from '../auth/verifyRequest.ts'
 import { createRateLimit } from '../middleware/rateLimit.ts'
 import { PIN_LOCKED_MESSAGE, isPromotionPinLocked, recordWrongPromotionPin, resolveCompanyPromotionPin } from '../utils/companyPromotionPin.ts'
 import { normalizePromotionPinCode } from '../utils/promotionPin.ts'
@@ -327,8 +327,8 @@ router.post('/validate-pin', validatePinRateLimit, async (req: Request, res: Res
     if (currentPin !== normalizedPin) await recordWrongPromotionPin(companyRef)
     res.json({ valid: currentPin === normalizedPin })
   } catch (error) {
-    console.error('Validate promotion pin error:', error)
-    const unauthorized = error instanceof Error && error.message.includes('cliente')
+    const unauthorized = error instanceof RequestAuthError
+    if (!unauthorized) console.error('Validate promotion pin error:', error)
     res.status(unauthorized ? 401 : 500).json({
       error: unauthorized ? error.message : 'No se pudo validar el código PIN.',
     })

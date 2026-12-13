@@ -13,6 +13,9 @@ export interface VerifiedRequestUser {
   decoded: Awaited<ReturnType<typeof adminAuth.verifyIdToken>>
 }
 
+/** Falta la sesión o no vale: la ruta debe responder 401, no 500. */
+export class RequestAuthError extends Error {}
+
 /** Admin de verdad: rol admin y esta sesión ha pasado el código del móvil. */
 export function isVerifiedAdmin(user: VerifiedRequestUser): boolean {
   return user.data.role === 'admin' && hasAdminSecondFactor(user.decoded)
@@ -26,20 +29,27 @@ function bearerToken(req: Request): string {
 async function verifyRequestUser(req: Request): Promise<VerifiedRequestUser> {
   const token = bearerToken(req)
   if (!token) {
-    throw new Error('No autorizado.')
+    throw new RequestAuthError('No autorizado.')
   }
 
   // Si la entrada de /api/customer ya comprobó el token, se reutiliza.
   const cached = req.res?.locals?.decodedToken as Awaited<ReturnType<typeof adminAuth.verifyIdToken>> | undefined
-  const decoded = cached ?? await adminAuth.verifyIdToken(token)
+  let decoded = cached
+  if (!decoded) {
+    try {
+      decoded = await adminAuth.verifyIdToken(token)
+    } catch {
+      throw new RequestAuthError('Tu sesión ha caducado. Vuelve a iniciar sesión.')
+    }
+  }
   const userSnap = await adminDb.collection('users').doc(decoded.uid).get()
   if (!userSnap.exists) {
-    throw new Error('Perfil no encontrado.')
+    throw new RequestAuthError('Perfil no encontrado.')
   }
 
   const data = userSnap.data()!
   if (data.blocked === true) {
-    throw new Error('No autorizado.')
+    throw new RequestAuthError('No autorizado.')
   }
 
   const email = typeof data.email === 'string'
@@ -52,7 +62,7 @@ async function verifyRequestUser(req: Request): Promise<VerifiedRequestUser> {
 export async function verifyCustomerUid(req: Request): Promise<VerifiedRequestUser> {
   const user = await verifyRequestUser(req)
   if (user.data.role !== 'customer' || !user.email) {
-    throw new Error('Debes iniciar sesión como cliente.')
+    throw new RequestAuthError('Debes iniciar sesión como cliente.')
   }
   return user
 }
@@ -97,7 +107,7 @@ export async function verifyCompanyAccount(req: Request): Promise<VerifiedReques
   const user = await verifyRequestUser(req)
   const companyId = typeof user.data.companyId === 'string' ? user.data.companyId.trim() : ''
   if (user.data.role !== 'company' || !companyId) {
-    throw new Error('Debes iniciar sesión como restaurante.')
+    throw new RequestAuthError('Debes iniciar sesión como restaurante.')
   }
   return { ...user, companyId }
 }

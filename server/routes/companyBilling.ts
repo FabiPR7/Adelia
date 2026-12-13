@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { adminDb } from '../firebase-admin.ts'
-import { verifyCompanyAccount } from '../auth/verifyRequest.ts'
+import { RequestAuthError, verifyCompanyAccount } from '../auth/verifyRequest.ts'
 import {
   applyDuePendingPlan,
   CompanyDeletionBlockedError,
@@ -129,6 +129,10 @@ router.post('/account/delete', async (req: Request, res: Response) => {
   } catch (error) {
     if (error instanceof CompanyDeletionBlockedError) {
       res.status(409).json({ error: error.message })
+      return
+    }
+    if (error instanceof RequestAuthError) {
+      res.status(401).json({ error: error.message })
       return
     }
     console.error('Delete company account error:', error)
