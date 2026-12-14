@@ -82,9 +82,9 @@ export function shouldCaptureDepositOnCancellation(
   depositCancellationHours: number | null | undefined,
   cancelledAt: Date = new Date(),
 ): boolean {
-  if (typeof depositCancellationHours !== 'number' || depositCancellationHours <= 0) {
-    return true
-  }
+  const hours = typeof depositCancellationHours === 'number' && depositCancellationHours > 0
+    ? depositCancellationHours
+    : DEFAULT_DEPOSIT_CANCELLATION_HOURS
 
   const msUntilReservation = reservationStart.getTime() - cancelledAt.getTime()
 
@@ -93,13 +93,11 @@ export function shouldCaptureDepositOnCancellation(
   }
 
   const hoursUntilReservation = msUntilReservation / (1000 * 60 * 60)
-  return hoursUntilReservation < depositCancellationHours
+  return hoursUntilReservation < hours
 }
 
-export function formatDepositCancellationPolicy(hours: number | null | undefined): string | null {
-  if (typeof hours !== 'number' || hours <= 0) {
-    return null
-  }
+export function formatDepositCancellationPolicy(value: number | null | undefined): string | null {
+  const hours = typeof value === 'number' && value > 0 ? value : DEFAULT_DEPOSIT_CANCELLATION_HOURS
 
   return `Si cancelas con al menos ${hours} ${hours === 1 ? 'hora' : 'horas'} de antelación, no se cobrará la fianza.`
 }

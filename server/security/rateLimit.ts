@@ -214,6 +214,13 @@ function bucketFor(req: Request): {
     return { name: 'authBootstrap', max: 12, windowMs: 15 * 60_000, key: clientKey(req), distributed: true, failClosed: true }
   }
 
+  // Cada llamada prepara una retención en la tarjeta: con tope alto servía para
+  // probar tarjetas robadas en la cuenta de Stripe del local. Un cliente real
+  // necesita 1 o 2 por reserva.
+  if (req.method === 'POST' && url.includes('/deposit-intent')) {
+    return { name: 'depositIntent', max: 12, windowMs: 60 * 60_000, key: clientKey(req), distributed: true, failClosed: true }
+  }
+
   if (
     req.method === 'POST'
     && (

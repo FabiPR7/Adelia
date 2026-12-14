@@ -18,7 +18,7 @@ import {
   type StoredReservationState,
 } from '../reservations/panelReservationRules.ts'
 import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
-import { syncReservationDepositForStatus } from '../stripe/deposits.ts'
+import { DepositExpiredError, syncReservationDepositForStatus } from '../stripe/deposits.ts'
 
 // Cambios del panel del restaurante sobre sus reservas. Antes el panel escribía
 // directamente en la base de datos; ahora pasa por aquí y el servidor comprueba
@@ -77,6 +77,7 @@ async function settleDeposit(
     await syncReservationDepositForStatus({ reservationId, companyId, status })
     return undefined
   } catch (error) {
+    if (error instanceof DepositExpiredError) return `La reserva se ha guardado. ${error.message}`
     console.error('Reservation deposit settle error:', reservationId, error)
     return 'La reserva se ha guardado, pero no se pudo gestionar la fianza. Revísala en Stripe.'
   }
@@ -243,6 +244,21 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
     if (editBlock) {
       res.status(editBlock.httpStatus).json({ error: editBlock.error })
       return
+    }
+
+    // Con fianza retenida: Stripe guarda la retención unos 7 días desde que se
+    // reservó. Más tarde no se podría cobrar si no viene, así que no se mueve tanto.
+    if (slotChanged && status !== 'cancelled' && hasAuthorizedDeposit(owned.data)) {
+      await ensureBusinessRules()
+      const authorizedAt = (owned.data.createdAt as Timestamp | undefined)?.toDate?.() ?? new Date()
+      const limit = new Date(authorizedAt.getTime() + getBusinessRules().depositMaxDaysAhead * 86_400_000)
+      if (startTime.getTime() > limit.getTime()) {
+        const limitLabel = limit.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' })
+        res.status(409).json({
+          error: `Esta reserva tiene fianza y la tarjeta solo queda retenida unos días: puedes moverla como mucho hasta el ${limitLabel}. Para otra fecha, cancélala y que el cliente reserve de nuevo.`,
+        })
+        return
+      }
     }
 
     // Una sola lectura de la mesa: que sea de este local y que quepan.

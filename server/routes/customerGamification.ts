@@ -1,3 +1,4 @@
+import { madridYmd } from '../utils/madridDateTime.ts'
 import { createHash } from 'node:crypto'
 import { PIN_ATTEMPTS_MESSAGE, takePromotionPinAttempt } from '../security/rateLimit.ts'
 import { countLadderVisits, sortLadderSteps } from '../promotions/ladderProgress.ts'
@@ -1047,7 +1048,8 @@ router.post('/claim-standard', registerConsumptionRateLimit, async (req: Request
       return
     }
 
-    const today = new Date().toISOString().slice(0, 10)
+    // Día de España: con el de Londres, entre las 0 y las 1-2 h contaba el día anterior.
+    const today = madridYmd(new Date())
     const claimId = `standard-${customer.uid}-${promotionId}-${today}`
     const claim = {
       promotionId,

@@ -91,7 +91,8 @@ export async function createSaasCheckoutSession(input: {
   }
   const period = input.period ?? 'monthly'
   // La oferta de por vida termina el 1/1/2027 (hora de España).
-  if (period === 'lifetime' && Date.now() >= Date.parse('2027-01-01T00:00:00+01:00')) {
+  // Stripe exige que el pago siga abierto al menos 30 minutos.
+  if (period === 'lifetime' && Date.now() >= LIFETIME_OFFER_END_MS - 30 * 60_000) {
     throw new SaasCheckoutBlockedError('La oferta de por vida ya ha terminado.')
   }
   if (period === 'lifetime' && input.planId !== 'premium') {
@@ -156,6 +157,8 @@ export async function createSaasCheckoutSession(input: {
     ? await stripe.checkout.sessions.create({
         ...common,
         mode: 'payment',
+        // La página de pago caduca cuando acaba la oferta (si no, duraba 24 h más).
+        expires_at: Math.floor(Math.min(Date.now() + 23 * 3_600_000, LIFETIME_OFFER_END_MS) / 1000),
         line_items: [{ price: priceId, quantity: 1, tax_rates: [taxRateId] }],
         ...(customerId ? {} : { customer_creation: 'always' as const }),
         invoice_creation: {
@@ -183,7 +186,17 @@ export async function createSaasCheckoutSession(input: {
   return { url: session.url, testMode: isStripeTestMode() }
 }
 
+/** La oferta de por vida termina el 1/1/2027 a las 0:00 (hora de España). */
+const LIFETIME_OFFER_END_MS = Date.parse('2027-01-01T00:00:00+01:00')
+
 let cachedPortalConfigurationId: string | null = null
+
+/**
+ * Al subir de plan desde el portal se cobra la diferencia en el momento. Con
+ * «create_prorations» se cobraba en la siguiente renovación, y si se daba de baja
+ * antes disfrutaba del plan caro sin pagarlo.
+ */
+const PORTAL_PRORATION = 'always_invoice' as const
 
 /**
  * Configuración del portal de Adelia (metadata adelia=planes): deja cambiar
@@ -196,8 +209,13 @@ async function adeliaPortalConfigurationId(stripe: Stripe): Promise<string | nul
   }
   try {
     const list = await stripe.billingPortal.configurations.list({ active: true, limit: 50 })
-    cachedPortalConfigurationId = list.data.find((item) => item.metadata?.adelia === 'planes')?.id
-      ?? await createAdeliaPortalConfiguration(stripe)
+    const existing = list.data.find((item) => item.metadata?.adelia === 'planes')
+    if (existing && existing.features.subscription_update.proration_behavior !== PORTAL_PRORATION) {
+      await stripe.billingPortal.configurations.update(existing.id, {
+        features: { subscription_update: { proration_behavior: PORTAL_PRORATION } },
+      })
+    }
+    cachedPortalConfigurationId = existing?.id ?? await createAdeliaPortalConfiguration(stripe)
   } catch (error) {
     console.warn('portal de Stripe:', error instanceof Error ? error.message : error)
     cachedPortalConfigurationId = null
@@ -242,7 +260,7 @@ async function createAdeliaPortalConfiguration(stripe: Stripe): Promise<string> 
       subscription_update: {
         enabled: true,
         default_allowed_updates: ['price'],
-        proration_behavior: 'create_prorations',
+        proration_behavior: PORTAL_PRORATION,
         products: [...byProduct].map(([product, prices]) => ({ product, prices })),
       },
     },
@@ -502,6 +520,41 @@ function sessionPeriod(session: Stripe.Checkout.Session): 'monthly' | 'annual' |
   return billing === 'annual' ? 'annual' : 'monthly'
 }
 
+/**
+ * Devuelve la parte no usada del último periodo pagado de una suscripción. true
+ * si se devolvió (o no había nada que devolver); false si falló y conviene prorratear.
+ */
+async function refundUnusedSubscriptionTime(subscriptionId: string): Promise<boolean> {
+  if (!subscriptionId) return true
+  try {
+    const stripe = createStripeClient()
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId, { expand: ['latest_invoice'] })
+    if (!['active', 'past_due'].includes(subscription.status)) return true
+    const raw = subscription as unknown as { current_period_start?: number; current_period_end?: number }
+    const item = subscription.items.data[0] as unknown as { current_period_start?: number; current_period_end?: number } | undefined
+    const start = item?.current_period_start ?? raw.current_period_start ?? 0
+    const end = item?.current_period_end ?? raw.current_period_end ?? 0
+    const invoice = subscription.latest_invoice as Stripe.Invoice | null
+    if (!start || end <= start || !invoice || typeof invoice === 'string' || invoice.status !== 'paid' || !invoice.amount_paid) {
+      return true
+    }
+    const unusedFraction = Math.min(1, Math.max(0, (end - Date.now() / 1000) / (end - start)))
+    const amount = Math.floor(invoice.amount_paid * unusedFraction)
+    if (amount < 50) return true
+    const payments = await stripe.invoicePayments.list({ invoice: invoice.id, limit: 1 })
+    const paymentIntentId = stripeObjectId(payments.data[0]?.payment?.payment_intent)
+    if (!paymentIntentId) return false
+    await stripe.refunds.create(
+      { payment_intent: paymentIntentId, amount, metadata: { adelia: 'lifetime_upgrade', subscriptionId } },
+      { idempotencyKey: `lifetime-refund-${subscriptionId}` },
+    )
+    return true
+  } catch (error) {
+    console.error('No se pudo devolver lo no usado de la suscripción', subscriptionId, error)
+    return false
+  }
+}
+
 /** Cancela en Stripe una suscripción que ya no se usa (cambio a otra o a «de por vida»). */
 async function cancelReplacedStripeSubscription(
   subscriptionId: string,
@@ -604,7 +657,10 @@ async function upsertSaasSubscriptionFromCheckout(
       },
       { merge: true },
     )
-    await cancelReplacedStripeSubscription(previousSubscriptionId, '')
+    // Lo pagado y no usado de la suscripción anterior se devuelve a la tarjeta:
+    // como saldo a favor no serviría, porque el plan de por vida no tiene más facturas.
+    const refunded = await refundUnusedSubscriptionTime(previousSubscriptionId)
+    await cancelReplacedStripeSubscription(previousSubscriptionId, '', { prorate: !refunded })
   } else {
     let trialing = false
     if (subscriptionId) {
@@ -705,6 +761,12 @@ async function cancelSubscriptionOnFullRefund(paymentIntentId: string): Promise<
     .limit(1)
     .get()
   if (matches.empty) {
+    return
+  }
+  // Solo la factura del periodo en curso quita el plan: devolver un mes antiguo o
+  // un ajuste pequeño no debe dar de baja una suscripción que sigue pagada.
+  const subscription = await createStripeClient().subscriptions.retrieve(subscriptionId)
+  if (stripeObjectId(subscription.latest_invoice) !== invoiceId) {
     return
   }
   const companyRef = matches.docs[0].ref

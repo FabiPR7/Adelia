@@ -25,7 +25,12 @@ import { notifyReservationCancelled } from '../notifications/reservationEvents.t
 import { createCompanyNotification } from '../notifications/companyNotifications.ts'
 import { evaluateClientCancellation } from '../reservations/cancellation.ts'
 import { cancelInvitesForReservation, createReservationInvites } from '../reservations/invites.ts'
-import { createReservationWithOccupiedSlot, SlotUnavailableError } from '../reservations/bookReservation.ts'
+import {
+  createReservationWithOccupiedSlot,
+  depositClaimRef,
+  isAlreadyExistsError,
+  SlotUnavailableError,
+} from '../reservations/bookReservation.ts'
 import { readCompanyOps } from '../data/companyOps.ts'
 import { madridDayRange } from '../utils/madridDateTime.ts'
 import { computeDaySlots, promoDayBlockMessage, promoSlotReason, isPromoTimeConstrained, type SlotPromotion } from '../reservations/slotAvailability.ts'
@@ -1146,6 +1151,9 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
     }
 
     const reservationRef = adminDb.collection('reservations').doc()
+    const depositClaim = typeof reservationData.depositPaymentIntentId === 'string'
+      ? depositClaimRef(reservationData.depositPaymentIntentId)
+      : undefined
     if (useExtraPax) {
       // Para devolver la carta si cancela con 24 h o más de antelación.
       reservationData.usedExtraPax = true
@@ -1163,6 +1171,7 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
         const statsRef = userGamificationRef(customer.uid)
         const state = await createReservationWithOccupiedSlot({
           reservationRef,
+          claimRef: depositClaim,
           reservationData,
           companyId: company.id,
           tableId: table,
@@ -1190,6 +1199,7 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
       } else {
         await createReservationWithOccupiedSlot({
           reservationRef,
+          claimRef: depositClaim,
           reservationData,
           companyId: company.id,
           tableId: table,
@@ -1200,6 +1210,10 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
     } catch (itemError) {
       if (itemError instanceof SlotUnavailableError) {
         res.status(409).json({ error: itemError.message })
+        return
+      }
+      if (depositClaim && isAlreadyExistsError(itemError)) {
+        res.status(409).json({ error: 'Esa fianza ya está asociada a otra reserva.' })
         return
       }
       const message = itemError instanceof Error ? itemError.message : 'No se pudo crear la reserva.'

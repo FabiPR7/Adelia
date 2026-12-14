@@ -9,6 +9,9 @@ export type ReservationDepositStatus =
   | 'released'
   | 'failed'
 
+/** El mismo que src/utils/reservationDeposit.ts enseña al cliente. */
+const DEFAULT_DEPOSIT_CANCELLATION_HOURS = 24
+
 function getReservationStartTime(reservation: Record<string, unknown>): Date | null {
   const startTime = reservation.startTime as { toDate?: () => Date } | undefined
 
@@ -24,9 +27,10 @@ export function shouldCaptureDepositOnCancellation(
   depositCancellationHours: number | null | undefined,
   cancelledAt: Date = new Date(),
 ): boolean {
-  if (typeof depositCancellationHours !== 'number' || depositCancellationHours <= 0) {
-    return true
-  }
+  // Sin plazo propio vale el que se le enseña al cliente al reservar (24 h).
+  const hours = typeof depositCancellationHours === 'number' && depositCancellationHours > 0
+    ? depositCancellationHours
+    : DEFAULT_DEPOSIT_CANCELLATION_HOURS
 
   const msUntilReservation = reservationStart.getTime() - cancelledAt.getTime()
 
@@ -35,10 +39,11 @@ export function shouldCaptureDepositOnCancellation(
   }
 
   const hoursUntilReservation = msUntilReservation / (1000 * 60 * 60)
-  return hoursUntilReservation < depositCancellationHours
+  return hoursUntilReservation < hours
 }
 
-export type DepositCancelOutcome = 'none' | 'captured' | 'released'
+/** 'failed': Stripe no dejó cobrar ni liberar (cuenta cambiada, retención caducada…). */
+export type DepositCancelOutcome = 'none' | 'captured' | 'released' | 'failed'
 
 export function previewDepositCancellation(input: {
   reservation: Record<string, unknown>
@@ -106,25 +111,39 @@ export async function processReservationDepositOnCancel(input: {
     return 'none'
   }
 
-  if (!input.stripeAccountId) {
-    throw new Error('No se pudo gestionar la fianza: el restaurante no tiene pagos activos.')
-  }
+  // Si Stripe falla, la cancelación sigue adelante: el cliente nunca se queda sin
+  // poder cancelar. La fianza queda marcada para que el local la revise.
+  try {
+    if (!input.stripeAccountId) {
+      throw new Error('El restaurante no tiene pagos activos.')
+    }
 
-  if (preview.willCaptureDeposit) {
-    await captureReservationDeposit({
+    if (preview.willCaptureDeposit) {
+      await captureReservationDeposit({
+        paymentIntentId: input.reservation.depositPaymentIntentId as string,
+        connectedAccountId: input.stripeAccountId,
+        reservationId: input.reservationId,
+      })
+      return 'captured'
+    }
+
+    await releaseReservationDeposit({
       paymentIntentId: input.reservation.depositPaymentIntentId as string,
       connectedAccountId: input.stripeAccountId,
       reservationId: input.reservationId,
     })
-    return 'captured'
+    return 'released'
+  } catch (error) {
+    console.error('Deposit on cancel failed:', input.reservationId, error instanceof Error ? error.message : error)
+    await adminDb.collection('reservations').doc(input.reservationId).update({
+      depositStatus: 'failed',
+      depositError: preview.willCaptureDeposit
+        ? 'No se pudo cobrar la fianza al cancelar. Revísala en Stripe.'
+        : 'No se pudo liberar la fianza al cancelar. Stripe la libera sola a los 7 días.',
+      updatedAt: FieldValue.serverTimestamp(),
+    }).catch(() => undefined)
+    return 'failed'
   }
-
-  await releaseReservationDeposit({
-    paymentIntentId: input.reservation.depositPaymentIntentId as string,
-    connectedAccountId: input.stripeAccountId,
-    reservationId: input.reservationId,
-  })
-  return 'released'
 }
 
 export async function handleReservationDepositOnCancellation(input: {
@@ -213,6 +232,8 @@ export async function releaseUnusedDepositPaymentIntent(input: {
     .limit(1)
     .get()
   if (!used.empty) return false
+  // Otra petición con esta fianza ya la ha apuntado (su reserva va a guardarse).
+  if ((await adminDb.collection('depositClaims').doc(input.paymentIntentId).get()).exists) return false
   const stripe = createStripeClient()
   const paymentIntent = await stripe.paymentIntents.retrieve(
     input.paymentIntentId,
@@ -254,6 +275,13 @@ export async function verifyDepositPaymentIntent(input: {
   }
 }
 
+/** La retención de la tarjeta ya no existe (Stripe la suelta a los ~7 días). */
+export class DepositExpiredError extends Error {
+  constructor() {
+    super('La fianza no se ha cobrado: la tarjeta solo queda retenida unos 7 días desde la reserva y ese plazo ya pasó. Marca la asistencia el mismo día de la reserva.')
+  }
+}
+
 export async function captureReservationDeposit(input: {
   paymentIntentId: string
   connectedAccountId: string
@@ -272,6 +300,16 @@ export async function captureReservationDeposit(input: {
       updatedAt: FieldValue.serverTimestamp(),
     })
     return
+  }
+
+  if (paymentIntent.status === 'canceled') {
+    // Stripe suelta la retención a los ~7 días: ya no hay nada que cobrar.
+    await adminDb.collection('reservations').doc(input.reservationId).update({
+      depositStatus: 'failed',
+      depositError: 'La retención de la tarjeta caducó antes de cobrarla.',
+      updatedAt: FieldValue.serverTimestamp(),
+    })
+    throw new DepositExpiredError()
   }
 
   if (paymentIntent.status !== 'requires_capture') {

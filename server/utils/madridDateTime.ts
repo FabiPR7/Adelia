@@ -10,6 +10,14 @@ export function madridDateTime(ymd: string, time: string, timeZone = BUSINESS_TI
   }
 
   const utcMillis = Date.UTC(year, month - 1, day, hour, minute, 0)
+  // Dos pasadas: la diferencia horaria se mira en el instante ya corregido. Con una
+  // sola, los días de cambio de hora (marzo y octubre) daban una hora de más o de menos.
+  const firstGuess = utcMillis - zoneOffsetMs(utcMillis, timeZone)
+  return new Date(utcMillis - zoneOffsetMs(firstGuess, timeZone))
+}
+
+/** Cuánto va la hora de la zona por delante de UTC en ese instante. */
+function zoneOffsetMs(instantMs: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
@@ -19,7 +27,7 @@ export function madridDateTime(ymd: string, time: string, timeZone = BUSINESS_TI
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(new Date(utcMillis))
+  }).formatToParts(new Date(instantMs))
   const read = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value)
   const asUtc = Date.UTC(
@@ -30,8 +38,7 @@ export function madridDateTime(ymd: string, time: string, timeZone = BUSINESS_TI
     read('minute'),
     read('second'),
   )
-
-  return new Date(utcMillis - (asUtc - utcMillis))
+  return asUtc - Math.floor(instantMs / 1000) * 1000
 }
 
 function pad(value: number): string {

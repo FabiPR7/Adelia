@@ -87,6 +87,8 @@ export async function createReservationWithOccupiedSlot<T = void>(options: {
   endTime: Date
   prepare?: (transaction: Transaction) => Promise<T>
   apply?: (transaction: Transaction, prepared: T) => void
+  /** Documento que solo puede existir una vez (p. ej. la fianza): si ya existe, falla todo. */
+  claimRef?: DocumentReference
 }): Promise<T | undefined> {
   const overlapQuery = overlapCandidates(options.companyId, options.tableId, options.startTime, options.endTime)
 
@@ -108,9 +110,26 @@ export async function createReservationWithOccupiedSlot<T = void>(options: {
     if (options.apply && prepared !== undefined) {
       options.apply(transaction, prepared)
     }
+    if (options.claimRef) {
+      transaction.create(options.claimRef, {
+        reservationId: options.reservationRef.id,
+        createdAt: new Date(),
+      })
+    }
     transaction.set(options.reservationRef, options.reservationData)
     return prepared
   })
+}
+
+/** Firestore no deja crear un documento que ya existe (código 6). */
+export function isAlreadyExistsError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code
+  return code === 6 || code === 'already-exists' || code === 'ALREADY_EXISTS'
+}
+
+/** Una fianza (PaymentIntent) respalda una sola reserva: se apunta aquí dentro de la transacción. */
+export function depositClaimRef(paymentIntentId: string): DocumentReference {
+  return adminDb.collection('depositClaims').doc(paymentIntentId)
 }
 
 /**
