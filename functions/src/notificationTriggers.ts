@@ -71,7 +71,7 @@ export const onReservationUpdatedNotifications = onDocumentUpdated(
       if (before.status !== 'cancelled' && after.status === 'cancelled') {
         const cancelledBy = after.cancelledBy === 'client' ? 'client' : 'restaurant'
         await notifyReservationCancelled(reservationId, after, cancelledBy)
-        await cancelInvitesForReservation(reservationId)
+        await cancelInvitesForReservation(reservationId, cancelledBy)
       }
     } catch (error) {
       console.error(`Notification trigger failed for reservation ${reservationId}:`, error)

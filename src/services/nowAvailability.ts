@@ -132,10 +132,33 @@ export function nowBookingHref(item: NowRestaurant, pax: number | null): string 
 }
 
 /** Con reserva (o con una hora recién libre) por un lado; sin reserva, por otro. */
-export function splitNow(items: NowRestaurant[]): { booking: NowRestaurant[]; walkIn: NowRestaurant[] } {
+/** Distancia aproximada en km (suficiente para ordenar locales cercanos). */
+function roughKm(from: { lat: number; lng: number }, item: NowRestaurant): number {
+  if (item.latitude == null || item.longitude == null) return Number.POSITIVE_INFINITY
+  const kmPerDegLat = 111.32
+  const dLat = (item.latitude - from.lat) * kmPerDegLat
+  const dLng = (item.longitude - from.lng) * kmPerDegLat * Math.cos((from.lat * Math.PI) / 180)
+  return Math.hypot(dLat, dLng)
+}
+
+/**
+ * Con reserva / sin reserva. Si sabemos dónde estás, cada grupo va del más cercano
+ * al más lejano con tu posición exacta (el servidor la redondea a ~1 km para la
+ * caché y el orden salía cambiado: 614 m antes que 78 m).
+ */
+export function splitNow(
+  items: NowRestaurant[],
+  origin: { lat: number; lng: number } | null = null,
+): { booking: NowRestaurant[]; walkIn: NowRestaurant[] } {
+  const booking = items.filter((item) => item.state !== 'ask')
+  const walkIn = items.filter((item) => item.state === 'ask')
+  if (!origin) return { booking, walkIn }
+  const byDistance = (left: NowRestaurant, right: NowRestaurant) => roughKm(origin, left) - roughKm(origin, right)
+  const stateOrder = (item: NowRestaurant) => (item.state === 'book' ? 0 : 1)
   return {
-    booking: items.filter((item) => item.state !== 'ask'),
-    walkIn: items.filter((item) => item.state === 'ask'),
+    // Primero los que tienen mesa ya; dentro de cada tipo, el más cercano.
+    booking: [...booking].sort((left, right) => stateOrder(left) - stateOrder(right) || byDistance(left, right)),
+    walkIn: [...walkIn].sort(byDistance),
   }
 }
 

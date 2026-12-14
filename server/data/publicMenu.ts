@@ -217,12 +217,29 @@ async function readPublicCompanyMenu(
     boards = boards.slice(0, maxMenus)
   }
 
+  // Una carta sin ningún plato no se enseña al cliente (antes salía «Vinos» y
+  // al abrirla: «Esta carta aún no tiene platos»). Una lectura por carta.
+  const nodesRef = adminDb.collection('companies').doc(companyId).collection('menuNodes')
+  const hasProducts = await Promise.all(boards.map(async (board) => {
+    try {
+      const snap = await nodesRef
+        .where('boardId', '==', board.id)
+        .where('active', '==', true)
+        .where('nodeType', '==', 'product')
+        .limit(1)
+        .get()
+      return !snap.empty
+    } catch {
+      return true
+    }
+  }))
+  boards = boards.filter((_, index) => hasProducts[index])
+
   if (boardsOnly) return { boards, nodes: [] }
 
   const allowedBoardIds = new Set(boards.map((board) => board.id))
   // Una carta que no existe o está oculta: antes se leían todos los platos para nada.
   if (boardId && !allowedBoardIds.has(boardId)) return { boards, nodes: [] }
-  const nodesRef = adminDb.collection('companies').doc(companyId).collection('menuNodes')
   let nodesQuery: FirebaseFirestore.Query = nodesRef.where('active', '==', true)
   if (boardId && allowedBoardIds.has(boardId)) {
     nodesQuery = nodesQuery.where('boardId', '==', boardId)

@@ -123,7 +123,11 @@ function CustomerNotificationsTab() {
           {notifications.map((notification) => {
             const inviteId = notification.data.inviteId
             const isInvite = notification.type === 'reservation_invite_received' && Boolean(inviteId)
-            const inviteResolved = Boolean(inviteId && resolvedInviteIds.includes(inviteId))
+            // El servidor apunta cómo acabó la invitación (aceptada, rechazada o reserva cancelada).
+            const inviteResolved = Boolean(inviteId && (
+              resolvedInviteIds.includes(inviteId)
+              || (notification.data.inviteStatus && notification.data.inviteStatus !== 'pending')
+            ))
 
             return (
               <li key={notification.id}>
@@ -169,7 +173,7 @@ function CustomerNotificationsTab() {
                     </div>
                   ) : null}
                   {isInvite && inviteResolved ? (
-                    <p className={styles.inviteDone}>Invitación respondida</p>
+                    <p className={styles.inviteDone}>{notification.data.inviteStatus === 'cancelled' ? 'La reserva se canceló' : notification.data.inviteStatus === 'rejected' ? 'Invitación rechazada' : notification.data.inviteStatus === 'accepted' ? 'Invitación aceptada' : 'Invitación respondida'}</p>
                   ) : null}
                 </div>
               </li>

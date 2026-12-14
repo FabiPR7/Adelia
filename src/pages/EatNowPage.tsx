@@ -124,8 +124,8 @@ function EatNowPage() {
     if (cityInput.trim().length >= 2) setWhere({ city: cityInput.trim() })
   }
 
-  const groups = splitNow(items)
   const origin = where && 'near' in where ? where.near : null
+  const groups = splitNow(items, origin)
 
   return (
     <div className={styles.page}>

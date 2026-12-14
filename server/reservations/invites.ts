@@ -299,6 +299,31 @@ export async function listInvitesForReservation(
   return invites
 }
 
+/**
+ * Apunta en el aviso «Te han invitado» cómo acabó la invitación, para que web y
+ * app dejen de enseñar Aceptar/Rechazar (antes solo se ocultaban en esa pantalla).
+ */
+async function markInviteNotificationStatus(
+  toUid: string,
+  inviteId: string,
+  inviteStatus: InviteStatus,
+): Promise<void> {
+  try {
+    const snapshot = await adminDb
+      .collection(COLLECTIONS.users)
+      .doc(toUid)
+      .collection('notifications')
+      .where('data.inviteId', '==', inviteId)
+      .limit(5)
+      .get()
+    await Promise.all(snapshot.docs
+      .filter((docSnap) => docSnap.data().type === 'reservation_invite_received')
+      .map((docSnap) => docSnap.ref.update({ 'data.inviteStatus': inviteStatus })))
+  } catch (error) {
+    console.error('No se pudo marcar el aviso de la invitación', inviteId, error)
+  }
+}
+
 export async function respondToReservationInvite(
   inviteId: string,
   uid: string,
@@ -329,6 +354,7 @@ export async function respondToReservationInvite(
       reservationStatus: 'cancelled',
       respondedAt: Timestamp.now(),
     })
+    await markInviteNotificationStatus(uid, inviteId, 'cancelled')
     throw new Error('La reserva fue cancelada.')
   }
 
@@ -338,6 +364,7 @@ export async function respondToReservationInvite(
     respondedAt: now,
     reservationStatus: reservationStatus === 'confirmed' ? 'confirmed' : 'completed',
   })
+  await markInviteNotificationStatus(uid, inviteId, decision)
 
   const responderSnap = await adminDb.collection(COLLECTIONS.users).doc(uid).get()
   const responderName = asString(responderSnap.data()?.displayName, invite.toDisplayName)
@@ -390,7 +417,10 @@ export async function respondToReservationInvite(
   }
 }
 
-export async function cancelInvitesForReservation(reservationId: string): Promise<void> {
+export async function cancelInvitesForReservation(
+  reservationId: string,
+  cancelledBy: 'client' | 'restaurant' = 'client',
+): Promise<void> {
   const snapshot = await adminDb
     .collection(COLLECTIONS.reservationInvites)
     .where('reservationId', '==', reservationId)
@@ -425,12 +455,23 @@ export async function cancelInvitesForReservation(reservationId: string): Promis
   if (writes > 0) {
     await batch.commit()
   }
+  await Promise.all(snapshot.docs
+    .map((docSnap) => mapReservationInvite(docSnap.id, docSnap.data()))
+    .filter((invite) => invite.reservationStatus !== 'cancelled')
+    .map((invite) => markInviteNotificationStatus(
+      invite.toUid,
+      invite.id,
+      invite.status === 'pending' ? 'cancelled' : invite.status,
+    )))
 
   await Promise.all(toNotify.map((invite) =>
     createCustomerNotification(invite.toUid, {
       type: 'reservation_invite_cancelled',
       title: 'La reserva se ha cancelado',
-      body: `${invite.fromDisplayName} canceló la reserva en ${invite.companyName}.`,
+      // Quién canceló de verdad: antes siempre culpaba a quien invitó.
+      body: cancelledBy === 'restaurant'
+        ? `${invite.companyName} canceló la reserva a la que te invitó ${invite.fromDisplayName}.`
+        : `${invite.fromDisplayName} canceló la reserva en ${invite.companyName}.`,
       icon: '🚫',
       actionUrl: '/app/reservas',
       actionLabel: 'Ver reservas',
