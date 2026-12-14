@@ -5,6 +5,10 @@ import {
   CalendarX,
   ChartColumn,
   CircleCheck,
+  CircleX,
+  Clock3,
+  CreditCard,
+  Undo2,
   Clock,
   PieChart,
   TrendingUp,
@@ -41,6 +45,7 @@ import {
 import { reportYearOptions } from '../../services/firestoreQuery'
 import type { Reservation } from '../../types'
 import { formatTimeSpanish } from '../../utils/helpers'
+import { DEPOSIT_OUTCOME_LABEL, formatEuros, summarizeDeposits, type DepositOutcome } from '../../utils/depositReport'
 import { downloadExcelFile, formatExcelDate, formatExcelDateTime } from '../../utils/exportSpreadsheet'
 import {
   compareDates,
@@ -84,6 +89,13 @@ const STATUS_CHIP: Record<ReportStatusKind, { label: string; className: string }
   upcoming: { label: 'Próxima', className: styles.chipInfo },
   cancelled: { label: 'Cancelada', className: styles.chipMuted },
   noShow: { label: 'No vino', className: styles.chipBad },
+}
+
+const DEPOSIT_CHIP: Record<DepositOutcome, string> = {
+  captured: styles.chipOk,
+  held: styles.chipInfo,
+  released: styles.chipMuted,
+  failed: styles.chipBad,
 }
 
 /** Estado como lo entiende el local (el servidor guarda las activas como `completed`). */
@@ -213,6 +225,10 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
     return bestIndex >= 0 ? fullNames[bestIndex] ?? weekdayData.labels[bestIndex] : null
   }, [weekdayData])
 
+  // Fianzas del periodo: lo que el local ha cobrado, lo retenido y lo devuelto.
+  const deposits = useMemo(() => summarizeDeposits(periodReservations), [periodReservations])
+  const hasDeposits = deposits.rows.length > 0
+
   const filteredList = useMemo(() => {
     const normalized = query.trim().toLowerCase()
     const list = normalized
@@ -264,6 +280,22 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
         reservation.pax,
         reservationStatus(reservation, nowMs).label,
         formatExcelDateTime(reservation.createdAt),
+      ]),
+    )
+  }
+
+  const handleDepositsDownload = () => {
+    downloadExcelFile(
+      `fianzas-${periodLabel.replaceAll(' ', '-')}.csv`,
+      ['Cliente', 'Email', 'Fecha reserva', 'Hora', 'Fianza (€)', 'Estado', 'Motivo'],
+      deposits.rows.map((row) => [
+        row.reservation.clientName,
+        row.reservation.clientEmail,
+        formatExcelDate(row.reservation.startTime),
+        formatTimeSpanish(row.reservation.startTime),
+        (row.cents / 100).toFixed(2).replace('.', ','),
+        DEPOSIT_OUTCOME_LABEL[row.outcome],
+        row.reason,
       ]),
     )
   }
@@ -371,6 +403,82 @@ function CompanyReportsReservations({ companyId }: CompanyReportsReservationsPro
               <ReservationHourSlotsChart data={hourSlotData} />
             </ReportCard>
           </ChartsGrid>
+
+          {hasDeposits ? (
+            <>
+              <KpiGrid columns={4}>
+                <KpiCard
+                  icon={CreditCard}
+                  label="Fianzas cobradas"
+                  value={formatEuros(deposits.captured.cents)}
+                  suffix={`· ${deposits.captured.count}`}
+                  hint="Por no venir o cancelar tarde"
+                  tone="good"
+                />
+                <KpiCard
+                  icon={Clock3}
+                  label="Retenidas ahora"
+                  value={formatEuros(deposits.held.cents)}
+                  suffix={`· ${deposits.held.count}`}
+                  hint="En la tarjeta del cliente hasta que pase la reserva"
+                  tone="info"
+                />
+                <KpiCard
+                  icon={Undo2}
+                  label="Devueltas"
+                  value={formatEuros(deposits.released.cents)}
+                  suffix={`· ${deposits.released.count}`}
+                  hint="Vino o canceló a tiempo: no se le cobra"
+                />
+                <KpiCard
+                  icon={CircleX}
+                  label="No se pudieron cobrar"
+                  value={formatEuros(deposits.failed.cents)}
+                  suffix={`· ${deposits.failed.count}`}
+                  hint={deposits.failed.count > 0 ? 'Revísalas en tu panel de Stripe' : undefined}
+                  tone={deposits.failed.count > 0 ? 'bad' : 'default'}
+                />
+              </KpiGrid>
+
+              <TableCard
+                title="Fianzas del periodo"
+                meta={`${deposits.rows.length} ${deposits.rows.length === 1 ? 'fianza' : 'fianzas'} · ${periodLabel}`}
+                onDownload={handleDepositsDownload}
+              >
+                <div className={styles.tableWrap}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">Reserva</th>
+                        <th scope="col">Fianza</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Motivo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {deposits.rows.map((row) => (
+                        <tr key={row.reservation.id}>
+                          <td>
+                            <span className={styles.personText}>
+                              <strong title={row.reservation.clientName}>{row.reservation.clientName || 'Cliente'}</strong>
+                              {row.reservation.clientEmail ? <span>{row.reservation.clientEmail}</span> : null}
+                            </span>
+                          </td>
+                          <td className={styles.nowrap}>
+                            {formatShortDate(row.reservation.startTime)} · {formatTimeSpanish(row.reservation.startTime)}
+                          </td>
+                          <td className={styles.nowrap}><strong>{formatEuros(row.cents)}</strong></td>
+                          <td><span className={`${styles.chip} ${DEPOSIT_CHIP[row.outcome]}`}>{DEPOSIT_OUTCOME_LABEL[row.outcome]}</span></td>
+                          <td className={styles.muted}>{row.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </TableCard>
+            </>
+          ) : null}
 
           <TableCard
             title="Reservas del periodo"

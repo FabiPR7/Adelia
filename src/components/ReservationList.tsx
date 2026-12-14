@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { dateToTimeInput, formatTimeSpanish, isPastCalendarDate, isReservationStartInPast, startOfDay } from '../utils/helpers'
 import type { Reservation } from '../types'
 import { reservationStatusView, type ReservationTone } from '../utils/reservationStatusView'
+import { formatEuros } from '../utils/depositReport'
 import styles from './ReservationList.module.css'
+
+/** Estado de la fianza en una palabra, para ver de un vistazo si se cobró. */
+const DEPOSIT_VIEW: Record<NonNullable<Reservation['depositStatus']>, { label: string; tone: ReservationTone }> = {
+  authorized: { label: 'retenida', tone: 'info' },
+  captured: { label: 'cobrada', tone: 'ok' },
+  released: { label: 'devuelta', tone: 'muted' },
+  failed: { label: 'no se pudo cobrar', tone: 'danger' },
+}
 
 interface ReservationListProps {
   reservations: Reservation[]
@@ -241,9 +250,19 @@ function ReservationList({
                         <span className={styles.cellClient}>{reservation.clientName}</span>
                         {(() => {
                           const view = reservationStatusView(reservation)
+                          const deposit = reservation.depositStatus && (reservation.depositAmountCents ?? 0) > 0
+                            ? DEPOSIT_VIEW[reservation.depositStatus]
+                            : null
                           return (
-                            <span className={`${styles.status} ${styles[TONE_CLASS[view.tone]]}`}>
-                              {view.label}
+                            <span className={styles.statusCell}>
+                              <span className={`${styles.status} ${styles[TONE_CLASS[view.tone]]}`}>
+                                {view.label}
+                              </span>
+                              {deposit ? (
+                                <span className={`${styles.depositTag} ${styles[TONE_CLASS[deposit.tone]]}`} title={`Fianza de ${formatEuros(reservation.depositAmountCents ?? 0)}: ${deposit.label}`}>
+                                  Fianza {formatEuros(reservation.depositAmountCents ?? 0)} {deposit.label}
+                                </span>
+                              ) : null}
                             </span>
                           )
                         })()}

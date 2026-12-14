@@ -324,6 +324,13 @@ export function getDemoReservations(): Reservation[] {
       // está por venir (o por marcar): las pasadas asistieron, las futuras no.
       const alreadyHappened = startTime.getTime() < Date.now()
       const status: Reservation['status'] = cancelled ? 'cancelled' : alreadyHappened ? 'confirmed' : 'completed'
+      // Fianza de 10 € en una de cada cuatro: retenida si está por venir, devuelta si
+      // vino y cobrada si canceló tarde o no vino (para ver el informe de fianzas).
+      const noShow = alreadyHappened && !cancelled && n % 17 === 0
+      const hasDeposit = n % 4 === 0 || cancelled || noShow
+      const depositStatus: Reservation['depositStatus'] = !hasDeposit
+        ? null
+        : cancelled || noShow ? 'captured' : alreadyHappened ? 'released' : 'authorized'
       const promo = n % 7 === 0 ? PROMO_POSTRE : n % 5 === 0 ? PROMO_MEDIODIA : n % 9 === 0 ? PROMO_COPA : null
 
       rows.push({
@@ -337,7 +344,11 @@ export function getDemoReservations(): Reservation[] {
         notes: n % 8 === 0 ? 'Aniversario' : n % 11 === 0 ? 'Alérgico a frutos secos' : '',
         startTime,
         endTime,
-        status,
+        status: noShow ? 'cancelled' : status,
+        noShow,
+        cancelledBy: cancelled ? 'client' : null,
+        depositAmountCents: hasDeposit ? 1000 : null,
+        depositStatus,
         cancelToken: `demo-cancel-${n}`,
         // Hecha día y medio antes, pero nunca en el futuro (si no, «Actividad
         // reciente» enseñaba reservas hechas mañana).

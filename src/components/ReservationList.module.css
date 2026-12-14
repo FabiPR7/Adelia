@@ -269,7 +269,7 @@
   grid-column: 5;
 }
 
-.status {
+.statusCell {
   grid-column: 6;
 }
 
@@ -284,7 +284,7 @@
 .cellTable,
 .cellPax,
 .cellContact,
-.status,
+.statusCell,
 .cellActions {
   grid-row: 1;
 }
@@ -601,7 +601,7 @@
   .cellTable,
   .cellPax,
   .cellContact,
-  .status,
+  .statusCell,
   .cellActions {
     grid-column: auto;
     grid-row: auto;
@@ -736,4 +736,33 @@
 /* Solo la primera letra: con capitalize salía «12 De Noviembre De 2026». */
 .date::first-letter {
   text-transform: uppercase;
+}
+
+/* Estado + fianza en la misma celda (la fila es una rejilla de columnas fijas). */
+.statusCell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.depositTag {
+  max-width: 100%;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  padding: 2px 7px;
+  border-radius: 8px;
+  white-space: normal;
+}
+
+/* En móvil la fila es flexible: estado y fianza, uno encima del otro a la derecha. */
+@media (max-width: 900px) {
+  .statusCell {
+    width: auto;
+    align-items: flex-end;
+    flex-shrink: 0;
+    gap: 2px;
+  }
 }
