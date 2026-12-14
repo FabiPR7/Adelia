@@ -962,11 +962,11 @@ function PublicBookingPage() {
           <div className={styles.bookingPane}>
             {step === 'done' ? (
               <div className={styles.successCard}>
-                <h3>Reserva recibida</h3>
+                <h3>Reserva confirmada</h3>
                 <p>
-                  Hemos recibido tu solicitud de reserva en <strong>{company.name}</strong> para el{' '}
+                  Tu mesa en <strong>{company.name}</strong> para el{' '}
                   <strong>{formatDateSpanish(selectedDate)}</strong> a las <strong>{selectedTime}</strong>{' '}
-                  ({selectedTable?.name ?? 'mesa'}). Te avisaremos por correo cuando se confirme tu asistencia.
+                  ({selectedTable?.name ?? 'mesa'}) está reservada. Te hemos enviado los detalles por correo.
                 </p>
                 {completedBookingDeposit ? (
                   <p className={styles.successMinSpend}>

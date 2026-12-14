@@ -118,7 +118,9 @@ a {
   transition: color 0.2s ease;
 }
 
-a:hover {
+/* Solo pesa como «a»: un botón-enlace con su propio color (texto blanco sobre
+   fondo oscuro) lo conserva al pasar el ratón en vez de quedarse sin texto. */
+a:where(:hover) {
   color: var(--color-brown);
 }
 
