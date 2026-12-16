@@ -10,15 +10,16 @@ describe('groupBookableSlots', () => {
     const groups = groupBookableSlots([
       slot('10:00'),
       slot('13:30'),
-      slot('16:55'),
+      slot('15:55'),
+      slot('16:00'),
       slot('17:00'),
       slot('21:15'),
     ])
 
     expect(groups.map((group) => [group.label, group.slots.map((item) => item.time)])).toEqual([
       ['Mañana', ['10:00']],
-      ['Mediodía', ['13:30', '16:55']],
-      ['Tarde', ['17:00']],
+      ['Mediodía', ['13:30', '15:55']],
+      ['Tarde', ['16:00', '17:00']],
       ['Noche', ['21:15']],
     ])
   })

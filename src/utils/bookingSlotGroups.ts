@@ -12,7 +12,7 @@ export interface SlotGroup<T extends GroupableSlot> {
 const PERIODS: Array<{ id: SlotGroup<GroupableSlot>['id']; label: string; fromMinutes: number }> = [
   { id: 'morning', label: 'Mañana', fromMinutes: 0 },
   { id: 'lunch', label: 'Mediodía', fromMinutes: 12 * 60 },
-  { id: 'afternoon', label: 'Tarde', fromMinutes: 17 * 60 },
+  { id: 'afternoon', label: 'Tarde', fromMinutes: 16 * 60 },
   { id: 'night', label: 'Noche', fromMinutes: 20 * 60 },
 ]
 
