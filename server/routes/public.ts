@@ -33,6 +33,7 @@ import {
 } from '../reservations/bookReservation.ts'
 import { readCompanyOps } from '../data/companyOps.ts'
 import { madridDayRange } from '../utils/madridDateTime.ts'
+import { MAX_ACTIVE_BOOKINGS_PER_DAY, bookingLimitMessage } from '../reservations/bookingLimit.ts'
 import { computeDaySlots, promoDayBlockMessage, promoSlotReason, isPromoTimeConstrained, type SlotPromotion } from '../reservations/slotAvailability.ts'
 import { buildBookingRules, depositAmountCents, depositRuleFromCompany } from '../reservations/bookingRules.ts'
 import { clampEnabledMaps, parseStoredPlanId, planAllowsDeposits, planMaxTables } from '../company/planLimits.ts'
@@ -953,6 +954,27 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
 
     const startTime = combineDateAndTime(date, bookingTime)
     const endTime = new Date(startTime.getTime() + company.timeSlotMinutes * 60000)
+
+    // Tope por persona: como mucho MAX_ACTIVE_BOOKINGS_PER_DAY reservas activas en el
+    // mismo local el mismo día (evita que alguien acapare mesas). Usa el índice
+    // clientEmail + startTime y solo lee las reservas de esa persona ese día.
+    {
+      const { start: dayStart, end: dayEnd } = madridDayRange(date)
+      const sameDay = await adminDb.collection('reservations')
+        .where('clientEmail', '==', email)
+        .where('startTime', '>=', Timestamp.fromDate(dayStart))
+        .where('startTime', '<', Timestamp.fromDate(dayEnd))
+        .limit(50)
+        .get()
+      const activeHere = sameDay.docs.filter((docSnap) => {
+        const data = docSnap.data()
+        return data.companyId === company.id && data.status !== 'cancelled'
+      }).length
+      if (activeHere >= MAX_ACTIVE_BOOKINGS_PER_DAY) {
+        res.status(409).json({ error: bookingLimitMessage() })
+        return
+      }
+    }
 
     let promotionId: string | null = null
     let minimumSpendCents: number | null = null
