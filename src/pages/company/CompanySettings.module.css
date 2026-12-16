@@ -2350,7 +2350,7 @@
 
   /* «Obligatorias» y «Desactivadas» no cabían en media pantalla de móvil. */
   .tableKpi > strong {
-    font-size: 1.125rem;
+    font-size: clamp(0.9rem, 5.2cqi, 1.125rem);
   }
 
   .completeness {
