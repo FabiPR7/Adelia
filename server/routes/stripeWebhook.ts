@@ -3,7 +3,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import type Stripe from 'stripe'
 import { createStripeClient, getStripeWebhookSecrets } from '../stripe/config.ts'
-import { syncCompanyStripeStatus } from '../stripe/connect.ts'
+import { readCompanyStripeSnapshot, syncCompanyStripeStatus } from '../stripe/connect.ts'
 import { handleSaasStripeEvent } from '../stripe/saasBilling.ts'
 
 const STRIPE_EVENTS_COLLECTION = 'stripeEvents'
@@ -90,7 +90,12 @@ export async function handleStripeWebhook(req: Request, res: Response): Promise<
       const companyId = account.metadata?.companyId
 
       if (companyId && typeof companyId === 'string') {
-        await syncCompanyStripeStatus(companyId, account.id)
+        // Solo la cuenta que tiene ahora el local: un aviso atrasado de una
+        // cuenta antigua (cambió de cuenta o se reconectó) no la vuelve a poner.
+        const current = await readCompanyStripeSnapshot(companyId)
+        if (!current.stripeAccountId || current.stripeAccountId === account.id) {
+          await syncCompanyStripeStatus(companyId, account.id)
+        }
       }
     } else if (!event.account) {
       // Eventos de la propia cuenta de Adelia: planes Sala/Local (Checkout,

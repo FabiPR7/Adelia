@@ -579,6 +579,13 @@ async function cancelReplacedStripeSubscription(
  * Da el plan pagado a partir de un Checkout de Stripe completado. Se llama desde
  * el webhook y al volver del pago (confirmación); es idempotente.
  */
+/** true si el pago único ya se devolvió entero (como al quitar el plan por devolución). */
+async function isPaymentRefunded(paymentIntentId: string): Promise<boolean> {
+  const intent = await createStripeClient().paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] })
+  const charge = intent.latest_charge
+  return Boolean(charge && typeof charge === 'object' && charge.refunded)
+}
+
 async function upsertSaasSubscriptionFromCheckout(
   session: Stripe.Checkout.Session,
   options: { sendReceipt?: boolean } = {},
@@ -599,8 +606,10 @@ async function upsertSaasSubscriptionFromCheckout(
   const customerId = stripeObjectId(session.customer)
   const subscriptionId = stripeObjectId(session.subscription)
   const paymentIntentId = stripeObjectId(session.payment_intent)
+  const receiptRef = adminDb.collection(COLLECTIONS.saasSubscriptions).doc(session.id)
+  const alreadyApplied = Boolean((await receiptRef.get()).data()?.grantedAt)
 
-  await adminDb.collection(COLLECTIONS.saasSubscriptions).doc(session.id).set(
+  await receiptRef.set(
     {
       type: SAAS_CHECKOUT_META,
       planId,
@@ -634,10 +643,23 @@ async function upsertSaasSubscriptionFromCheckout(
   const company = companySnap.data() ?? {}
   const previousSubscriptionId = typeof company.stripeSubscriptionId === 'string' ? company.stripeSubscriptionId : ''
 
+  // Cada pago da el plan una sola vez. Volver a mandar un pago antiguo (de una
+  // suscripción ya cancelada o un pago único devuelto) no lo reactiva ni cancela
+  // la suscripción que el local tiene ahora.
+  if (alreadyApplied) {
+    const current = company.planId === planId && (period === 'perpetual'
+      ? company.lifetimeOrderId === (paymentIntentId || session.id)
+      : company.stripeSubscriptionId === subscriptionId)
+    return { granted: current, planId }
+  }
+
   if (period === 'perpetual') {
     // Pago único: plan Local para siempre. Lo que pagaba antes se cancela.
     if (company.lifetimeOrderId === paymentIntentId && company.planBilling === 'perpetual') {
       return { granted: true, planId }
+    }
+    if (paymentIntentId && await isPaymentRefunded(paymentIntentId)) {
+      return { granted: false, planId }
     }
     await companyRef.set(
       {
@@ -664,12 +686,12 @@ async function upsertSaasSubscriptionFromCheckout(
   } else {
     let trialing = false
     if (subscriptionId) {
-      try {
-        const subscription = await createStripeClient().subscriptions.retrieve(subscriptionId)
-        trialing = subscription.status === 'trialing'
-      } catch {
-        trialing = false
+      // Si falla la lectura, el error sube: el aviso de Stripe se reintentará.
+      const subscription = await createStripeClient().subscriptions.retrieve(subscriptionId)
+      if (!LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)) {
+        return { granted: false, planId }
       }
+      trialing = subscription.status === 'trialing'
     }
     await companyRef.set(
       {
@@ -693,6 +715,7 @@ async function upsertSaasSubscriptionFromCheckout(
     await cancelReplacedStripeSubscription(previousSubscriptionId, subscriptionId)
   }
   await applyPlanFeatureLimits(companyId, planId)
+  await receiptRef.set({ grantedAt: FieldValue.serverTimestamp() }, { merge: true })
 
   if (sendReceipt) {
     await sendPaidPlanReceiptFromCheckout(session).catch((error) => {
