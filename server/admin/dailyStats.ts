@@ -105,6 +105,18 @@ async function countRange(collection: string, start: Date, end: Date, role?: str
   }
 }
 
+/** Altas de restaurantes del día, sin las fichas sin reclamar (las mete Adelia). */
+async function countNewCompanies(start: Date, end: Date): Promise<number> {
+  const snap = await adminDb
+    .collection('companies')
+    .where('createdAt', '>=', Timestamp.fromDate(start))
+    .where('createdAt', '<', Timestamp.fromDate(end))
+    .select('unclaimed')
+    .limit(MAX_DOCS_PER_DAY)
+    .get()
+  return snap.docs.filter((doc) => doc.get('unclaimed') !== true).length
+}
+
 export async function computeDayStats(day: string): Promise<AdminDayStats> {
   const { start, end } = madridDayRange(utcNoonFromYmd(day))
   const [reservationsSnap, newCustomers, newCompanies] = await Promise.all([
@@ -116,7 +128,7 @@ export async function computeDayStats(day: string): Promise<AdminDayStats> {
       .limit(MAX_DOCS_PER_DAY)
       .get(),
     countRange('users', start, end, 'customer'),
-    countRange('companies', start, end),
+    countNewCompanies(start, end),
   ])
   const stats = summarizeReservations(day, reservationsSnap.docs.map((doc) => doc.data()))
   stats.newCustomers = newCustomers

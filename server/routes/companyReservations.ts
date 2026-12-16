@@ -7,6 +7,7 @@ import {
   assertReservationSlotValid,
   assertReservationStartInFuture,
   combineDateAndTime,
+  isClockTime,
   parseBookingDate,
 } from '../reservationSlots.ts'
 import { defaultSchedule, companyAcceptsReservations } from '../utils.ts'
@@ -48,7 +49,7 @@ router.post('/:companyId/reservations', async (req: Request<Record<string, strin
       return
     }
 
-    if (typeof time !== 'string' || !/^([01]d|2[0-3]):[0-5]d$/.test(time)) {
+    if (!isClockTime(time)) {
       res.status(400).json({ error: 'Selecciona una hora.' })
       return
     }

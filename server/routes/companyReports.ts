@@ -96,6 +96,7 @@ async function loadPeriod(companyId: string, period: Period): Promise<{ rows: Ro
   for (;;) {
     let query = periodQuery(companyId, period)
       .orderBy('startTime', 'asc')
+      .orderBy('__name__', 'asc')
       .select(...FIELDS)
       .limit(PAGE_SIZE)
     if (last) query = query.startAfter(last)
@@ -237,6 +238,7 @@ async function loadProductRows(companyId: string, year: number): Promise<{ rows:
       .where('reservationStartTime', '>=', start)
       .where('reservationStartTime', '<', end)
       .orderBy('reservationStartTime', 'asc')
+      .orderBy('__name__', 'asc')
       .select(...PRODUCT_FIELDS)
       .limit(PAGE_SIZE)
     if (last) query = query.startAfter(last)
@@ -293,6 +295,7 @@ async function loadReviewRows(companyId: string, period: Period): Promise<{ rows
       .where('createdAt', '>=', period.start)
       .where('createdAt', '<', period.end)
       .orderBy('createdAt', 'asc')
+      .orderBy('__name__', 'asc')
       .select(...REVIEW_FIELDS)
       .limit(PAGE_SIZE)
     if (last) query = query.startAfter(last)

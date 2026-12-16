@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express'
-import { verifyCompanyAccount } from '../auth/verifyRequest.ts'
+import { authErrorStatus, verifyCompanyAccount } from '../auth/verifyRequest.ts'
 import { adminDb } from '../firebase-admin.ts'
 import { COLLECTIONS } from '../data/collections.ts'
 import { readCompanyGamificationState } from '../gamification/companyProgress.ts'
@@ -32,7 +32,7 @@ router.post('/gamification/sync', async (req: Request, res: Response) => {
     res.json(payload)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo actualizar Compite.'
-    res.status(message.includes('sesión') ? 401 : 500).json({ error: message })
+    res.status(authErrorStatus(error)).json({ error: message })
   }
 })
 
@@ -44,7 +44,7 @@ router.get('/gamification', async (req: Request, res: Response) => {
     res.json(companyGamificationPayload(state, (statsSnap.data()?.missionProgress as never) ?? null))
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo cargar Compite.'
-    res.status(message.includes('sesión') ? 401 : 500).json({ error: message })
+    res.status(authErrorStatus(error)).json({ error: message })
   }
 })
 
@@ -146,7 +146,7 @@ router.get('/gamification/ranking', async (req: Request, res: Response) => {
       })
       return
     }
-    res.status(message.includes('sesión') ? 401 : 500).json({ error: message })
+    res.status(authErrorStatus(error)).json({ error: message })
   }
 })
 

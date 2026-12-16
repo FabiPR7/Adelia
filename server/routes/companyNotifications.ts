@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import { Timestamp } from 'firebase-admin/firestore'
-import { verifyCompanyAccount } from '../auth/verifyRequest.ts'
+import { authErrorStatus, verifyCompanyAccount } from '../auth/verifyRequest.ts'
 import { adminDb } from '../firebase-admin.ts'
 import {
   companyGamificationRef,
@@ -52,7 +52,7 @@ router.get('/notifications', async (req: Request, res: Response) => {
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudieron cargar las notificaciones.'
-    res.status(message.includes('sesión') ? 401 : 500).json({ error: message })
+    res.status(authErrorStatus(error)).json({ error: message })
   }
 })
 
@@ -79,7 +79,7 @@ router.post('/notifications/:id/read', async (req: Request, res: Response) => {
     res.json({ success: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudo marcar como leída.'
-    res.status(message.includes('sesión') ? 401 : 500).json({ error: message })
+    res.status(authErrorStatus(error)).json({ error: message })
   }
 })
 
@@ -106,7 +106,7 @@ router.post('/notifications/read-all', async (req: Request, res: Response) => {
     res.json({ success: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'No se pudieron marcar como leídas.'
-    res.status(message.includes('sesión') ? 401 : 500).json({ error: message })
+    res.status(authErrorStatus(error)).json({ error: message })
   }
 })
 

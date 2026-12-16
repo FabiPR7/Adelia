@@ -174,7 +174,10 @@ router.post('/card-frames/gift', async (req: Request, res: Response) => {
     const companyId = typeof body.companyId === 'string' ? body.companyId.trim() : ''
     let ids: string[]
     if (body.all === true) {
-      ids = (await adminDb.collection('companies').select().limit(2000).get()).docs.map((doc) => doc.id)
+      // Las fichas sin reclamar no tienen panel: no hay nadie que reclame el regalo.
+      ids = (await adminDb.collection('companies').select('unclaimed').limit(5000).get()).docs
+        .filter((doc) => doc.get('unclaimed') !== true)
+        .map((doc) => doc.id)
     } else if (companyId) {
       const exists = (await adminDb.collection('companies').doc(companyId).get()).exists
       if (!exists) {
@@ -275,13 +278,15 @@ router.post('/companies/:id/fraud-ban/lift', async (req: Request, res: Response)
 router.post('/login-index/sync', async (req: Request, res: Response) => {
   try {
     const [companiesSnap, credentialsSnap] = await Promise.all([
-      adminDb.collection('companies').limit(500).get(),
-      adminDb.collection('companyCredentials').limit(500).get(),
+      adminDb.collection('companies').limit(5000).get(),
+      adminDb.collection('companyCredentials').limit(5000).get(),
     ])
     const credentials = new Map(credentialsSnap.docs.map((item) => [item.id, item]))
     let synced = 0
     let cleaned = 0
     for (const companyDoc of companiesSnap.docs) {
+      // Las fichas sin reclamar no tienen acceso: no se les crea entrada.
+      if (companyDoc.data().unclaimed === true) continue
       const cred = credentials.get(companyDoc.id)
       const credData = cred?.data() ?? {}
       if (cred && ('loginPassword' in credData || 'password' in credData)) {

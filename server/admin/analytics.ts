@@ -112,7 +112,7 @@ export async function computeAdminAnalytics(range: AnalyticsRange, includeTest: 
   const [users, companiesSnap, reservations, claims, reviews, ledger, prevUsers, prevLedger, prevReservations] = await Promise.all([
     loadRange('users', 'createdAt', range.start, range.end, ['role', 'createdAt', 'homeCountry', 'homeCity', 'homeMunicipality']),
     adminDb.collection('companies')
-      .select('name', 'municipality', 'country', 'planId', 'createdAt', 'deactivated')
+      .select('name', 'municipality', 'country', 'planId', 'createdAt', 'deactivated', 'unclaimed')
       .limit(MAX_DOCS)
       .get(),
     loadRange('reservations', 'startTime', range.start, range.end, ['status', 'noShow', 'cancelledBy', 'pax', 'companyId', 'promotionId', 'customerUid', 'startTime']),
@@ -127,7 +127,8 @@ export async function computeAdminAnalytics(range: AnalyticsRange, includeTest: 
       .count().get().then((snap) => snap.data().count).catch(() => 0),
   ])
 
-  const companies = new Map(companiesSnap.docs.map((doc) => [doc.id, doc.data()]))
+  // Las fichas sin reclamar no son altas: las metió Adelia, no un restaurante.
+  const companies = new Map(companiesSnap.docs.map((doc) => [doc.id, doc.data()] as const).filter(([, data]) => data.unclaimed !== true))
   const keys = bucketKeys(range)
   const index = new Map(keys.map((key, i) => [key, i]))
   const series = keys.map((key) => ({
@@ -375,7 +376,7 @@ export async function computeAdminGeography() {
     adminDb.collection('users').where('role', '==', 'customer')
       .select('homeCountry', 'homeCity', 'homeMunicipality', 'blocked')
       .limit(100000).get(),
-    adminDb.collection('companies').select('municipality', 'country', 'planId', 'deactivated').limit(MAX_DOCS).get(),
+    adminDb.collection('companies').select('municipality', 'country', 'planId', 'deactivated', 'unclaimed').limit(MAX_DOCS).get(),
   ])
   const countries = new Map<string, { customers: number; cities: Map<string, number> }>()
   for (const doc of customers.docs) {
@@ -388,7 +389,8 @@ export async function computeAdminGeography() {
     countries.set(country, entry)
   }
   const companyCities = new Map<string, { companies: number; paid: number; active: number; country: string }>()
-  for (const doc of companiesSnap.docs) {
+  const ownCompanies = companiesSnap.docs.filter((doc) => doc.get('unclaimed') !== true)
+  for (const doc of ownCompanies) {
     const data = doc.data()
     const city = placeName(data.municipality, 'Sin ciudad')
     const entry = companyCities.get(city) ?? { companies: 0, paid: 0, active: 0, country: placeName(data.country, 'Sin país') }
@@ -400,7 +402,7 @@ export async function computeAdminGeography() {
   return {
     generatedAt: new Date().toISOString(),
     totalCustomers: customers.size,
-    totalCompanies: companiesSnap.size,
+    totalCompanies: ownCompanies.length,
     customersByCountry: [...countries.entries()]
       .map(([country, entry]) => ({
         country,

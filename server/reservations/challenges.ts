@@ -453,8 +453,8 @@ export async function createReservationChallenge(
 
 export async function listLiveChallengesForUser(uid: string): Promise<PublicReservationChallenge[]> {
   const [incomingSnap, outgoingSnap] = await Promise.all([
-    adminDb.collection(COLLECTIONS.reservationChallenges).where('challengedUid', '==', uid).limit(40).get(),
-    adminDb.collection(COLLECTIONS.reservationChallenges).where('challengerUid', '==', uid).limit(40).get(),
+    adminDb.collection(COLLECTIONS.reservationChallenges).where('challengedUid', '==', uid).orderBy('updatedAt', 'desc').limit(40).get(),
+    adminDb.collection(COLLECTIONS.reservationChallenges).where('challengerUid', '==', uid).orderBy('updatedAt', 'desc').limit(40).get(),
   ])
 
   const byId = new Map<string, ReservationChallengeRecord>()

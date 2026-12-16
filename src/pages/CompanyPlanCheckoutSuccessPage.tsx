@@ -53,19 +53,18 @@ function CompanyPlanCheckoutSuccessPage() {
         <section className={styles.success} aria-live="polite">
           {!sessionId ? (
             <>
-              <h1>¡Gracias por tu compra!</h1>
+              <h1>No encontramos el pago</h1>
               <p>
-                Si aún no tienes cuenta, créala con <strong>el mismo correo</strong> con el que has
-                pagado. Te enviaremos a ese correo un enlace para activar el plan en tu restaurante.
-                Si pagaste desde tu panel con la sesión iniciada, el plan aparecerá allí en unos minutos.
+                A este enlace le falta el número de pago. Si ya has pagado, entra en tu panel: el plan
+                aparece en Ajustes → Plan y pagos en unos minutos.
               </p>
               <p>
-                <Link to="/empresa/alta" className={`${styles.ctaGhost} ${styles.successBack}`}>
-                  Crear mi cuenta
+                <Link to="/panel?tab=plan" className={`${styles.ctaGhost} ${styles.successBack}`}>
+                  Ver mi plan
                 </Link>
               </p>
               <p>
-                <Link to="/login">Ya tengo cuenta</Link>
+                <Link to="/empresa/planes">Volver a los planes</Link>
               </p>
             </>
           ) : error ? (

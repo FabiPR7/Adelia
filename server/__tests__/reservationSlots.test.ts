@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generateSlotTimes as serverSlots } from '../reservationSlots.ts'
+import { generateSlotTimes as serverSlots, isClockTime } from '../reservationSlots.ts'
 
 const day = { open: '20:00', close: '21:00', active: true, periods: [{ open: '20:00', close: '21:00' }] }
 const schedule = {
@@ -19,4 +19,14 @@ describe('generateSlotTimes con una duración rara guardada en la base', () => {
       expect(generate(date, schedule as never, 60, 60)).toEqual(['20:00'])
     })
   }
+})
+
+// El panel no podía crear reservas a mano: la regla de la hora rechazaba todas.
+describe('isClockTime', () => {
+  it.each(['00:00', '09:05', '13:30', '20:00', '21:45', '23:59'])('acepta %s', (time) => {
+    expect(isClockTime(time)).toBe(true)
+  })
+  it.each(['', '24:00', '9:30', '21:60', '21:00:00', '2d:0d', null, 2100])('rechaza %s', (time) => {
+    expect(isClockTime(time)).toBe(false)
+  })
 })

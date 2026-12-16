@@ -255,8 +255,8 @@ export async function listInvitesForUser(uid: string): Promise<{
   sent: ReservationInviteRecord[]
 }> {
   const [incomingSnap, outgoingSnap] = await Promise.all([
-    adminDb.collection(COLLECTIONS.reservationInvites).where('toUid', '==', uid).limit(40).get(),
-    adminDb.collection(COLLECTIONS.reservationInvites).where('fromUid', '==', uid).limit(40).get(),
+    adminDb.collection(COLLECTIONS.reservationInvites).where('toUid', '==', uid).orderBy('createdAt', 'desc').limit(40).get(),
+    adminDb.collection(COLLECTIONS.reservationInvites).where('fromUid', '==', uid).orderBy('createdAt', 'desc').limit(40).get(),
   ])
 
   const incoming = incomingSnap.docs.map((docSnap) => mapReservationInvite(docSnap.id, docSnap.data()))

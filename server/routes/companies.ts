@@ -11,6 +11,7 @@ import { writeCompanyOps } from '../data/companyOps.ts'
 import { defaultCompanyEmailTemplates } from '../email/emailTemplateDefaults.ts'
 import { applyPlanFeatureLimitsIfChanged } from '../company/enforcePlanLimits.ts'
 import { releaseUnclaimedSlug } from '../company/unclaimedListing.ts'
+import { loginNameTakenByOther } from './companySettings.ts'
 import { CompanyDeletionBlockedError, deleteCompanyAccount } from '../stripe/saasPlanChanges.ts'
 
 const router = Router()
@@ -318,9 +319,13 @@ router.put('/:id', async (req: Request<Record<string, string>>, res: Response) =
 
     const updates: Record<string, unknown> = {}
 
-    if (name) {
-      updates.name = name
-      updates.slug = slugify(name)
+    // La dirección (slug) no cambia nunca al editar: es la de los QR impresos y los
+    // enlaces ya compartidos. Antes guardar cualquier dato la volvía a sacar del nombre.
+    const nextName = typeof name === 'string' ? name.trim() : ''
+    if (nextName) updates.name = nextName
+    if (nextName && nextName !== companyData.name && await loginNameTakenByOther(nextName, id)) {
+      res.status(409).json({ error: 'Ya hay otro restaurante en Adelia con ese nombre.' })
+      return
     }
     if (location) updates.location = location
     if (phone) updates.phone = phone
@@ -361,6 +366,14 @@ router.put('/:id', async (req: Request<Record<string, string>>, res: Response) =
       await applyPlanFeatureLimitsIfChanged(id, companyData.planId, subscription.planId)
     }
 
+    // Ficha sin reclamar: no tiene dueño ni acceso al panel, así que no hay nada más que tocar.
+    if (!companyData.ownerUid) {
+      const unclaimedSnap = await companyRef.get()
+      await syncRestaurantIndex(id, unclaimedSnap.data())
+      res.json({ company: mapCompanyDoc(unclaimedSnap.id, unclaimedSnap.data()!), loginName: unclaimedSnap.data()?.name ?? '' })
+      return
+    }
+
     const nextLoginName = (updates.name as string) ?? (companyData.name as string)
     const credentialsUpdate: Record<string, unknown> = {
       loginName: nextLoginName,
@@ -384,7 +397,7 @@ router.put('/:id', async (req: Request<Record<string, string>>, res: Response) =
       await removeLoginIndex(previousLoginName)
       const authEmail =
         (credentialsSnap.data()?.authEmail as string) ??
-        slugToAuthEmail((updates.slug as string | undefined) ?? (companyData.slug as string))
+        slugToAuthEmail(companyData.slug as string)
       await syncLoginIndex(nextLoginName, authEmail, 'company', id)
       await adminDb.collection('users').doc(companyData.ownerUid as string).set(
         { loginName: nextLoginName },

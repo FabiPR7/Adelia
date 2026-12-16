@@ -370,6 +370,7 @@ async function readActivePromotionDocs(): Promise<FirebaseFirestore.QueryDocumen
     let query = adminDb
       .collectionGroup('promotions')
       .where('active', '==', true)
+      .orderBy('__name__')
       .limit(Math.min(ACTIVE_PROMOTIONS_PAGE, max - docs.length))
     if (last) query = query.startAfter(last)
     const page = await query.get()

@@ -463,8 +463,17 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     return { restaurants: sortDiscovery(toPayload([...snapshot.docs, ...fill.filter((docSnap) => !ids.has(docSnap.id))])), nextCursor: null }
   }
 
-  // General: los más valorados, por páginas (índice simple de un campo, sin compuesto).
-  let ranked = indexed.orderBy('reviewCount', 'desc').limit(capped)
+  // General, por páginas: primero los locales de Adelia y luego las fichas sin reclamar;
+  // dentro, los más valorados. El desempate por id es obligatorio: sin él la base no
+  // ordena igual dos veces los que tienen las mismas reseñas, y entre páginas unos
+  // locales salían repetidos y más de la mitad no salían nunca.
+  // `unclaimed` tiene que existir en todas las fichas del índice (lo pone
+  // buildRestaurantIndexPayload; las antiguas, scripts/backfill-unclaimed-flag.mjs).
+  let ranked = indexed
+    .orderBy('unclaimed', 'asc')
+    .orderBy('reviewCount', 'desc')
+    .orderBy('__name__', 'desc')
+    .limit(capped)
   if (query.cursor && /^[A-Za-z0-9_-]{1,128}$/.test(query.cursor)) {
     const cursorSnap = await indexed.doc(query.cursor).get()
     if (cursorSnap.exists) {

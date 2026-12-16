@@ -88,7 +88,7 @@ export function formatNumber(value: number, decimals = 0): string {
   } catch {
     text = value.toLocaleString('es-ES', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
   }
-  return text.replace(/^(-?)(d)(d{3})(?=$|,)/, '$1$2.$3')
+  return text.replace(/^(-?)(\d)(\d{3})(?=$|,)/, '$1$2.$3')
 }
 
 export function ReportHeader({ title, subtitle, actions }: { title: string; subtitle: string; actions?: ReactNode }) {

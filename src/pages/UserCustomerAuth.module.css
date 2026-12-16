@@ -227,8 +227,10 @@
   text-align: center;
 }
 
-.legalCheck {
+/* Con «.form» delante: si no, ganaba «.form label» y la casilla quedaba encima del texto, todo en negrita. */
+.form .legalCheck {
   display: flex;
+  flex-direction: row;
   align-items: flex-start;
   gap: 0.55rem;
   margin-top: 0.35rem;
@@ -238,8 +240,13 @@
   font-weight: 500;
 }
 
-.legalCheck input {
-  margin-top: 0.15rem;
+.form .legalCheck input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  margin-top: 0.05rem;
+  accent-color: #ff6b4a;
 }
 
 .googleNote {

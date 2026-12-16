@@ -16,6 +16,11 @@ export interface VerifiedRequestUser {
 /** Falta la sesión o no vale: la ruta debe responder 401, no 500. */
 export class RequestAuthError extends Error {}
 
+/** 401 si el fallo es de sesión (falta, caducada, bloqueada…); 500 si es otra cosa. */
+export function authErrorStatus(error: unknown): 401 | 500 {
+  return error instanceof RequestAuthError ? 401 : 500
+}
+
 /** Admin de verdad: rol admin y esta sesión ha pasado el código del móvil. */
 export function isVerifiedAdmin(user: VerifiedRequestUser): boolean {
   return user.data.role === 'admin' && hasAdminSecondFactor(user.decoded)

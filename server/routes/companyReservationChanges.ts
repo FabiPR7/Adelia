@@ -6,6 +6,7 @@ import { isValidClientEmail } from '../email/config.ts'
 import {
   assertReservationSlotValid,
   combineDateAndTime,
+  isClockTime,
   parseBookingDate,
 } from '../reservationSlots.ts'
 import { defaultSchedule } from '../utils.ts'
@@ -27,8 +28,6 @@ import { DepositExpiredError, syncReservationDepositForStatus } from '../stripe/
 const router = Router()
 
 const stripTags = (input: string) => input.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim()
-
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 type Params = Record<string, string>
 
@@ -199,7 +198,7 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
       res.status(400).json({ error: 'Indica el nombre del cliente.' })
       return
     }
-    if (!tableId || !TIME_PATTERN.test(time) || !dateMatch) {
+    if (!tableId || !isClockTime(time) || !dateMatch) {
       res.status(400).json({ error: 'Indica mesa, día y hora.' })
       return
     }

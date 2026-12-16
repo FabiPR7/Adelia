@@ -1,5 +1,6 @@
 import {
   collection,
+  documentId,
   getDocs,
   limit,
   orderBy,
@@ -51,7 +52,7 @@ export async function getCompanyClientsPage(
   }
 
   const clientsRef = collection(db, 'companies', companyId, 'clients')
-  const constraints = [orderBy('lastReservationDate', 'desc'), ...(after ? [startAfter(after)] : []), limit(COMPANY_CLIENTS_PAGE_SIZE)]
+  const constraints = [orderBy('lastReservationDate', 'desc'), orderBy(documentId(), 'desc'), ...(after ? [startAfter(after)] : []), limit(COMPANY_CLIENTS_PAGE_SIZE)]
   const snapshot = await getDocs(query(clientsRef, ...constraints))
 
   return {

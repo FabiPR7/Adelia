@@ -40,6 +40,7 @@ export async function sendTodaysBirthdayGreetings(now = new Date()): Promise<num
   for (;;) {
     let query = adminDb.collection('users')
       .where('birthday', '==', today.slice(5))
+      .orderBy('__name__')
       .select('role', 'displayName')
       .limit(BIRTHDAY_BATCH)
     if (last) query = query.startAfter(last)

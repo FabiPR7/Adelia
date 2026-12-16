@@ -18,7 +18,7 @@ import { useReservationChallengeContext } from '../../context/ReservationChallen
 import { getPublicCompanyMenuNodes } from '../../services/companyMenu'
 import { fetchPublicPromotions, fetchPublicPromotionsBySlug, type PublicPromotion } from '../../services/publicPromotions'
 import { listMyReviews } from '../../services/userReviews'
-import { fetchPublicDiscoveryRestaurants } from '../../services/publicDiscovery'
+import { fetchPublicDiscoveryRestaurants, mergeDiscoveryRestaurants } from '../../services/publicDiscovery'
 import { companyAllowsWalkInConsumption } from '../../data/companyReservationMode'
 import {
   deleteCustomerReview,
@@ -293,6 +293,26 @@ function CustomerReservationsTab() {
     }
   }, [pickerOpen])
 
+  // Al escribir, se busca también en el servidor: el local puede no estar entre los cargados.
+  useEffect(() => {
+    const text = pickerQuery.trim()
+    if (!pickerOpen || text.length < 3) {
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void fetchPublicDiscoveryRestaurants({ q: text })
+        .then((found) => {
+          if (!cancelled) setCatalogRestaurants((current) => mergeDiscoveryRestaurants(current, found))
+        })
+        .catch(() => undefined)
+    }, 350)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [pickerOpen, pickerQuery])
+
   useEffect(() => {
     if (visibleChallenge?.status !== 'resolved' || !visibleChallenge.id) {
       return
@@ -325,6 +345,8 @@ function CustomerReservationsTab() {
     // Sin tildes: «logrono» encuentra «Logroño».
     const query = normalizeSearch(pickerQuery.trim())
     return [...byId.values()]
+      // Las fichas sin reclamar no tienen panel ni PIN: ahí no se puede registrar nada.
+      .filter((restaurant) => !restaurant.unclaimed)
       .filter((restaurant) => {
         if (!query) {
           return true

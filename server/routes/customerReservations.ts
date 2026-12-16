@@ -18,7 +18,7 @@ import { COLLECTIONS } from '../data/collections.ts'
  */
 const router = Router()
 
-const CUSTOMER_RESERVATION_LIMIT = 80
+const CUSTOMER_RESERVATION_LIMIT = 200
 
 type Snapshot = FirebaseFirestore.QueryDocumentSnapshot<FirebaseFirestore.DocumentData>
 
@@ -76,11 +76,13 @@ function newestFirst(rows: SerializedReservation[]): SerializedReservation[] {
   return [...rows].sort((a, b) => (b.startTime ?? '').localeCompare(a.startTime ?? ''))
 }
 
-// Sin orderBy: no necesita índice compuesto. Se ordena en memoria.
+// Las más recientes primero (hay índice): sin orden, a quien pasara del tope podían
+// faltarle justo sus próximas reservas.
 async function queryByField(field: 'customerUid' | 'clientEmail', value: string): Promise<Snapshot[]> {
   const snapshot = await adminDb
     .collection(COLLECTIONS.reservations)
     .where(field, '==', value)
+    .orderBy('startTime', 'desc')
     .limit(CUSTOMER_RESERVATION_LIMIT)
     .get()
   return snapshot.docs

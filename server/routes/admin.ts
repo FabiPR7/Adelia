@@ -94,7 +94,7 @@ router.get('/stats', async (req: Request, res: Response) => {
     const now = Timestamp.now()
 
     const [
-      customers, blockedCustomers, phoneVerified, companyCount, deactivated, featured,
+      customers, blockedCustomers, phoneVerified, allCompanies, unclaimed, deactivated, featured,
       reservationsTotal, confirmed, completed, cancelled, upcoming,
       promotionClaims, reviews,
     ] = await Promise.all([
@@ -102,17 +102,21 @@ router.get('/stats', async (req: Request, res: Response) => {
       count(users.where('role', '==', 'customer').where('blocked', '==', true)),
       count(users.where('role', '==', 'customer').where('phoneVerified', '==', true)),
       count(companies),
+      // Fichas sin reclamar: no son clientes nuestros, no cuentan como restaurantes.
+      count(companies.where('unclaimed', '==', true)),
       count(companies.where('deactivated', '==', true)),
       count(companies.where('discoveryFeatured', '==', true)),
       count(reservations),
       count(reservations.where('status', '==', 'confirmed')),
       count(reservations.where('status', '==', 'completed')),
       count(reservations.where('status', '==', 'cancelled')),
-      count(reservations.where('status', '==', 'confirmed').where('startTime', '>=', now)),
+      // Por venir = reservada («completed»); «confirmed» es que ya asistió.
+      count(reservations.where('status', '==', 'completed').where('startTime', '>=', now)),
       count(adminDb.collection('promotionClaims')),
       count(adminDb.collection('reviewIndex')),
     ])
 
+    const companyCount = Math.max(0, allCompanies - unclaimed)
     const plans = await Promise.all(PLAN_IDS.map(async (planId) => {
       const [total, monthly, annual, perpetual] = await Promise.all([
         count(companies.where('planId', '==', planId)),
@@ -152,7 +156,7 @@ router.get('/stats', async (req: Request, res: Response) => {
     const paidCompanies = plans.filter((plan) => plan.planId !== 'free').reduce((sum, plan) => sum + plan.total, 0)
     // Un local sin planId guardado también es de plan gratuito: así «Mesa» cuadra con el total.
     const freePlan = plans.find((plan) => plan.planId === 'free')
-    if (freePlan) freePlan.total = Math.max(freePlan.total, companyCount - paidCompanies)
+    if (freePlan) freePlan.total = Math.max(0, companyCount - paidCompanies)
     const body = {
       generatedAt: new Date().toISOString(),
       totals: {
@@ -363,7 +367,7 @@ router.get('/customers/:uid', async (req: Request, res: Response) => {
     const [userSnap, gameSnap, reservationsSnap] = await Promise.all([
       adminDb.collection('users').doc(uid).get(),
       userGamificationRef(uid).get(),
-      adminDb.collection('reservations').where('customerUid', '==', uid).limit(60).get(),
+      adminDb.collection('reservations').where('customerUid', '==', uid).orderBy('startTime', 'desc').limit(60).get(),
     ])
     if (!userSnap.exists) {
       res.status(404).json({ error: 'Cliente no encontrado.' })
@@ -503,7 +507,7 @@ router.get('/companies/:id/summary', async (req: Request, res: Response) => {
       count(reservations.where('status', '==', 'confirmed')),
       count(reservations.where('status', '==', 'completed')),
       count(reservations.where('status', '==', 'cancelled')),
-      count(reservations.where('status', '==', 'confirmed').where('startTime', '>=', now)),
+      count(reservations.where('status', '==', 'completed').where('startTime', '>=', now)),
       reservations.orderBy('startTime', 'desc').limit(10).get().catch(() => null),
       count(adminDb.collection('promotionClaims').where('companyId', '==', id)),
     ])
@@ -641,10 +645,12 @@ router.post('/notify', async (req: Request, res: Response) => {
           ? adminDb.collection('users').where('role', '==', 'customer').orderBy('__name__').limit(200)
           : adminDb.collection('companies').orderBy('__name__').limit(200)
         if (last) page = page.startAfter(last)
-        const snap = await page.select().get()
+        const snap = await page.select('unclaimed').get()
         if (snap.empty) break
         const batch = adminDb.batch()
-        for (const doc of snap.docs) {
+        // Las fichas sin reclamar no tienen panel: nadie leería el aviso.
+        const targets = snap.docs.filter((doc) => doc.get('unclaimed') !== true)
+        for (const doc of targets) {
           if (isCustomers) {
             batch.set(doc.ref.collection('notifications').doc(dedupeKey), customerDoc)
             batch.set(doc.ref, { notificationUnreadCount: FieldValue.increment(1) }, { merge: true })
@@ -654,7 +660,7 @@ router.post('/notify', async (req: Request, res: Response) => {
           }
         }
         await batch.commit()
-        sent += snap.size
+        sent += targets.length
         last = snap.docs[snap.docs.length - 1]
       }
     }
