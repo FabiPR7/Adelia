@@ -1578,7 +1578,7 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
                         className={styles.iconBtnLabel}
                         onClick={() => setIsMenuSheetPickerOpen(true)}
                         disabled={shareDisabled}
-                        title={shareTitle ?? 'Hoja A4 con 12 QR de la carta para recortar y poner en las mesas'}
+                        title={shareTitle ?? 'Hoja A4 con tarjetas QR de la carta para recortar y poner en las mesas'}
                       >
                         <QrCode size={16} aria-hidden="true" />
                         QR mesas

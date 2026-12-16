@@ -55,6 +55,10 @@ export default function RestaurantRouteMapModal({
   const [destinationCoords, setDestinationCoords] = useState<GeoCoordinates | null>(restaurantCoords)
   const [distanceKm, setDistanceKm] = useState<number | null>(null)
 
+  // Coordenadas como números: el objeto cambia en cada pintado y volvía a pedir la ubicación.
+  const restaurantLat = restaurantCoords?.lat ?? null
+  const restaurantLng = restaurantCoords?.lng ?? null
+
   useEffect(() => {
     if (!isOpen) {
       return
@@ -66,41 +70,36 @@ export default function RestaurantRouteMapModal({
       setIsLoading(true)
       setError(null)
       setDistanceKm(null)
+      setUserCoords(null)
+
+      // Primero, dónde está el local: se enseña aunque no sepamos dónde estás tú.
+      let destination: GeoCoordinates | null = restaurantLat != null && restaurantLng != null
+        ? { lat: restaurantLat, lng: restaurantLng }
+        : null
+      if (!destination && addressQuery.trim()) {
+        destination = await geocodePlace(addressQuery.trim()).catch(() => null)
+      }
+      if (cancelled) {
+        return
+      }
+      setDestinationCoords(destination)
 
       try {
-        const [location, destination] = await Promise.all([
-          requestUserLocation(cityFallback),
-          (async () => {
-            if (restaurantCoords) {
-              return restaurantCoords
-            }
-
-            const query = addressQuery.trim()
-            if (!query) {
-              return null
-            }
-
-            return geocodePlace(query)
-          })(),
-        ])
-
+        const location = await requestUserLocation(cityFallback)
         if (cancelled) {
           return
         }
-
-        if (!destination) {
-          setError('No encontramos la ubicación del restaurante.')
-          setUserCoords(location.coords)
-          setDestinationCoords(null)
-          return
-        }
-
         setUserCoords(location.coords)
-        setDestinationCoords(destination)
-        setDistanceKm(haversineDistanceKm(location.coords, destination))
+        if (destination) {
+          setDistanceKm(haversineDistanceKm(location.coords, destination))
+        } else {
+          setError('No encontramos la ubicación del restaurante.')
+        }
       } catch (locationError) {
         if (!cancelled) {
-          setError(getLocationErrorMessage(locationError, Boolean(cityFallback.trim())))
+          setError(destination
+            ? 'No sabemos dónde estás: te enseñamos dónde está el local. Activa la ubicación para ver la distancia.'
+            : getLocationErrorMessage(locationError, Boolean(cityFallback.trim())))
         }
       } finally {
         if (!cancelled) {
@@ -114,7 +113,7 @@ export default function RestaurantRouteMapModal({
     return () => {
       cancelled = true
     }
-  }, [addressQuery, cityFallback, isOpen, restaurantCoords])
+  }, [addressQuery, cityFallback, isOpen, restaurantLat, restaurantLng])
 
   useEffect(() => {
     if (!isOpen || !mapContainerRef.current) {
@@ -147,11 +146,24 @@ export default function RestaurantRouteMapModal({
     const map = mapRef.current
     const layerGroup = layerGroupRef.current
 
-    if (!isOpen || !map || !layerGroup || !userCoords || !destinationCoords) {
+    if (!isOpen || !map || !layerGroup || !destinationCoords) {
       return
     }
 
     layerGroup.clearLayers()
+
+    if (!userCoords) {
+      // Sin tu ubicación: solo el local, centrado.
+      layerGroup.addLayer(L.marker([destinationCoords.lat, destinationCoords.lng], {
+        icon: createDotIcon('#c45c3e', restaurantName),
+      }).bindTooltip(restaurantName, { permanent: false, direction: 'top' }))
+      map.setView([destinationCoords.lat, destinationCoords.lng], 16)
+      window.setTimeout(() => {
+        redrawRef.current()
+        map.invalidateSize()
+      }, 80)
+      return
+    }
 
     const userMarker = L.marker([userCoords.lat, userCoords.lng], {
       icon: createDotIcon('#2563eb', 'Tu ubicación'),
@@ -196,10 +208,12 @@ export default function RestaurantRouteMapModal({
 
   const drivingMinutes = distanceKm != null ? estimateTravelMinutes(distanceKm, 'driving') : null
   const walkingMinutes = distanceKm != null ? estimateTravelMinutes(distanceKm, 'walking') : null
-  const mapsUrl =
-    userCoords && destinationCoords
+  const mapsUrl = !destinationCoords
+    ? null
+    : userCoords
       ? buildGoogleMapsDirectionsUrl(userCoords, destinationCoords, 'driving')
-      : null
+      // Sin tu ubicación, Google Maps calcula la ruta desde donde estés.
+      : `https://www.google.com/maps/dir/?api=1&destination=${destinationCoords.lat},${destinationCoords.lng}`
 
   return (
     <div className={styles.page} onClick={onClose} role="presentation">
@@ -243,17 +257,21 @@ export default function RestaurantRouteMapModal({
         ) : null}
 
         <div className={styles.legend}>
-          <span className={styles.legendItem}>
-            <span className={`${styles.legendDot} ${styles.legendYou}`} />
-            Tú
-          </span>
+          {userCoords ? (
+            <span className={styles.legendItem}>
+              <span className={`${styles.legendDot} ${styles.legendYou}`} />
+              Tú
+            </span>
+          ) : null}
           <span className={styles.legendItem}>
             <span className={`${styles.legendDot} ${styles.legendDest}`} />
             Restaurante
           </span>
         </div>
 
-        {error ? <p className={styles.errorMessage}>{error}</p> : null}
+        {error ? (
+          <p className={destinationCoords && !userCoords ? styles.infoMessage : styles.errorMessage}>{error}</p>
+        ) : null}
 
         <div className={styles.actions}>
           {mapsUrl ? (

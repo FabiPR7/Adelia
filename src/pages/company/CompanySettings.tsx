@@ -1864,12 +1864,14 @@ const CompanySettings = forwardRef(function CompanySettings(
                   maxItems={maxPhotos}
                   mediaType="image"
                   mainPhotoIndex={form.mainPhotoIndex}
-                  onMainPhotoIndexChange={(mainPhotoIndex) => setForm({ ...form, mainPhotoIndex })}
-                  onChange={(photos) => setForm({
-                    ...form,
+                  // Con el valor anterior: al quitar una foto llegan los dos cambios
+                  // seguidos y, con `form` sin actualizar, el segundo devolvía la foto.
+                  onMainPhotoIndexChange={(mainPhotoIndex) => setForm((prev) => (prev ? { ...prev, mainPhotoIndex } : prev))}
+                  onChange={(photos) => setForm((prev) => (prev ? {
+                    ...prev,
                     photos,
-                    mainPhotoIndex: normalizeMainPhotoIndex(form.mainPhotoIndex, photos.length),
-                  })}
+                    mainPhotoIndex: normalizeMainPhotoIndex(prev.mainPhotoIndex, photos.length),
+                  } : prev))}
                 />
               </div>
             </div>
@@ -1889,7 +1891,7 @@ const CompanySettings = forwardRef(function CompanySettings(
                     urls={form.videos}
                     maxItems={Math.min(maxVideos, MAX_COMPANY_VIDEOS)}
                     mediaType="video"
-                    onChange={(videos) => setForm({ ...form, videos })}
+                    onChange={(videos) => setForm((prev) => (prev ? { ...prev, videos } : prev))}
                   />
                 </div>
               ) : (
