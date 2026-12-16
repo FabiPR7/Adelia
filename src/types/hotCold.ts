@@ -8,7 +8,6 @@ export interface HotColdClue {
   pick: number
   temperature: HotColdTemperature
   direction: HotColdDirection
-  distance: number
 }
 
 export interface HotColdPublicState {

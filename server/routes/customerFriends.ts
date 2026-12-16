@@ -18,7 +18,7 @@ import {
   listBlockedEitherWay,
   userBlockId,
 } from '../data/userBlocks.ts'
-import { takeUserBlockChange } from '../security/rateLimit.ts'
+import { takeFriendRequest, takeUserBlockChange } from '../security/rateLimit.ts'
 
 const router = Router()
 
@@ -148,6 +148,10 @@ router.post('/requests/:targetUid', async (req: Request, res: Response) => {
       return
     }
 
+    if (!(await takeFriendRequest(from.uid))) {
+      res.status(429).json({ error: 'Has enviado muchas solicitudes hoy. Prueba mañana.' })
+      return
+    }
     const now = Timestamp.now()
     const fromName = typeof from.data.displayName === 'string' ? from.data.displayName : 'Usuario'
     await adminDb.collection(COLLECTIONS.friendRequests).doc(outgoingId).set({

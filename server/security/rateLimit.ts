@@ -151,6 +151,11 @@ export async function takeUserBlockChange(uid: string): Promise<boolean> {
   return takeDistributed('user-block', uid, 30, 24 * 60 * 60_000)
 }
 
+/** Solicitudes de amistad: 30 al día por cliente (evita llenar de avisos a desconocidos). */
+export async function takeFriendRequest(uid: string): Promise<boolean> {
+  return takeDistributed('friend-request', uid, 30, 24 * 60 * 60_000)
+}
+
 /** Sugerencias por cliente: 5 al día. */
 export async function takeSuggestion(uid: string): Promise<boolean> {
   return takeDistributed('suggestion', uid, 5, 24 * 60 * 60_000)

@@ -158,6 +158,9 @@ function recordTime(game: StopwatchGame, uid: string, hundredths: number) {
   game.targetHundredths = currentTarget(game)
 }
 
+/** Margen por lo que tarda la conexión, en centésimas (1,5 segundos). */
+export const STOPWATCH_LATENCY_HUNDREDTHS = 150
+
 function clampHundredths(value: number): number {
   return Math.max(0, Math.min(2_000, Math.round(value)))
 }
@@ -274,7 +277,13 @@ export function stopStopwatch(game: StopwatchGame, uid: string, hundredths: numb
   }
   const started = next.startedAt ? Date.parse(next.startedAt) : now
   const serverElapsed = clampHundredths((now - started) / 10)
-  const reported = Number.isFinite(hundredths) ? clampHundredths(hundredths) : serverElapsed
+  // El móvil cuenta desde que se pulsa «Iniciar» hasta «Parar»; el servidor, desde que
+  // le llega cada aviso. Por lo que tarda la conexión pueden diferir un poco, nunca
+  // mucho: un tiempo fuera del margen es una trampa (mandar justo el objetivo) y se
+  // acerca al que midió el servidor.
+  const reported = Number.isFinite(hundredths)
+    ? Math.min(serverElapsed + STOPWATCH_LATENCY_HUNDREDTHS, Math.max(serverElapsed - STOPWATCH_LATENCY_HUNDREDTHS, clampHundredths(hundredths)))
+    : serverElapsed
   recordTime(next, uid, reported)
   return next
 }

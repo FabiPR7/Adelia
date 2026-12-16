@@ -10,9 +10,11 @@ import { recordTimeLimitedPromotionClaimForVerification } from '../utils/recordT
 import { readGamificationFromDocs, userGamificationRef, writeGamification } from '../data/userGamification.ts'
 import { findPendingTokenSpend, settlePendingTokenSpend } from '../gamification/inventory.ts'
 import { resolveCompanyCardFields } from '../utils/verifiedConsumption.ts'
+import { CONSUMPTION_TOO_HIGH_MESSAGE, MAX_CONSUMPTION_TOTAL_CENTS, MAX_PRODUCT_QUANTITY } from '../utils/consumptionCapture.ts'
 
 const router = Router()
 const verifySpendRateLimit = createRateLimit(10, 60_000)
+class AlreadyVerifiedError extends Error {}
 
 interface ProductSelectionInput {
   nodeId: string
@@ -144,7 +146,8 @@ router.post(
 
     if (mode === 'total') {
       const total = Number(declaredTotalCents)
-      if (!Number.isFinite(total) || total < 0) {
+      // Tope de cordura: el cliente lo escribe a mano y cuenta en sus estadísticas y en la liga.
+      if (!Number.isFinite(total) || total < 0 || total > MAX_CONSUMPTION_TOTAL_CENTS) {
         res.status(400).json({ error: 'Indica un importe total válido.' })
         return
       }
@@ -174,8 +177,12 @@ router.post(
         const nodeId = typeof selection.nodeId === 'string' ? selection.nodeId.trim() : ''
         const quantity = Math.trunc(Number(selection.quantity))
 
-        if (!nodeId || quantity < 1) {
+        if (!nodeId || !Number.isFinite(quantity) || quantity < 1) {
           continue
+        }
+        if (quantity > MAX_PRODUCT_QUANTITY) {
+          res.status(400).json({ error: CONSUMPTION_TOO_HIGH_MESSAGE })
+          return
         }
 
         const product = productMap.get(nodeId)
@@ -207,6 +214,10 @@ router.post(
       }
     }
 
+    if (totalCents > MAX_CONSUMPTION_TOTAL_CENTS) {
+      res.status(400).json({ error: CONSUMPTION_TOO_HIGH_MESSAGE })
+      return
+    }
     if (totalCents < requiredCents) {
       res.status(400).json({
         error: pendingToken
@@ -237,10 +248,13 @@ router.post(
     }
 
     await adminDb.runTransaction(async (transaction) => {
-      const [freshUserSnap, freshStatsSnap] = await Promise.all([
+      const [freshReservationSnap, freshUserSnap, freshStatsSnap] = await Promise.all([
+        transaction.get(reservationRef),
         transaction.get(userRef),
         transaction.get(statsRef),
       ])
+      // Dos envíos a la vez: solo cuenta el primero.
+      if (freshReservationSnap.data()?.minSpendVerification) throw new AlreadyVerifiedError()
       const freshState = readGamificationFromDocs(freshStatsSnap.data(), freshUserSnap.data())
       const settled = settlePendingTokenSpend(
         freshState,
@@ -316,6 +330,10 @@ router.post(
       },
     })
   } catch (error) {
+    if (error instanceof AlreadyVerifiedError) {
+      res.status(409).json({ error: 'El gasto mínimo ya fue verificado.' })
+      return
+    }
     console.error('Verify minimum spend error:', error)
     const unauthorized = error instanceof Error && error.message.includes('cliente')
     res.status(unauthorized ? 401 : 500).json({

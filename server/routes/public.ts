@@ -33,7 +33,7 @@ import {
 } from '../reservations/bookReservation.ts'
 import { readCompanyOps } from '../data/companyOps.ts'
 import { madridDayRange } from '../utils/madridDateTime.ts'
-import { MAX_ACTIVE_BOOKINGS_PER_DAY, bookingLimitMessage } from '../reservations/bookingLimit.ts'
+import { bookingLimitMessage, reachedBookingLimit } from '../reservations/bookingLimit.ts'
 import { computeDaySlots, promoDayBlockMessage, promoSlotReason, isPromoTimeConstrained, type SlotPromotion } from '../reservations/slotAvailability.ts'
 import { buildBookingRules, depositAmountCents, depositRuleFromCompany } from '../reservations/bookingRules.ts'
 import { clampEnabledMaps, parseStoredPlanId, planAllowsDeposits, planMaxTables } from '../company/planLimits.ts'
@@ -966,11 +966,7 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
         .where('startTime', '<', Timestamp.fromDate(dayEnd))
         .limit(50)
         .get()
-      const activeHere = sameDay.docs.filter((docSnap) => {
-        const data = docSnap.data()
-        return data.companyId === company.id && data.status !== 'cancelled'
-      }).length
-      if (activeHere >= MAX_ACTIVE_BOOKINGS_PER_DAY) {
+      if (reachedBookingLimit(sameDay.docs.map((docSnap) => docSnap.data()), company.id)) {
         res.status(409).json({ error: bookingLimitMessage() })
         return
       }

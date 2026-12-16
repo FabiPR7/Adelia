@@ -335,7 +335,7 @@ function clueFor(pick: number | null, secret: number | null, round: number) {
     pick,
     temperature: temperatureFor(distance),
     direction,
-    distance,
+    // Sin la distancia exacta: con ella y la dirección se calculaba el secreto del rival.
   }
 }
 

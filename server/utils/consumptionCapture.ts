@@ -6,6 +6,11 @@ export interface ConsumptionLineItem {
   lineTotalCents: number
 }
 
+/** Topes de cordura de una visita: el cliente lo escribe y cuenta en estadísticas y liga. */
+export const MAX_CONSUMPTION_TOTAL_CENTS = 2_000_000
+export const MAX_PRODUCT_QUANTITY = 200
+export const CONSUMPTION_TOO_HIGH_MESSAGE = 'Ese importe es demasiado alto. Revísalo con el local.'
+
 export type ConsumptionCaptureMode = 'total' | 'products' | 'skip'
 
 export interface ResolvedConsumptionCapture {
@@ -45,6 +50,9 @@ export async function resolveConsumptionCapture(options: {
 
   if (mode === 'total') {
     const total = Number(options.declaredTotalCents)
+    if (Number.isFinite(total) && total > MAX_CONSUMPTION_TOTAL_CENTS) {
+      return { error: CONSUMPTION_TOO_HIGH_MESSAGE }
+    }
     if (!Number.isFinite(total) || total < 0) {
       if (options.requireDetails) {
         return { error: 'Indica un importe total válido.' }
@@ -89,8 +97,11 @@ export async function resolveConsumptionCapture(options: {
   for (const selection of selections) {
     const nodeId = typeof selection.nodeId === 'string' ? selection.nodeId.trim() : ''
     const quantity = Math.trunc(Number(selection.quantity))
-    if (!nodeId || quantity < 1) {
+    if (!nodeId || !Number.isFinite(quantity) || quantity < 1) {
       continue
+    }
+    if (quantity > MAX_PRODUCT_QUANTITY) {
+      return { error: CONSUMPTION_TOO_HIGH_MESSAGE }
     }
 
     const product = productMap.get(nodeId)
@@ -119,6 +130,10 @@ export async function resolveConsumptionCapture(options: {
       return { error: 'Selecciona al menos un producto válido.' }
     }
     return { mode: 'skip', totalCents: 0, lineItems: [] }
+  }
+
+  if (totalCents > MAX_CONSUMPTION_TOTAL_CENTS) {
+    return { error: CONSUMPTION_TOO_HIGH_MESSAGE }
   }
 
   return { mode: 'products', totalCents, lineItems }
