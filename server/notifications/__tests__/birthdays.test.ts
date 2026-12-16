@@ -10,12 +10,12 @@ vi.mock('../../firebase-admin.ts', () => ({
           create: async () => { if (state.markerExists) throw new Error('exists'); state.markerExists = true },
           set: async () => undefined,
         }) }
-      : { where: () => ({ select: () => ({ limit: () => ({
+      : { where: () => ({ orderBy: () => ({ select: () => ({ limit: () => ({
           get: async () => ({
             size: state.users.length,
             docs: state.users.map((user) => ({ id: user.id, get: (field: 'role' | 'displayName') => user[field] })),
           }),
-        }) }) }) },
+        }) }) }) }) },
   },
 }))
 vi.mock('../service.ts', () => ({
