@@ -46,10 +46,11 @@ export function parseDiscoveryQuery(query: Request['query']): DiscoveryQuery {
       },
     }
   }
+  const cursor = typeof query.cursor === 'string' ? { cursor: query.cursor.slice(0, 128) } : {}
   if (typeof query.city === 'string' && query.city.trim()) {
-    return { city: query.city.trim().slice(0, 80) }
+    return { city: query.city.trim().slice(0, 80), ...cursor }
   }
-  return typeof query.cursor === 'string' ? { cursor: query.cursor.slice(0, 128) } : {}
+  return cursor
 }
 
 /** ?slugs=a,b — restaurantes por su dirección (los favoritos se guardan así). Máximo 30. */

@@ -652,6 +652,17 @@
   outline-offset: 2px;
 }
 
+.stateAction:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* «Ver más restaurantes», debajo de las filas. */
+.moreRow {
+  display: flex;
+  justify-content: center;
+}
+
 /* «Comer ahora»: botón grande sobre el buscador. */
 .countRow {
   display: inline-flex;

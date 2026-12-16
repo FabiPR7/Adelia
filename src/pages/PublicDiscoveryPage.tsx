@@ -23,7 +23,7 @@ import { ADELIA_LOGO_URL } from '../constants/brand'
 import { PROMO_HERO_IMAGE } from '../data/featuredPromotions'
 import { LEGAL_CONTACT_EMAIL } from '../content/publicLegal'
 import { useFavoriteRestaurants } from '../hooks/useFavoriteRestaurants'
-import { fetchPublicDiscoveryRestaurants, mergeDiscoveryRestaurants } from '../services/publicDiscovery'
+import { fetchPublicDiscoveryPage, fetchPublicDiscoveryRestaurants, mergeDiscoveryRestaurants } from '../services/publicDiscovery'
 import type { CitySuggestion } from '../services/citySearch'
 import { haversineDistanceKm, type GeoCoordinates } from '../utils/geo'
 import { getPostLoginPath } from '../utils/authProfile'
@@ -63,6 +63,10 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   const [appliedCity, setAppliedCity] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
   const [selectedCity, setSelectedCity] = useState<CitySuggestion | null>(null)
+  // Siguiente página del listado general y de cada ciudad elegida (80 cada vez).
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [cityCursor, setCityCursor] = useState<{ city: string; cursor: string | null } | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [activeTrait, setActiveTrait] = useState('')
   // El botón «Filtros»: horario, precio, comida, tipo de local, servicios…
   const discovery = useDiscoveryFilters()
@@ -77,11 +81,16 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   // Lo que buscas (nombre o ciudad escrita) también se pide al servidor: antes solo se
   // buscaba entre los locales ya cargados y uno que no estuviera no salía.
   useEffect(() => {
+    let cancelled = false
     const requests: Array<Promise<PublicDiscoveryRestaurant[]>> = []
     if (appliedSearch.trim().length >= 3) requests.push(fetchPublicDiscoveryRestaurants({ q: appliedSearch }))
-    if (appliedCity.trim().length >= 2) requests.push(fetchPublicDiscoveryRestaurants({ city: appliedCity }))
+    if (appliedCity.trim().length >= 2) {
+      requests.push(fetchPublicDiscoveryPage({ city: appliedCity }).then((page) => {
+        if (!cancelled) setCityCursor({ city: appliedCity, cursor: page.nextCursor })
+        return page.restaurants
+      }))
+    }
     if (requests.length === 0) return
-    let cancelled = false
     void Promise.all(requests.map((request) => request.catch(() => [] as PublicDiscoveryRestaurant[])))
       .then((lists) => {
         const found = lists.flat()
@@ -105,11 +114,11 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
       return
     }
     let cancelled = false
-    void fetchPublicDiscoveryRestaurants(options)
-      .then((items) => {
-        if (!cancelled && items.length > 0) {
-          setRestaurants((previous) => mergeDiscoveryRestaurants(previous, items))
-        }
+    void fetchPublicDiscoveryPage(options)
+      .then((page) => {
+        if (cancelled) return
+        if ('city' in options && options.city) setCityCursor({ city: options.city, cursor: page.nextCursor })
+        setRestaurants((previous) => mergeDiscoveryRestaurants(previous, page.restaurants))
       })
       .catch(() => undefined)
     return () => {
@@ -120,10 +129,11 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   useEffect(() => {
     let cancelled = false
 
-    void fetchPublicDiscoveryRestaurants()
-      .then((data) => {
+    void fetchPublicDiscoveryPage()
+      .then((page) => {
         if (!cancelled) {
-          setRestaurants((previous) => mergeDiscoveryRestaurants(data, previous))
+          setRestaurants((previous) => mergeDiscoveryRestaurants(page.restaurants, previous))
+          setNextCursor(page.nextCursor)
         }
       })
       .catch((err) => {
@@ -141,6 +151,26 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
       cancelled = true
     }
   }, [])
+
+  // «Ver más restaurantes»: la página siguiente de la ciudad elegida o, sin ciudad, del
+  // listado general. Buscando por nombre no hace falta: el servidor ya mira en todos.
+  const activeCity = selectedCityName || appliedCity.trim()
+  const moreCursor = activeCity
+    ? (cityCursor?.city.trim() === activeCity ? cityCursor.cursor : null)
+    : appliedSearch ? null : nextCursor
+  const loadMoreRestaurants = () => {
+    if (!moreCursor || loadingMore) return
+    setLoadingMore(true)
+    void fetchPublicDiscoveryPage(activeCity ? { city: activeCity, cursor: moreCursor } : { cursor: moreCursor })
+      .then((page) => {
+        setRestaurants((previous) => mergeDiscoveryRestaurants(previous, page.restaurants))
+        if (activeCity) setCityCursor({ city: activeCity, cursor: page.nextCursor })
+        else setNextCursor(page.nextCursor)
+      })
+      // Si falla (sin internet), el botón sigue ahí para volver a intentarlo.
+      .catch(() => undefined)
+      .finally(() => setLoadingMore(false))
+  }
 
   const isCustomer = profile?.role === 'customer'
   const openRestaurant = useCallback(
@@ -502,6 +532,13 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
                   onOpenRestaurant={openFrom(secondary)}
                 />
               </section>
+            ) : null}
+            {moreCursor ? (
+              <div className={styles.moreRow}>
+                <button type="button" className={styles.stateAction} onClick={loadMoreRestaurants} disabled={loadingMore}>
+                  {loadingMore ? 'Cargando…' : 'Ver más restaurantes'}
+                </button>
+              </div>
             ) : null}
           </>
         )}

@@ -337,7 +337,7 @@ export interface DiscoveryQuery {
   near?: { lat: number; lng: number; radiusKm: number }
   /** Solo esta ciudad. */
   city?: string
-  /** Id del último restaurante de la página anterior (modo general). */
+  /** Id del último restaurante de la página anterior (listado general o de una ciudad). */
   cursor?: string
   limit?: number
 }
@@ -455,12 +455,21 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
   }
 
   if (query.city) {
-    const snapshot = await indexed.where('municipalityKey', '==', cityKey(query.city)).limit(capped).get()
-    const fill = snapshot.size < capped
-      ? (await indexed.where('unclaimedCityKey', '==', cityKey(query.city)).limit(capped - snapshot.size).get()).docs
+    // Por páginas: primero todos los locales de Adelia de la ciudad y luego las fichas sin
+    // reclamar. El cursor (última ficha vista) dice por cuál de las dos listas se iba.
+    const city = cityKey(query.city)
+    const cursorSnap = query.cursor && /^[A-Za-z0-9_-]{1,128}$/.test(query.cursor) ? await indexed.doc(query.cursor).get() : null
+    const inFill = cursorSnap?.exists === true && cursorSnap.get('unclaimedCityKey') === city
+    const cityPage = async (field: 'municipalityKey' | 'unclaimedCityKey', size: number, after: FirebaseFirestore.DocumentSnapshot | null) => {
+      const ordered = indexed.where(field, '==', city).orderBy('__name__').limit(size)
+      return (await (after ? ordered.startAfter(after) : ordered).get()).docs
+    }
+    const own = inFill ? [] : await cityPage('municipalityKey', capped, cursorSnap?.exists ? cursorSnap : null)
+    const fill = own.length < capped
+      ? await cityPage('unclaimedCityKey', capped - own.length, inFill ? cursorSnap : null)
       : []
-    const ids = new Set(snapshot.docs.map((docSnap) => docSnap.id))
-    return { restaurants: sortDiscovery(toPayload([...snapshot.docs, ...fill.filter((docSnap) => !ids.has(docSnap.id))])), nextCursor: null }
+    const docs = [...own, ...fill]
+    return { restaurants: sortDiscovery(toPayload(docs)), nextCursor: docs.length === capped ? docs[docs.length - 1].id : null }
   }
 
   // General, por páginas: primero los locales de Adelia y luego las fichas sin reclamar;

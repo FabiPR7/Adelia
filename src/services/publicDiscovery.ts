@@ -18,7 +18,7 @@ export interface DiscoveryOptions {
   near?: { lat: number; lng: number; radiusKm?: number }
   /** Restaurantes de esta ciudad. */
   city?: string
-  /** Siguiente página del listado general (lo devuelve la página anterior). */
+  /** Siguiente página del listado general o de una ciudad (lo devuelve la página anterior). */
   cursor?: string
 }
 
@@ -43,6 +43,7 @@ function discoveryQueryString(options: DiscoveryOptions): string {
     if (options.near.radiusKm) params.set('radiusKm', String(Math.round(options.near.radiusKm)))
   } else if (options.city?.trim()) {
     params.set('city', options.city.trim())
+    if (options.cursor) params.set('cursor', options.cursor)
   } else if (options.cursor) {
     params.set('cursor', options.cursor)
   }
