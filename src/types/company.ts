@@ -1090,7 +1090,7 @@ export type ReportsSection =
 export type CompiteSection = 'compite-notifications' | 'compite-missions' | 'compite-ranking' | 'compite-profile'
 
 /** Ajustes del panel: cuenta, plan y pagos, y apariencia. */
-export type AccountSection = 'account' | 'plan' | 'appearance'
+export type AccountSection = 'account' | 'alerts' | 'plan' | 'appearance'
 
 export type CompanyTab = 'home' | 'reservations' | ClientsSection | ReportsSection | CompiteSection | 'help' | SettingsSection | AccountSection
 
@@ -1128,12 +1128,13 @@ export const SETTINGS_SECTIONS: { id: SettingsSection; label: string; hint: stri
 
 export const ACCOUNT_SECTIONS: { id: AccountSection; label: string; hint: string }[] = [
   { id: 'account', label: 'Cuenta', hint: 'Acceso, contraseña y sesiones' },
+  { id: 'alerts', label: 'Avisos', hint: 'Reservas en tu móvil y correo' },
   { id: 'plan', label: 'Plan y pagos', hint: 'Plan, método de pago, facturas y baja' },
   { id: 'appearance', label: 'Apariencia', hint: 'Modo oscuro y tamaño de letra' },
 ]
 
 export function isAccountTab(tab: CompanyTab): tab is AccountSection {
-  return tab === 'account' || tab === 'plan' || tab === 'appearance'
+  return tab === 'account' || tab === 'alerts' || tab === 'plan' || tab === 'appearance'
 }
 
 export function isClientsTab(tab: CompanyTab): tab is ClientsSection {

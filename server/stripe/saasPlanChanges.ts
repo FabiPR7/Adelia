@@ -737,6 +737,7 @@ export async function deleteCompanyAccount(companyId: string): Promise<void> {
     COLLECTIONS.promotionClaims,
     COLLECTIONS.productClaims,
     COLLECTIONS.reviewIndex,
+    COLLECTIONS.companyAlertDevices,
   ]) {
     await deleteQueryInBatches(adminDb.collection(collection).where('companyId', '==', companyId))
   }

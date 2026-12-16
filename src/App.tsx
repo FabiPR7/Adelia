@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import RoleRoute from './components/RoleRoute'
 import MustChangePasswordRoute from './components/MustChangePasswordRoute'
 import { useAuth } from './context/AuthContext'
+import { syncInstallManifest } from './utils/panelInstall'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import LoginPage from './pages/LoginPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
@@ -131,6 +132,9 @@ function AuthenticatedRoutes() {
 }
 
 function App() {
+  const { pathname } = useLocation()
+  useEffect(() => syncInstallManifest(pathname), [pathname])
+
   return (
     <>
     <RouteTitle />

@@ -25,7 +25,7 @@ export function zoneForTab(tab: CompanyTab): PanelZone {
   if (tab.startsWith('clients-')) return 'clients'
   if (tab.startsWith('reports-')) return 'reports'
   if (tab.startsWith('compite-')) return 'compite'
-  if (tab === 'account' || tab === 'plan' || tab === 'appearance' || tab === 'help') return 'settings'
+  if (tab === 'account' || tab === 'alerts' || tab === 'plan' || tab === 'appearance' || tab === 'help') return 'settings'
   return 'restaurant'
 }
 

@@ -30,6 +30,7 @@ export const COLLECTIONS = {
   companyMissionCatalog: 'companyMissionCatalog',
   saasSubscriptions: 'saasSubscriptions',
   userBlocks: 'userBlocks',
+  companyAlertDevices: 'companyAlertDevices',
 } as const
 
 export function friendshipId(uidA: string, uidB: string): string {

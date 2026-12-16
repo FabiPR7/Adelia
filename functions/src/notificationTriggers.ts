@@ -12,11 +12,14 @@ import {
 import { revertReservationCancellationPenalty } from '../server/gamification/cancellationPenalty.ts'
 import { cancelInvitesForReservation } from '../server/reservations/invites.ts'
 import { notifyGamificationChanges } from '../server/notifications/gamificationEvents.ts'
+import { resendApiKey } from './secrets.ts'
 
 const reservationTriggerOptions = {
   document: 'reservations/{reservationId}',
   database: 'adelia',
   region: 'europe-southwest1',
+  // Para el correo al local cuando el cliente cancela.
+  secrets: [resendApiKey],
 } as const
 
 const userTriggerOptions = {

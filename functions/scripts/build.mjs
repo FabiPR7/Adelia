@@ -74,6 +74,7 @@ const external = [
   'firebase-admin/app',
   'firebase-admin/auth',
   'firebase-admin/firestore',
+  'firebase-admin/messaging',
   'firebase-functions',
   'firebase-functions/v2/https',
   'firebase-functions/v2/firestore',

@@ -46,6 +46,7 @@ import customerAccountRouter from './routes/customerAccount.ts'
 import customerProfileUpdateRouter from './routes/customerProfileUpdate.ts'
 import companyGamificationRouter from './routes/companyGamification.ts'
 import companyNotificationsRouter from './routes/companyNotifications.ts'
+import companyAlertsRouter from './routes/companyAlerts.ts'
 import { handleStripeWebhook } from './routes/stripeWebhook.ts'
 import appEventsRouter from './routes/appEvents.ts'
 import adminRouter from './routes/admin.ts'
@@ -178,6 +179,7 @@ export function createApp() {
   app.use('/api/customer/promotions', customerPromotionsRouter)
   app.use('/api/company', companyGamificationRouter)
   app.use('/api/company', companyNotificationsRouter)
+  app.use('/api/company', companyAlertsRouter)
   app.use('/api/customer/reviews', customerReviewsRouter)
   app.use('/api/customer/reports', customerReportsRouter)
   app.use('/api/customer/suggestions', customerSuggestionsRouter)

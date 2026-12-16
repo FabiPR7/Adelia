@@ -13,7 +13,8 @@ import {
   type CancellationPenaltyResult,
   type PenaltyRefund,
 } from '../gamification/cancellationPenalty.ts'
-import { createCompanyNotification } from './companyNotifications.ts'
+import { createCompanyNotification, type CompanyNotificationPayload } from './companyNotifications.ts'
+import { alertCompanyAboutReservation } from './companyAlerts.ts'
 
 function reservationStartDate(data: DocumentData): Date {
   const startTime = data.startTime
@@ -24,7 +25,10 @@ function reservationStartDate(data: DocumentData): Date {
   return new Date()
 }
 
-/** Aviso en la campana del restaurante (antes no se enteraba si no miraba el listado). */
+/**
+ * Aviso al restaurante: campana del panel, correo y móvil. Los dos últimos, solo la
+ * primera vez: si otro proceso ya creó el aviso de la campana, ya se encarga él.
+ */
 async function notifyCompanyAboutReservation(
   reservationId: string,
   reservation: DocumentData,
@@ -40,7 +44,7 @@ async function notifyCompanyAboutReservation(
     : 'Un cliente'
   const pax = typeof reservation.pax === 'number' ? reservation.pax : null
   const paxLabel = pax ? ` · ${pax} ${pax === 1 ? 'persona' : 'personas'}` : ''
-  await createCompanyNotification(companyId, kind === 'new'
+  const notice: CompanyNotificationPayload = kind === 'new'
     ? {
         type: 'reservation_new',
         title: 'Nueva reserva',
@@ -60,7 +64,21 @@ async function notifyCompanyAboutReservation(
         actionLabel: 'Ver reservas',
         dedupeKey: `reservation_cancelled_by_client:${reservationId}`,
         data: { reservationId },
-      })
+      }
+  if (!(await createCompanyNotification(companyId, notice))) return
+
+  await alertCompanyAboutReservation(
+    companyId,
+    { title: notice.title, body: notice.body, tag: notice.dedupeKey, tab: 'reservations' },
+    {
+      kind: kind === 'new' ? 'new' : 'cancelled',
+      clientName,
+      clientPhone: typeof reservation.clientPhone === 'string' ? reservation.clientPhone : '',
+      date: startTime,
+      pax,
+      notes: typeof reservation.notes === 'string' ? reservation.notes : '',
+    },
+  )
 }
 
 export async function notifyReservationReceived(

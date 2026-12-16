@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import {
   Armchair,
   Bell,
+  BellRing,
   BookOpen,
   CalendarDays,
   ChartColumn,
@@ -62,6 +63,8 @@ import {
   planAllowsCompite,
 } from '../data/companyPlanLimits'
 import { syncCompanyGamification } from '../services/companyGamification'
+import { forgetDeviceOnLogout, refreshDeviceAlerts } from '../services/panelAlerts'
+import PanelAlertsNudge from '../components/PanelAlertsNudge'
 import { useResolvedPanelTheme } from '../hooks/usePanelTheme'
 import { usePanelTextSize } from '../hooks/usePanelTextSize'
 import { zoneForTab, zoneStyle } from '../utils/panelZones'
@@ -78,6 +81,7 @@ const CompanyReportsApp = lazy(() => import('./company/CompanyReportsApp'))
 const CompanyCompiteNotifications = lazy(() => import('./company/CompanyCompiteNotifications'))
 const CompanyAccountSettings = lazy(() => import('./company/CompanyAccountSettings'))
 const CompanyAppearanceSettings = lazy(() => import('./company/CompanyAppearanceSettings'))
+const CompanyAlertsSettings = lazy(() => import('./company/CompanyAlertsSettings'))
 const CompiteArena = lazy(() => import('./company/arena/CompiteArena'))
 const CompanyPromotions = lazy(() => import('./company/CompanyPromotions'))
 const CompanyReviews = lazy(() => import('./company/CompanyReviews'))
@@ -164,6 +168,7 @@ const TAB_ICONS: Partial<Record<CompanyTab, LucideIcon>> = {
   menu: BookOpen,
   plan: CreditCard,
   account: KeyRound,
+  alerts: BellRing,
   appearance: Palette,
   'compite-notifications': Bell,
   'compite-missions': Trophy,
@@ -320,6 +325,11 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
   }, [activeTab])
 
   useEffect(() => {
+    if (demo || !company?.id) return
+    void refreshDeviceAlerts(company.id).catch(() => undefined)
+  }, [demo, company?.id])
+
+  useEffect(() => {
     if (demo || !company?.id || !isCompiteTab(activeTab)) {
       return
     }
@@ -356,6 +366,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
   }, [demo, searchParams, setSearchParams])
 
   const handleLogout = async () => {
+    await forgetDeviceOnLogout()
     await logout()
   }
 
@@ -391,6 +402,21 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
 
     completeNavigation(tab)
   }
+
+  // Tocar un aviso del móvil con el panel ya abierto: lleva a la sección.
+  const navigateRef = useRef(attemptNavigate)
+  navigateRef.current = attemptNavigate
+  useEffect(() => {
+    if (demo || !('serviceWorker' in navigator)) return undefined
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: unknown; tab?: unknown } | null
+      if (data?.type === 'adelia-open-tab' && typeof data.tab === 'string' && KNOWN_TABS.has(data.tab)) {
+        navigateRef.current(data.tab as CompanyTab)
+      }
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [demo])
 
   const toggleGroup = (group: SidebarGroupId) => {
     setOpenGroups((current) => ({ ...current, [group]: !current[group] }))
@@ -677,7 +703,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
 
           <SidebarNavGroup
             label="Ajustes"
-            hint="Cuenta, plan y pagos, apariencia"
+            hint="Cuenta, avisos, plan y pagos"
             open={openGroups.account}
             active={inAccount}
             onToggle={() => toggleGroup('account')}
@@ -790,6 +816,9 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
               />
             ) : (
               <>
+                {activeTab === 'home' && !demo && companyAcceptsReservations(company.reservationMode) ? (
+                  <PanelAlertsNudge companyId={company.id} onOpen={() => attemptNavigate('alerts')} />
+                ) : null}
                 {activeTab === 'home' ? (
                   <CompanyHome
                     companyId={company.id}
@@ -830,6 +859,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
                 {inMenu ? <CompanyMenu companyId={company.id} /> : null}
                 {inPlan ? <CompanyPlan /> : null}
                 {activeTab === 'account' ? <CompanyAccountSettings onOpenTab={attemptNavigate} /> : null}
+                {activeTab === 'alerts' ? <CompanyAlertsSettings onOpenTab={attemptNavigate} /> : null}
                 {activeTab === 'appearance' ? <CompanyAppearanceSettings /> : null}
                 {inSettingsEditor ? (
                   <CompanySettings ref={settingsRef} activeSection={settingsSection} onNavigate={attemptNavigate} />

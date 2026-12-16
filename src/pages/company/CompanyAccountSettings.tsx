@@ -4,6 +4,7 @@ import { useCompanyDemo } from '../../context/CompanyDemoContext'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import LegalLinks from '../../components/LegalLinks'
 import { changePasswordWithReauth, logout } from '../../services/auth'
+import { forgetDeviceOnLogout } from '../../services/panelAlerts'
 import { callCompanyApi } from '../../services/companyApi'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 import { LEGAL_CONTACT_EMAIL } from '../../content/publicLegal'
@@ -59,6 +60,7 @@ function CompanyAccountSettings({ onOpenTab }: CompanyAccountSettingsProps) {
       if (everywhere && company?.id) {
         await callCompanyApi(`/${encodeURIComponent(company.id)}/account/sign-out-everywhere`, 'POST', {}, 'No se pudieron cerrar las sesiones.')
       }
+      await forgetDeviceOnLogout()
       await logout()
     } catch (error) {
       setSessionError(friendlyErrorMessage(error, 'No se pudieron cerrar las sesiones.'))
