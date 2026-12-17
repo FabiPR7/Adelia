@@ -32,8 +32,16 @@ export interface HotColdGame {
   guessStartAt: number
   guessAttempt: number
   lastGuessOutcome: HotColdGuessOutcome
+  /** Hasta cuándo se puede elegir en esta fase; luego se elige al azar por quien no lo hizo. */
+  phaseDeadlineAt: number
   winnerUid: string | null
 }
+
+/**
+ * Tiempo para elegir en cada fase. Antes no había límite: quien no elegía dejaba al
+ * rival atrapado en el duelo, sin más salida que rendirse.
+ */
+export const HOT_COLD_TURN_MS = 25_000
 
 function otherUid(game: HotColdGame, uid: string) {
   return uid === game.challengerUid ? game.challengedUid : game.challengerUid
@@ -339,7 +347,7 @@ function clueFor(pick: number | null, secret: number | null, round: number) {
   }
 }
 
-function beginProbeRound(game: HotColdGame, round: 1 | 2) {
+function beginProbeRound(game: HotColdGame, round: 1 | 2, now: number) {
   const secretA = game.challengerSecret
   const secretB = game.challengedSecret
   if (secretA == null || secretB == null) {
@@ -348,6 +356,7 @@ function beginProbeRound(game: HotColdGame, round: 1 | 2) {
   const bands = randomProbeBands(round)
   game.phase = 'probe'
   game.round = round
+  game.phaseDeadlineAt = now + HOT_COLD_TURN_MS
   if (round === 1) {
     game.challengerProbe1Options = numbersFromBands(secretB, bands)
     game.challengedProbe1Options = numbersFromBands(secretA, bands)
@@ -375,6 +384,7 @@ function beginGuess(game: HotColdGame, outcome: HotColdGuessOutcome, now: number
   game.challengerGuessAt = 0
   game.challengedGuessAt = 0
   game.guessStartAt = now + getMinigameRules().hotCold.guessCountdownMs
+  game.phaseDeadlineAt = game.guessStartAt + HOT_COLD_TURN_MS
   game.guessAttempt += 1
   game.lastGuessOutcome = outcome
 }
@@ -384,7 +394,7 @@ function maybeAdvanceAfterProbe(game: HotColdGame, now: number) {
     return
   }
   if (game.round === 1 && game.challengerProbe1 != null && game.challengedProbe1 != null) {
-    beginProbeRound(game, 2)
+    beginProbeRound(game, 2, now)
     return
   }
   if (game.round === 2 && game.challengerProbe2 != null && game.challengedProbe2 != null) {
@@ -481,6 +491,7 @@ export function serializeHotColdGame(game: HotColdGame): Record<string, unknown>
     guessStartAt: game.guessStartAt > 0 ? new Date(game.guessStartAt).toISOString() : '',
     guessAttempt: game.guessAttempt,
     lastGuessOutcome: game.lastGuessOutcome ?? '',
+    phaseDeadlineAt: game.phaseDeadlineAt > 0 ? new Date(game.phaseDeadlineAt).toISOString() : '',
     winnerUid: game.winnerUid ?? '',
   }
 }
@@ -512,6 +523,7 @@ export function createHotColdGame(challengerUid: string, challengedUid: string):
     guessStartAt: 0,
     guessAttempt: 0,
     lastGuessOutcome: null,
+    phaseDeadlineAt: Date.now() + HOT_COLD_TURN_MS,
     winnerUid: null,
   }
 }
@@ -556,11 +568,41 @@ export function parseHotColdGame(value: unknown): HotColdGame | null {
     guessStartAt: asIsoMillis(data.guessStartAt),
     guessAttempt: Math.max(0, asInt(data.guessAttempt) ?? 0),
     lastGuessOutcome: asOutcome(data.lastGuessOutcome),
+    phaseDeadlineAt: asIsoMillis(data.phaseDeadlineAt),
     winnerUid: typeof data.winnerUid === 'string' && data.winnerUid ? data.winnerUid : null,
   }
 }
 
-export function tickHotCold(game: HotColdGame): { game: HotColdGame; changed: boolean } {
+function randomOption(options: number[]): number | null {
+  return options.length > 0 ? options[randomInt(options.length)] ?? null : null
+}
+
+/** Pasado el tiempo de la fase, quien no eligió elige al azar y el juego sigue. */
+function autoPickExpired(game: HotColdGame, now: number): boolean {
+  if (game.phase === 'done' || game.phaseDeadlineAt <= 0 || now < game.phaseDeadlineAt) {
+    return false
+  }
+  const at = game.phaseDeadlineAt
+  let picked = false
+  for (const uid of [game.challengerUid, game.challengedUid]) {
+    if (currentPick(game, uid) != null) continue
+    const value = randomOption(currentOptions(game, uid))
+    if (value == null) continue
+    setCurrentPick(game, uid, value, at)
+    picked = true
+  }
+  if (!picked) return false
+  if (game.phase === 'pick_secret' && game.challengerSecret != null && game.challengedSecret != null) {
+    beginProbeRound(game, 1, at)
+  } else if (game.phase === 'probe') {
+    maybeAdvanceAfterProbe(game, at)
+  } else if (game.phase === 'guess') {
+    resolveGuess(game)
+  }
+  return true
+}
+
+export function tickHotCold(game: HotColdGame, now = Date.now()): { game: HotColdGame; changed: boolean } {
   const next = cloneGame(game)
   let changed = false
   if (next.phase === 'pick_secret') {
@@ -582,7 +624,7 @@ export function tickHotCold(game: HotColdGame): { game: HotColdGame; changed: bo
     && next.challengedProbe1 == null
     && (next.challengerProbe1Options.length < 3 || next.challengedProbe1Options.length < 3)
   ) {
-    beginProbeRound(next, 1)
+    beginProbeRound(next, 1, now)
     changed = true
   }
   if (
@@ -596,6 +638,9 @@ export function tickHotCold(game: HotColdGame): { game: HotColdGame; changed: bo
     const attempt = next.guessAttempt
     beginGuess(next, next.lastGuessOutcome, Date.now())
     next.guessAttempt = Math.max(attempt, 1)
+    changed = true
+  }
+  if (autoPickExpired(next, now)) {
     changed = true
   }
   return { game: changed ? next : game, changed }
@@ -631,7 +676,7 @@ export function pickHotColdNumber(game: HotColdGame, uid: string, value: number,
   setCurrentPick(next, uid, picked, now)
 
   if (next.phase === 'pick_secret' && next.challengerSecret != null && next.challengedSecret != null) {
-    beginProbeRound(next, 1)
+    beginProbeRound(next, 1, now)
     return next
   }
   if (next.phase === 'probe') {

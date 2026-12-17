@@ -301,6 +301,67 @@ function assertParticipant(challenge: ReservationChallengeRecord, uid: string) {
   }
 }
 
+/** La reserva ya no se puede pasar a otro (cancelada, empezada, con fianza…): el reto se anula. */
+export class ChallengeVoidError extends Error {}
+
+function reservationHasStarted(challenge: Pick<ReservationChallengeRecord, 'startTime'>, now = Date.now()): boolean {
+  const start = Date.parse(challenge.startTime)
+  return Number.isFinite(start) && start <= now
+}
+
+/** Un reto en juego por una reserva que ya ha empezado no se puede jugar. */
+function assertPlayable(challenge: ReservationChallengeRecord) {
+  if (challenge.status !== 'active') {
+    throw new Error('Este reto no está en juego.')
+  }
+  if (reservationHasStarted(challenge)) {
+    throw new Error('Este reto ya no está en juego: la reserva ya ha empezado.')
+  }
+}
+
+/**
+ * Anula el reto (pendiente o en juego) y avisa a los dos. La reserva se queda como estaba.
+ * Antes, si la reserva se cancelaba o empezaba durante el duelo, el reto se quedaba
+ * abierto para siempre: la pantalla del duelo no se podía cerrar sin rendirse.
+ */
+async function voidChallenge(
+  challenge: ReservationChallengeRecord,
+  reason: string,
+): Promise<ReservationChallengeRecord> {
+  const ref = adminDb.collection(COLLECTIONS.reservationChallenges).doc(challenge.id)
+  const now = Timestamp.now()
+  const changed = await adminDb.runTransaction(async (tx) => {
+    const fresh = await tx.get(ref)
+    const status = fresh.data()?.status
+    if (status !== 'ringing' && status !== 'active') return false
+    tx.update(ref, { status: 'cancelled', winnerUid: null, voidReason: reason, updatedAt: now })
+    return true
+  })
+  if (changed) {
+    for (const uid of [challenge.challengerUid, challenge.challengedUid]) {
+      await createCustomerNotification(uid, {
+        type: 'reservation_challenge_declined',
+        title: 'Reto anulado',
+        body: `El reto por la reserva de ${challenge.companyName} se ha anulado: ${reason} La reserva sigue como estaba.`,
+        icon: '🏳️',
+        actionUrl: '/app/reservas',
+        actionLabel: 'Ver reservas',
+        dedupeKey: `reservation_challenge_void:${challenge.id}:${uid}`,
+        data: { challengeId: challenge.id, reservationId: challenge.reservationId },
+      }).catch(() => undefined)
+    }
+  }
+  return { ...challenge, status: 'cancelled', winnerUid: null, updatedAt: now.toDate().toISOString() }
+}
+
+/** Si la reserva ya ha empezado, el reto pendiente o en juego se anula. */
+async function expireIfStarted(challenge: ReservationChallengeRecord): Promise<ReservationChallengeRecord> {
+  if ((challenge.status === 'ringing' || challenge.status === 'active') && reservationHasStarted(challenge)) {
+    return voidChallenge(challenge, 'la reserva ya ha empezado.')
+  }
+  return challenge
+}
+
 export async function createReservationChallenge(
   challengerUid: string,
   reservationId: string,
@@ -453,13 +514,13 @@ export async function createReservationChallenge(
 
 export async function listLiveChallengesForUser(uid: string): Promise<PublicReservationChallenge[]> {
   const [incomingSnap, outgoingSnap] = await Promise.all([
-    adminDb.collection(COLLECTIONS.reservationChallenges).where('challengedUid', '==', uid).orderBy('updatedAt', 'desc').limit(40).get(),
-    adminDb.collection(COLLECTIONS.reservationChallenges).where('challengerUid', '==', uid).orderBy('updatedAt', 'desc').limit(40).get(),
+    adminDb.collection(COLLECTIONS.reservationChallenges).where('challengedUid', '==', uid).orderBy('updatedAt', 'desc').limit(12).get(),
+    adminDb.collection(COLLECTIONS.reservationChallenges).where('challengerUid', '==', uid).orderBy('updatedAt', 'desc').limit(12).get(),
   ])
 
   const byId = new Map<string, ReservationChallengeRecord>()
   for (const docSnap of [...incomingSnap.docs, ...outgoingSnap.docs]) {
-    const challenge = mapReservationChallenge(docSnap.id, docSnap.data())
+    const challenge = await expireIfStarted(mapReservationChallenge(docSnap.id, docSnap.data()))
     if (
       challenge.status === 'ringing'
       || challenge.status === 'active'
@@ -493,6 +554,17 @@ export async function acceptReservationChallenge(
   if (challenge.status !== 'ringing') {
     throw new Error('Este reto ya no está pendiente.')
   }
+  // Antes se podía aceptar (y jugar) aunque la reserva ya estuviera cancelada o empezada.
+  const reservationSnap = await adminDb.collection(COLLECTIONS.reservations).doc(challenge.reservationId).get()
+  const reservationData = reservationSnap.data()
+  if (!reservationSnap.exists || reservationData?.status === 'cancelled') {
+    await voidChallenge(challenge, 'la reserva se ha cancelado.')
+    throw new Error('Este reto ya no vale: la reserva se ha cancelado.')
+  }
+  if (reservationHasStarted(challenge)) {
+    await voidChallenge(challenge, 'la reserva ya ha empezado.')
+    throw new Error('Este reto ya no vale: la reserva ya ha empezado.')
+  }
 
   const now = Timestamp.now()
   const minigameId = pickRandomMinigame()
@@ -511,28 +583,34 @@ export async function acceptReservationChallenge(
   const hotColdGame = minigameId === 'hot_cold'
     ? createHotColdGame(challenge.challengerUid, challenge.challengedUid)
     : null
-  const batch = adminDb.batch()
-  batch.update(ref, {
-    status: 'active',
-    minigameId,
-    updatedAt: now,
+  // En una transacción: dos toques seguidos en «Aceptar» creaban dos partidas distintas
+  // y una pisaba a la otra (cada móvil podía ver un juego diferente).
+  await adminDb.runTransaction(async (tx) => {
+    const fresh = await tx.get(ref)
+    if (fresh.data()?.status !== 'ringing') {
+      throw new Error('Este reto ya no está pendiente.')
+    }
+    tx.update(ref, {
+      status: 'active',
+      minigameId,
+      updatedAt: now,
+    })
+    if (threeCardsGame) {
+      tx.set(threeCardsSecretRef(challengeId), { game: threeCardsGame })
+    }
+    if (oddsEvensGame) {
+      tx.set(oddsEvensSecretRef(challengeId), { game: serializeOddsEvensGame(oddsEvensGame) })
+    }
+    if (stopwatchGame) {
+      tx.set(stopwatchSecretRef(challengeId), { game: serializeStopwatchGame(stopwatchGame) })
+    }
+    if (mazeGame) {
+      tx.set(mazeSecretRef(challengeId), { game: serializeMazeGame(mazeGame) })
+    }
+    if (hotColdGame) {
+      tx.set(hotColdSecretRef(challengeId), { game: serializeHotColdGame(hotColdGame) })
+    }
   })
-  if (threeCardsGame) {
-    batch.set(threeCardsSecretRef(challengeId), { game: threeCardsGame })
-  }
-  if (oddsEvensGame) {
-    batch.set(oddsEvensSecretRef(challengeId), { game: serializeOddsEvensGame(oddsEvensGame) })
-  }
-  if (stopwatchGame) {
-    batch.set(stopwatchSecretRef(challengeId), { game: serializeStopwatchGame(stopwatchGame) })
-  }
-  if (mazeGame) {
-    batch.set(mazeSecretRef(challengeId), { game: serializeMazeGame(mazeGame) })
-  }
-  if (hotColdGame) {
-    batch.set(hotColdSecretRef(challengeId), { game: serializeHotColdGame(hotColdGame) })
-  }
-  await batch.commit()
 
   return asPublicChallenge({
     ...challenge,
@@ -552,8 +630,9 @@ export async function declineReservationChallenge(
   challengeId: string,
   uid: string,
 ): Promise<PublicReservationChallenge> {
-  const { challenge } = await loadChallenge(challengeId)
-  assertParticipant(challenge, uid)
+  const loaded = await loadChallenge(challengeId)
+  assertParticipant(loaded.challenge, uid)
+  const challenge = await expireIfStarted(loaded.challenge)
   if (challenge.status === 'active') {
     return forfeitChallengeGame(challengeId, uid)
   }
@@ -621,7 +700,7 @@ async function transferReservationToWinner(
   const reservationRef = adminDb.collection(COLLECTIONS.reservations).doc(challenge.reservationId)
   const reservationSnap = await reservationRef.get()
   if (!reservationSnap.exists) {
-    throw new Error('Reserva no encontrada.')
+    throw new ChallengeVoidError('la reserva ya no existe.')
   }
 
   const reservation = reservationSnap.data() ?? {}
@@ -632,19 +711,22 @@ async function transferReservationToWinner(
 
   const winnerSnap = await adminDb.collection(COLLECTIONS.users).doc(winnerUid).get()
   if (!winnerSnap.exists || winnerSnap.data()?.role !== 'customer') {
-    throw new Error('No se encontró al ganador.')
+    throw new ChallengeVoidError('no se encontró la cuenta de quien ganó.')
   }
 
   const winner = profileFields(winnerSnap.data())
   if (!winner.email) {
-    throw new Error('El ganador no tiene un correo válido.')
+    throw new ChallengeVoidError('la cuenta de quien ganó no tiene correo.')
   }
 
   if (reservation.status === 'cancelled') {
-    throw new Error('Esta reserva está cancelada.')
+    throw new ChallengeVoidError('la reserva se ha cancelado.')
   }
   if (typeof reservation.depositPaymentIntentId === 'string' && reservation.depositPaymentIntentId) {
-    throw new Error('Las reservas con fianza no se pueden retar.')
+    throw new ChallengeVoidError('las reservas con fianza no se pueden pasar a otro.')
+  }
+  if (reservationHasStarted(challenge)) {
+    throw new ChallengeVoidError('la reserva ya ha empezado.')
   }
 
   await reservationRef.update({
@@ -746,8 +828,13 @@ export async function settleReservationChallenge(
   try {
     await transferReservationToWinner(challenge, winnerUid)
   } catch (error) {
-    // Si no se pudo mover la reserva, el reto vuelve a estar en juego.
+    // Si no se pudo mover la reserva, el reto vuelve a estar en juego. Si ya no se
+    // podrá mover nunca (cancelada, empezada…), se anula: antes se quedaba en juego
+    // para siempre con la partida terminada y la pantalla no se podía cerrar.
     await ref.update({ status: 'active', winnerUid: null, updatedAt: Timestamp.now() }).catch(() => undefined)
+    if (error instanceof ChallengeVoidError) {
+      return voidChallenge(challenge, error.message)
+    }
     throw error
   }
 
@@ -1022,9 +1109,7 @@ async function playThreeCardsAction(
     }
     const challenge = mapReservationChallenge(challengeSnap.id, challengeSnap.data() ?? {})
     assertParticipant(challenge, uid)
-    if (challenge.status !== 'active') {
-      throw new Error('Este reto no está en juego.')
-    }
+    assertPlayable(challenge)
     if (challenge.minigameId !== 'three_cards') {
       throw new Error('Este duelo no es de 3 cartas.')
     }
@@ -1167,9 +1252,7 @@ async function playOddsEvensAction(
     }
     const challenge = mapReservationChallenge(challengeSnap.id, challengeSnap.data() ?? {})
     assertParticipant(challenge, uid)
-    if (challenge.status !== 'active') {
-      throw new Error('Este reto no está en juego.')
-    }
+    assertPlayable(challenge)
     if (challenge.minigameId !== 'odds_evens') {
       throw new Error('Este duelo no es de pares y nones.')
     }
@@ -1284,9 +1367,7 @@ async function playStopwatchAction(
     }
     const challenge = mapReservationChallenge(challengeSnap.id, challengeSnap.data() ?? {})
     assertParticipant(challenge, uid)
-    if (challenge.status !== 'active') {
-      throw new Error('Este reto no está en juego.')
-    }
+    assertPlayable(challenge)
     if (challenge.minigameId !== 'stopwatch') {
       throw new Error('Este duelo no es de cronómetro.')
     }
@@ -1394,9 +1475,7 @@ async function playMazeAction(
     }
     const challenge = mapReservationChallenge(challengeSnap.id, challengeSnap.data() ?? {})
     assertParticipant(challenge, uid)
-    if (challenge.status !== 'active') {
-      throw new Error('Este reto no está en juego.')
-    }
+    assertPlayable(challenge)
     if (challenge.minigameId !== 'maze') {
       throw new Error('Este duelo no es de laberinto.')
     }
@@ -1494,9 +1573,7 @@ async function playHotColdAction(
     }
     const challenge = mapReservationChallenge(challengeSnap.id, challengeSnap.data() ?? {})
     assertParticipant(challenge, uid)
-    if (challenge.status !== 'active') {
-      throw new Error('Este reto no está en juego.')
-    }
+    assertPlayable(challenge)
     if (challenge.minigameId !== 'hot_cold') {
       throw new Error('Este duelo no es de frío y caliente.')
     }

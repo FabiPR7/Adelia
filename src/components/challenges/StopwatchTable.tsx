@@ -284,7 +284,7 @@ function StopwatchTable({
     if (game?.canStart && !runningLocal) {
       return {
         kicker: `Ronda ${game.round} · Te toca`,
-        hint: 'Inicia y para lo más cerca posible. Cada ronda cambia el objetivo.',
+        hint: 'Inicia y para lo más cerca posible. Si no inicias en 30 s, arranca solo.',
       }
     }
     if (runningLocal || game?.canStop || stopping) {

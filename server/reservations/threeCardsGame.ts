@@ -101,7 +101,7 @@ export function createThreeCardsGame(challengerUid: string, challengedUid: strin
     challengedUid,
     firstPlayerUid,
     turnUid: null,
-    turnDeadlineAt: null,
+    turnDeadlineAt: isoIn(pickDeckMs()),
     revealUntil: null,
     lastRemoved: null,
     showdown: null,
@@ -168,7 +168,27 @@ function startRemoveRound(game: ThreeCardsGame, now: number) {
   game.showdownUntil = null
 }
 
-function startPickRound(game: ThreeCardsGame) {
+/**
+ * Tiempo para elegir mazo. Si no lo eliges, se elige uno al azar. Antes no había límite:
+ * quien no elegía dejaba al rival atrapado en el duelo, sin más salida que rendirse.
+ */
+function pickDeckMs(): number {
+  return getMinigameRules().threeCards.turnMs * 2
+}
+
+function autoPickDecks(game: ThreeCardsGame, now: number) {
+  for (const uid of [game.challengerUid, game.challengedUid]) {
+    if (game.picks[uid]) continue
+    const free = game.decks.filter((deck) => deck.takenBy == null)
+    const deck = free[Math.floor(Math.random() * free.length)]
+    if (!deck) return
+    deck.takenBy = uid
+    game.picks[uid] = deck.id
+  }
+  startRemoveRound(game, now)
+}
+
+function startPickRound(game: ThreeCardsGame, now: number) {
   game.phase = 'pick_deck'
   game.round += 1
   game.picks = {
@@ -180,7 +200,7 @@ function startPickRound(game: ThreeCardsGame) {
     [game.challengedUid]: [],
   }
   game.turnUid = null
-  game.turnDeadlineAt = null
+  game.turnDeadlineAt = isoIn(pickDeckMs(), now)
   game.revealUntil = null
   game.lastRemoved = null
   game.showdown = null
@@ -362,7 +382,11 @@ export function tickThreeCards(game: ThreeCardsGame, now = Date.now()): { game: 
       continue
     }
     if (next.phase === 'tie' && next.tieUntil && now >= Date.parse(next.tieUntil)) {
-      startPickRound(next)
+      startPickRound(next, Date.parse(next.tieUntil))
+      continue
+    }
+    if (next.phase === 'pick_deck' && next.turnDeadlineAt && now >= Date.parse(next.turnDeadlineAt)) {
+      autoPickDecks(next, Date.parse(next.turnDeadlineAt))
       continue
     }
     if (next.phase === 'remove' && next.turnDeadlineAt && now >= Date.parse(next.turnDeadlineAt)) {

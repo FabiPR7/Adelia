@@ -143,13 +143,20 @@ function maybeFinish(game: StopwatchGame) {
   game.turnDeadlineAt = null
 }
 
-function recordTime(game: StopwatchGame, uid: string, hundredths: number) {
+/**
+ * Tiempo para pulsar «Iniciar» en tu turno. Si no lo pulsas, el cronómetro arranca solo
+ * (y lo normal es que te pases del objetivo). Antes no había límite: quien no quería
+ * jugar dejaba al rival atrapado en el duelo, sin más salida que rendirse.
+ */
+export const STOPWATCH_IDLE_MS = 30_000
+
+function recordTime(game: StopwatchGame, uid: string, hundredths: number, now = Date.now()) {
   const nextTimes = [...timesFor(game, uid), hundredths]
   setTimes(game, uid, nextTimes)
   game.turnIndex += 1
   game.phase = 'idle'
   game.startedAt = null
-  game.turnDeadlineAt = null
+  game.turnDeadlineAt = isoIn(STOPWATCH_IDLE_MS, now)
   maybeFinish(game)
   if ((game.phase as StopwatchGame['phase']) !== 'done' && game.turnIndex % 2 === 0) {
     const fresh = nextTarget(currentTarget(game))
@@ -195,7 +202,7 @@ export function createStopwatchGame(challengerUid: string, challengedUid: string
     challengerTimes: [],
     challengedTimes: [],
     startedAt: null,
-    turnDeadlineAt: null,
+    turnDeadlineAt: isoIn(STOPWATCH_IDLE_MS),
     winnerUid: null,
   }
 }
@@ -232,11 +239,20 @@ export function tickStopwatch(game: StopwatchGame, now = Date.now()): { game: St
   const next = cloneGame(game)
   const before = JSON.stringify(serializeStopwatchGame(next))
 
+  // Sin pulsar «Iniciar» a tiempo: arranca solo desde ese momento.
+  if (next.phase === 'idle' && next.turnDeadlineAt && now >= Date.parse(next.turnDeadlineAt)) {
+    const autoStart = Date.parse(next.turnDeadlineAt)
+    next.phase = 'running'
+    next.startedAt = new Date(autoStart).toISOString()
+    next.turnDeadlineAt = isoIn(getMinigameRules().stopwatch.maxRunMs, autoStart)
+  }
+
   if (next.phase === 'running' && next.turnDeadlineAt && now >= Date.parse(next.turnDeadlineAt)) {
     const uid = turnUidForIndex(next, next.turnIndex)
-    const started = next.startedAt ? Date.parse(next.startedAt) : now - getMinigameRules().stopwatch.maxRunMs
-    const elapsed = clampHundredths((now - started) / 10)
-    recordTime(next, uid, elapsed)
+    const deadline = Date.parse(next.turnDeadlineAt)
+    const started = next.startedAt ? Date.parse(next.startedAt) : deadline - getMinigameRules().stopwatch.maxRunMs
+    const elapsed = clampHundredths((deadline - started) / 10)
+    recordTime(next, uid, elapsed, deadline)
   }
 
   maybeFinish(next)
@@ -284,7 +300,7 @@ export function stopStopwatch(game: StopwatchGame, uid: string, hundredths: numb
   const reported = Number.isFinite(hundredths)
     ? Math.min(serverElapsed + STOPWATCH_LATENCY_HUNDREDTHS, Math.max(serverElapsed - STOPWATCH_LATENCY_HUNDREDTHS, clampHundredths(hundredths)))
     : serverElapsed
-  recordTime(next, uid, reported)
+  recordTime(next, uid, reported, now)
   return next
 }
 

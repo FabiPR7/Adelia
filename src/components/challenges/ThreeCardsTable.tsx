@@ -491,7 +491,8 @@ function ThreeCardsTable({
     }
   }, [canFinal, canPickDeck, canRemove, currentUid, game?.lastRemoved, game?.prompt, phase, rivalShort])
 
-  const timedPhase = phase === 'remove' || phase === 'final_pick'
+  // También al elegir mazo: si no eliges a tiempo, se elige uno al azar.
+  const timedPhase = phase === 'pick_deck' || phase === 'remove' || phase === 'final_pick'
   const myCardsLeft = game?.myCards?.length ?? 0
   const rivalCardsLeft = game?.rivalCards?.length ?? 0
 
@@ -545,8 +546,8 @@ function ThreeCardsTable({
               {timedPhase && finale === 'play' ? (
                 <TurnTimer
                   deadlineAt={game?.turnDeadlineAt ?? null}
-                  myTurn={myTurn}
-                  waiting={!myTurn}
+                  myTurn={myTurn || canPickDeck}
+                  waiting={!myTurn && !canPickDeck}
                 />
               ) : (
                 <motion.div

@@ -281,3 +281,44 @@ describe('tres cartas', () => {
     expect(cards.forfeitThreeCards(game, B).winnerUid).toBe(A)
   })
 })
+
+describe('nadie puede dejar la partida parada', () => {
+  it('cronómetro: si no pulsas «Iniciar» a tiempo, arranca solo y se apunta tu tiempo', () => {
+    const game = stopwatch.createStopwatchGame(A, B)
+    const deadline = Date.parse(game.turnDeadlineAt!)
+    expect(stopwatch.tickStopwatch(game, deadline - 1).changed).toBe(false)
+    const started = stopwatch.tickStopwatch(game, deadline).game
+    expect(started.phase).toBe('running')
+    const runEnd = Date.parse(started.turnDeadlineAt!)
+    const recorded = stopwatch.tickStopwatch(started, runEnd).game
+    expect(recorded.turnIndex).toBe(1)
+    expect(recorded.challengerTimes).toHaveLength(1)
+    expect(recorded.phase).toBe('idle')
+    expect(recorded.turnDeadlineAt).not.toBeNull()
+  })
+
+  it('tres cartas: si alguien no elige mazo a tiempo, se le da uno al azar', () => {
+    let game = cards.createThreeCardsGame(A, B)
+    game = cards.pickThreeCardsDeck(game, A, 'd0', T0)
+    const deadline = Date.parse(game.turnDeadlineAt!)
+    expect(cards.tickThreeCards(game, deadline - 1).game.phase).toBe('pick_deck')
+    const next = cards.tickThreeCards(game, deadline).game
+    expect(next.phase).toBe('remove')
+    expect(next.picks[A]).toBe('d0')
+    expect(next.picks[B]).toMatch(/^d[1-4]$/)
+  })
+
+  it('frío o caliente: quien no elige a tiempo elige al azar en cada fase, y el juego acaba', () => {
+    let game = hotCold.createHotColdGame(A, B)
+    game = hotCold.pickHotColdNumber(game, A, game.challengerSecretOptions[0]!, T0)
+    expect(hotCold.tickHotCold(game, game.phaseDeadlineAt - 1).changed).toBe(false)
+    game = hotCold.tickHotCold(game, game.phaseDeadlineAt).game
+    expect(game.phase).toBe('probe')
+    expect(game.challengedSecret).not.toBeNull()
+    for (let step = 0; step < 20 && game.phase !== 'done'; step += 1) {
+      game = hotCold.tickHotCold(game, game.phaseDeadlineAt).game
+    }
+    expect(game.phase).toBe('done')
+    expect([A, B]).toContain(game.winnerUid)
+  })
+})

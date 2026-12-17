@@ -152,6 +152,7 @@ function ReservationChallengeOverlay({
   const confettiKeyRef = useRef('')
   const viewerPhoto = usablePlayerPhoto(profile?.photoUrl)
   const [spinDone, setSpinDone] = useState(() => alreadySpun(challenge.id))
+  const [confirmForfeit, setConfirmForfeit] = useState(false)
 
   useEffect(() => {
     setSpinDone(alreadySpun(challenge.id))
@@ -506,10 +507,21 @@ function ReservationChallengeOverlay({
             </GhostButton>
           ) : null}
 
-          {challenge.status === 'active' ? (
-            <GhostButton busy={busy} onClick={onDecline}>
-              Salir por ahora
+          {/* Antes decía «Salir por ahora» y, sin preguntar, te rendía y perdías la reserva. */}
+          {challenge.status === 'active' && !confirmForfeit ? (
+            <GhostButton busy={busy} onClick={() => setConfirmForfeit(true)}>
+              Rendirme
             </GhostButton>
+          ) : null}
+          {challenge.status === 'active' && confirmForfeit ? (
+            <>
+              <PrimaryButton busy={busy} onClick={onDecline}>
+                {isChallenged ? 'Sí, cedo la reserva' : 'Sí, me rindo'}
+              </PrimaryButton>
+              <GhostButton busy={busy} onClick={() => setConfirmForfeit(false)}>
+                Seguir jugando
+              </GhostButton>
+            </>
           ) : null}
 
           {challenge.status === 'resolved' ? (

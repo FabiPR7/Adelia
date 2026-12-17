@@ -250,7 +250,7 @@ function HotColdTable({
       return {
         kicker: 'Tu número secreto',
         title: 'Elige una burbuja',
-        hint: 'Tres números del 1 al 99. El rival tendrá que adivinar el tuyo.',
+        hint: 'Tres números del 1 al 99. El rival tendrá que adivinar el tuyo. Si tardas más de 25 s, se elige uno al azar.',
       }
     }
     if (phase === 'pick_secret') {
@@ -264,7 +264,7 @@ function HotColdTable({
       return {
         kicker: `Ronda ${round} de 3 · Pista`,
         title: '¿Frío o caliente?',
-        hint: `Elige un número. Te diré si el de ${rivalShort} está más alto o más bajo.`,
+        hint: `Elige un número. Te diré si el de ${rivalShort} está más alto o más bajo. Tienes 25 s.`,
       }
     }
     if (phase === 'probe') {

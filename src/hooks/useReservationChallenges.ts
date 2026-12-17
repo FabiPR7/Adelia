@@ -31,6 +31,11 @@ function pickVisibleChallenge(uid: string, challenges: ReservationChallenge[]): 
     if (item.status === 'resolved' && item.resultAckedUids.includes(uid)) {
       return false
     }
+    // Un reto pendiente de una reserva que ya ha empezado no vale (el servidor lo anula):
+    // antes seguía saliendo «Te están retando» por una reserva pasada.
+    if (item.status === 'ringing' && Date.parse(item.startTime) <= Date.now()) {
+      return false
+    }
     return true
   })
 
