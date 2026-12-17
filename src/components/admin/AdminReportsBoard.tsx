@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { neutralizeFormula } from '../../utils/exportSpreadsheet'
 import { adminApi, type AdminAnalytics, type AdminGeography } from '../../services/adminApi'
 import { getCompanyPlan, parseCompanyPlanId } from '../../data/companyPlans'
 import styles from './AdminReportsBoard.module.css'
@@ -83,8 +84,9 @@ function bucketLabel(key: string, granularity: 'day' | 'month'): string {
 
 function downloadCsv(name: string, rows: Array<Array<string | number>>) {
   const escape = (value: string | number) => {
-    const text = String(value)
-    return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+    // Nombres de locales y clientes: lo que empieza por «=» no se ejecuta como fórmula.
+    const text = typeof value === 'string' ? neutralizeFormula(value) : String(value)
+    return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
   }
   // Punto y coma y BOM: Excel en español lo abre bien con tildes.
   const csv = '﻿' + rows.map((row) => row.map(escape).join(';')).join('\n')

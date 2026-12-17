@@ -358,6 +358,12 @@ export async function respondToReservationInvite(
     throw new Error('La reserva fue cancelada.')
   }
 
+  const reservationStart = reservationSnap.data()?.startTime
+  const startMs = reservationStart instanceof Timestamp ? reservationStart.toMillis() : null
+  if (decision === 'accepted' && startMs != null && startMs <= Date.now()) {
+    throw new Error('Esta reserva ya ha empezado.')
+  }
+
   const now = Timestamp.now()
   await inviteRef.update({
     status: decision,
