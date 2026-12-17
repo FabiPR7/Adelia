@@ -102,7 +102,7 @@ function CustomerProfileTab() {
     setDeleteError('')
     setDeleting(true)
     try {
-      await deleteCustomerAccount(deleteConfirm.trim())
+      await deleteCustomerAccount(deleteConfirm.trim().toUpperCase())
       await logout()
     } catch (error) {
       setDeleteError(friendlyErrorMessage(error, 'No se pudo eliminar la cuenta.'))

@@ -44,9 +44,19 @@ function NearbyRestaurantFeed({
     [restaurants, distancesKm, origin],
   )
 
+  // Vuelve al principio si cambia la lista (otra búsqueda, filtro o ubicación). Si solo
+  // llegan más locales al final (la siguiente página), se sigue donde ibas: antes se
+  // encogía de golpe a los primeros mientras bajabas.
+  const previousKeyRef = useRef('')
+  const originKey = origin ? `${origin.lat},${origin.lng}` : ''
   useEffect(() => {
-    setVisibleCount(Math.min(NEARBY_FEED_PAGE_SIZE, sorted.length))
-  }, [restaurantKey, origin?.lat, origin?.lng, sorted.length])
+    const previous = previousKeyRef.current
+    previousKeyRef.current = `${originKey}#${restaurantKey}`
+    const appended = previous !== ''
+      && previousKeyRef.current.startsWith(previous)
+      && previousKeyRef.current.length > previous.length
+    if (!appended) setVisibleCount(Math.min(NEARBY_FEED_PAGE_SIZE, sorted.length))
+  }, [restaurantKey, originKey, sorted.length])
 
   const visible = sliceNearbyFeed(sorted, visibleCount)
   const hasMoreLocal = visibleCount < sorted.length

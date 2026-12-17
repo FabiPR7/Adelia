@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PublicPromotion } from '../../services/publicPromotions'
-import { validatePromotionPin } from '../../services/publicPromotions'
 import { normalizePromotionPinCode, validatePromotionPinCode } from '../../utils/promotionPin'
 import styles from './PromotionClaimFlowModal.module.css'
 
@@ -72,14 +71,8 @@ export default function PromotionClaimFlowModal({
     setError('')
 
     try {
-      const valid = await validatePromotionPin(promotion.companyId, pin)
-      if (!valid) {
-        setError('Código PIN incorrecto. Pídeselo de nuevo al empleado.')
-        setSubmitting(false)
-        return
-      }
-
-      // El servidor vuelve a comprobar el PIN al dar el premio (no basta con este paso).
+      // El servidor comprueba el PIN al dar el premio. Antes se comprobaba también aquí
+      // y un PIN mal escrito gastaba dos intentos (y contaba doble para el bloqueo).
       await onClaimed(promotion, normalizePromotionPinCode(pin))
       setStep('success')
     } catch (submitError) {
