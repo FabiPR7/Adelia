@@ -8,6 +8,7 @@ import { computeReviewAdelinas } from '../../src/types/review.ts'
 import { isCardFrameId } from '../league/cardFrames.ts'
 import { giftCardFrame } from '../league/frameCollection.ts'
 import { activeFraudBan, liftFraudBan, setFraudBan } from '../trust/fraudSignals.ts'
+import { syncCompanyGamificationDoc } from '../gamification/syncCompany.ts'
 
 // Escrituras del panel de administración. Antes el navegador del admin escribía
 // directamente en la base de datos; ahora pasa por aquí (ya protegido con verifyAdmin
@@ -102,10 +103,11 @@ router.post('/reviews/delete', async (req: Request, res: Response) => {
       return
     }
     const reviewRef = adminDb.collection('companies').doc(companyId).collection('reviews').doc(customerUid)
-    const indexRef = idOk(indexId) ? adminDb.collection('reviewIndex').doc(indexId) : null
+    // La ficha de la lista general se llama «local_cliente»: sin ella, la reseña seguía saliendo.
+    const indexRef = adminDb.collection('reviewIndex').doc(idOk(indexId) ? indexId : `${companyId}_${customerUid}`)
     const snap = await reviewRef.get()
     if (!snap.exists) {
-      if (indexRef) await indexRef.delete().catch(() => undefined)
+      await indexRef.delete().catch(() => undefined)
       res.json({ ok: true, deleted: false })
       return
     }
@@ -116,13 +118,23 @@ router.post('/reviews/delete', async (req: Request, res: Response) => {
     const adelinas = typeof data.adelinasEarned === 'number'
       ? data.adelinasEarned
       : computeReviewAdelinas(rating, hasPhoto, mediaItems as { type: 'image' | 'video'; url: string }[])
-    await reviewRef.delete()
-    if (indexRef) await indexRef.delete().catch(() => undefined)
-    await adminDb.collection('companies').doc(companyId).update({
-      reviewCount: FieldValue.increment(-1),
-      reviewRatingSum: FieldValue.increment(-rating),
-      reviewAdelinas: FieldValue.increment(-adelinas),
-    }).catch(() => undefined)
+    const companyRef = adminDb.collection('companies').doc(companyId)
+    await adminDb.runTransaction(async (transaction) => {
+      const company = (await transaction.get(companyRef)).data()
+      const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
+      transaction.delete(reviewRef)
+      transaction.delete(indexRef)
+      if (company) {
+        // Nunca por debajo de cero (con restas sueltas la nota podía quedar negativa).
+        transaction.update(companyRef, {
+          reviewCount: Math.max(0, num(company.reviewCount) - 1),
+          reviewRatingSum: Math.max(0, num(company.reviewRatingSum) - rating),
+          reviewAdelinas: Math.max(0, num(company.reviewAdelinas) - adelinas),
+        })
+      }
+    })
+    void adminDb.recursiveDelete(reviewRef.collection('helpfulVotes')).catch(() => undefined)
+    void syncCompanyGamificationDoc(companyId, { fresh: true }).catch(() => undefined)
     await audit(req, 'review.delete', `${companyId}/${customerUid}`, { rating })
     res.json({ ok: true, deleted: true })
   } catch (error) {
@@ -284,10 +296,14 @@ router.post('/login-index/sync', async (req: Request, res: Response) => {
     const credentials = new Map(credentialsSnap.docs.map((item) => [item.id, item]))
     let synced = 0
     let cleaned = 0
+    let skipped = 0
     for (const companyDoc of companiesSnap.docs) {
       // Las fichas sin reclamar no tienen acceso: no se les crea entrada.
       if (companyDoc.data().unclaimed === true) continue
       const cred = credentials.get(companyDoc.id)
+      // Sin acceso propio (local de ejemplo…) no hay nada que reparar: con su nombre
+      // podía pisar el acceso de un local real que se llame igual.
+      if (!cred) continue
       const credData = cred?.data() ?? {}
       if (cred && ('loginPassword' in credData || 'password' in credData)) {
         await cred.ref.update({ loginPassword: FieldValue.delete(), password: FieldValue.delete() })
@@ -297,7 +313,14 @@ router.post('/login-index/sync', async (req: Request, res: Response) => {
       const authEmail = (credData.authEmail as string | undefined) ?? slugToAuthEmail(String(companyDoc.data().slug ?? ''))
       const loginId = loginName ? slugify(loginName) : ''
       if (loginId && authEmail) {
-        await adminDb.collection('logins').doc(loginId).set({
+        const loginRef = adminDb.collection('logins').doc(loginId)
+        const current = (await loginRef.get()).data()
+        // Nunca se quita la entrada de otro local (o de un cliente) con el mismo nombre.
+        if (current && (current.role !== 'company' || (current.companyId && current.companyId !== companyDoc.id))) {
+          skipped += 1
+          continue
+        }
+        await loginRef.set({
           loginName: loginName!.trim(),
           authEmail,
           role: 'company',
@@ -306,8 +329,8 @@ router.post('/login-index/sync', async (req: Request, res: Response) => {
         synced += 1
       }
     }
-    await audit(req, 'login-index.sync', 'all', { synced, cleaned })
-    res.json({ ok: true, synced, cleaned })
+    await audit(req, 'login-index.sync', 'all', { synced, cleaned, skipped })
+    res.json({ ok: true, synced, cleaned, skipped })
   } catch (error) {
     console.error('admin login index sync error:', error)
     res.status(500).json({ error: 'No se pudo sincronizar el acceso.' })

@@ -625,6 +625,14 @@ router.post('/notify', async (req: Request, res: Response) => {
 
   try {
     let sent = 0
+    // Un código mal copiado creaba una ficha vacía de usuario o de local con ese id.
+    if (target === 'customer' || target === 'company') {
+      const exists = (await adminDb.collection(target === 'customer' ? 'users' : 'companies').doc(id).get()).exists
+      if (!exists) {
+        res.status(404).json({ error: target === 'customer' ? 'Ese cliente no existe.' : 'Ese restaurante no existe.' })
+        return
+      }
+    }
     if (target === 'customer') {
       const batch = adminDb.batch()
       batch.set(adminDb.collection('users').doc(id).collection('notifications').doc(dedupeKey), customerDoc)
