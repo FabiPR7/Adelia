@@ -176,6 +176,24 @@ function companiesWithActivePromotions(): Promise<string[]> {
   return promise
 }
 
+/**
+ * Los favoritos los escribe el propio cliente: solo cuentan los de locales que
+ * existen (si no, con nombres inventados se completaban las misiones de favoritos).
+ * Solo lee los locales que coinciden, en grupos de 30.
+ */
+async function existingRestaurantSlugs(slugs: string[]): Promise<string[]> {
+  const valid = slugs.filter((slug) => /^[a-z0-9-]{1,80}$/.test(slug)).slice(0, 200)
+  const found = new Set<string>()
+  for (let index = 0; index < valid.length; index += 30) {
+    const snap = await adminDb.collection(COLLECTIONS.restaurantIndex)
+      .where('slug', 'in', valid.slice(index, index + 30))
+      .select('slug')
+      .get()
+    for (const doc of snap.docs) found.add(String(doc.data().slug ?? '').toLowerCase())
+  }
+  return valid.filter((slug) => found.has(slug))
+}
+
 /** Lee de la base de datos todo lo que usa el motor para este cliente. */
 export async function loadMissionInputs(customer: MissionsCustomer, favoriteSlugsRaw: unknown): Promise<MissionInputs> {
   const reservations = adminDb.collection(COLLECTIONS.reservations)
@@ -250,7 +268,9 @@ export async function loadMissionInputs(customer: MissionsCustomer, favoriteSlug
     }
   }
 
-  const favoriteSlugs = asStringArray(favoriteSlugsRaw).map((slug) => slug.trim().toLowerCase()).filter(Boolean)
+  const favoriteSlugs = await existingRestaurantSlugs(
+    [...new Set(asStringArray(favoriteSlugsRaw).map((slug) => slug.trim().toLowerCase()).filter(Boolean))],
+  )
   return { reservations: missionReservations, consumptions, favoriteSlugs, promotionCompanyIds, restaurants }
 }
 

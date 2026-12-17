@@ -36,6 +36,15 @@ function billingErrorStatus(error: unknown, fallback = 500): number {
   return message.includes('sesión') || message.includes('autorizado') ? 401 : fallback
 }
 
+/** Al local, solo mensajes nuestros: los errores de Stripe llegan en inglés y con detalles técnicos. */
+function billingErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof SaasCheckoutBlockedError || error instanceof RequestAuthError) {
+    return error.message
+  }
+  const message = error instanceof Error ? error.message : ''
+  return message.includes('sesión') || message.includes('autorizado') ? message : fallback
+}
+
 function requestOrigin(req: Request): string | undefined {
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : ''
   return origin && isAllowedOrigin(origin) ? origin : undefined
@@ -62,7 +71,7 @@ router.post('/billing/checkout', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Plan checkout error:', error)
     res.status(billingErrorStatus(error)).json({
-      error: error instanceof Error ? error.message : 'No se pudo abrir el pago.',
+      error: billingErrorMessage(error, 'No se pudo abrir el pago. Inténtalo de nuevo en un momento.'),
     })
   }
 })
@@ -76,7 +85,7 @@ router.post('/billing/confirm', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Plan confirm error:', error)
     res.status(billingErrorStatus(error)).json({
-      error: error instanceof Error ? error.message : 'No se pudo confirmar el pago.',
+      error: billingErrorMessage(error, 'No se pudo confirmar el pago. Inténtalo de nuevo en un momento.'),
     })
   }
 })
@@ -90,7 +99,7 @@ router.post('/billing/portal', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Plan portal error:', error)
     res.status(billingErrorStatus(error)).json({
-      error: error instanceof Error ? error.message : 'No se pudo abrir la gestión del plan.',
+      error: billingErrorMessage(error, 'No se pudo abrir la gestión del plan. Inténtalo de nuevo en un momento.'),
     })
   }
 })

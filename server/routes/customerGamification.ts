@@ -511,7 +511,7 @@ router.post('/evaluate', evaluateRateLimit, async (req: Request, res: Response) 
  * Antes la web y la app mandaban aquí el progreso calculado por ellas. Ahora se
  * ignora lo que manden y el servidor lo calcula (sirve a versiones antiguas de la app).
  */
-router.post('/sync', async (req: Request, res: Response) => {
+router.post('/sync', evaluateRateLimit, async (req: Request, res: Response) => {
   try {
     const customer = await verifyCustomerUid(req)
     const result = await evaluateAndSaveMissions(customer)
@@ -704,11 +704,21 @@ router.post('/claim-ladder', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Promoción no encontrada.' })
       return
     }
+    if (isShowcaseCompany(companySnap.data()!)) {
+      res.status(403).json({ error: SHOWCASE_BLOCKED })
+      return
+    }
+    // Como en los demás canjes: el dueño no se lleva premios de su propio local (con
+    // fichas de visita llegaba a canjearlos e inflaba su liga de premios).
+    if (companySnap.data()?.ownerUid === customer.uid) {
+      res.status(403).json({ error: 'No puedes canjear premios de tu propio restaurante.' })
+      return
+    }
 
     // Misma regla que la app (countsForPromotionProgress): una reserva con gasto
     // mínimo solo suma si se validó que llegó a ese gasto.
     // Juego limpio: solo visitas ya pasadas, 1 al día y nunca en tu propio local.
-    const ladderOwner = (await adminDb.collection('companies').doc(companyId).get()).data()?.ownerUid
+    const ladderOwner = companySnap.data()?.ownerUid
     const reservationCount = countLadderVisits(reservationsSnap.docs.map((docSnap) => docSnap.data()), companyId, {
       ownerUid: typeof ladderOwner === 'string' ? ladderOwner : undefined,
       customerUid: customer.uid,

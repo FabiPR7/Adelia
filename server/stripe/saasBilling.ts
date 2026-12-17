@@ -903,6 +903,10 @@ async function markCompanyPaidFromInvoice(invoice: Stripe.Invoice): Promise<void
     return
   }
 
+  const paidCompany = (await adminDb.collection(COLLECTIONS.companies).doc(resolvedCompanyId).get()).data()
+  if (paidCompany && isStaleSubscription(paidCompany, subscriptionId)) {
+    return
+  }
   await adminDb.collection(COLLECTIONS.companies).doc(resolvedCompanyId).set(
     {
       planLastPaidAt: FieldValue.serverTimestamp(),
@@ -963,6 +967,9 @@ async function flagCompanyPaymentFailed(invoice: Stripe.Invoice): Promise<void> 
   const companyRef = adminDb.collection(COLLECTIONS.companies).doc(companyId)
   const companySnap = await companyRef.get()
   const data = companySnap.data() ?? {}
+  if (!companySnap.exists || isStaleSubscription(data, subscriptionId)) {
+    return
+  }
 
   await companyRef.set(
     {
@@ -1055,7 +1062,23 @@ async function isPlanInvoice(invoice: Stripe.Invoice, companyId: string): Promis
     ?? parseSaasCheckoutPlanId(parent?.subscription_details?.metadata?.planId)
     ?? parseSaasCheckoutPlanId(invoice.lines?.data?.[0]?.metadata?.planId)
     ?? parseSaasCheckoutPlanId(invoice.metadata?.planId)
-  return Boolean(planId) || Boolean(invoiceSubscriptionId(invoice))
+  const subscriptionId = invoiceSubscriptionId(invoice)
+  // La factura del pago único (de por vida) ya se apunta como pago en el libro
+  // (fila «ord_»): contarla también como factura duplicaba los ingresos.
+  if (!subscriptionId && invoice.metadata?.billing === 'perpetual') {
+    return false
+  }
+  return Boolean(planId) || Boolean(subscriptionId)
+}
+
+/**
+ * Un aviso de cobro de una suscripción que el local ya no tiene (la cambió o pasó
+ * al plan de por vida) no toca su estado de pago: ni lo marca en impago ni lo quita.
+ */
+function isStaleSubscription(company: FirebaseFirestore.DocumentData, subscriptionId: string): boolean {
+  if (company.planBilling === 'perpetual' && company.planId !== 'free') return true
+  const stored = typeof company.stripeSubscriptionId === 'string' ? company.stripeSubscriptionId : ''
+  return Boolean(stored) && stored !== subscriptionId
 }
 
 export async function handleSaasStripeEvent(event: Stripe.Event): Promise<void> {

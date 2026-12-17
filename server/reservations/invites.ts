@@ -266,7 +266,12 @@ export async function listInvitesForUser(uid: string): Promise<{
   sent.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   return {
-    pending: incoming.filter((item) => item.status === 'pending' && item.reservationStatus !== 'cancelled'),
+    // Una reserva que ya empezó no se puede aceptar: no se enseña como pendiente.
+    pending: incoming.filter((item) => (
+      item.status === 'pending'
+      && item.reservationStatus !== 'cancelled'
+      && !(Date.parse(item.startTime) <= Date.now())
+    )),
     accepted: incoming.filter((item) => item.status === 'accepted'),
     sent,
   }

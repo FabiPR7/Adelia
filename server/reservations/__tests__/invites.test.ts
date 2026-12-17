@@ -20,14 +20,25 @@ function ref(path: string) {
 function collection(name: string) {
   return {
     doc: (id: string) => ref(`${name}/${id}`),
-    where: () => ({ limit: () => ({ get: async () => ({ docs: [] }) }) }),
+    where: (field: string, _op: string, value: unknown) => {
+      const get = async () => ({
+        empty: false,
+        docs: name === 'reservationInvites'
+          ? Object.entries(docs)
+            .filter(([path, data]) => path.startsWith(`${name}/`) && data[field] === value)
+            .map(([path, data]) => ({ id: path.split('/').pop()!, ref: ref(path), data: () => data }))
+          : [],
+      })
+      const query = { limit: () => ({ get }), orderBy: () => query, get }
+      return query
+    },
   }
 }
 
 vi.mock('../../firebase-admin.ts', () => ({ adminDb: { collection } }))
 vi.mock('../../notifications/service.ts', () => ({ createCustomerNotification: notify }))
 
-const { createReservationInvites, respondToReservationInvite, MAX_RESERVATION_INVITEES } = await import('../invites.ts')
+const { createReservationInvites, respondToReservationInvite, listInvitesForUser, MAX_RESERVATION_INVITEES } = await import('../invites.ts')
 const { friendshipId, reservationInviteId } = await import('../../data/collections.ts')
 
 const HOUR = 3_600_000
@@ -142,5 +153,16 @@ describe('responder', () => {
 
   it('una invitación que no existe', async () => {
     await expect(respondToReservationInvite('nada', 'luis', 'accepted')).rejects.toThrow('no encontrada')
+  })
+})
+
+describe('lista de invitaciones', () => {
+  it('una invitación a una reserva que ya empezó no sale como pendiente', async () => {
+    await invite()
+    expect((await listInvitesForUser('luis')).pending).toHaveLength(1)
+    inviteDoc()!.startTime = Timestamp.fromDate(new Date(Date.now() - HOUR))
+    const list = await listInvitesForUser('luis')
+    expect(list.pending).toHaveLength(0)
+    expect((await listInvitesForUser('ana')).sent).toHaveLength(1)
   })
 })
