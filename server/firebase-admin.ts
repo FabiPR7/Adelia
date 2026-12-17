@@ -21,6 +21,12 @@ export const apiKey = process.env.VITE_FIREBASE_API_KEY ?? ''
 if (!getApps().length) {
   if (hasServiceAccount) {
     const serviceAccount = JSON.parse(readFileSync(serviceAccountPath, 'utf8'))
+    // En modo pruebas nunca se debe tocar producción con la clave equivocada.
+    if (process.env.ADELIA_ENTORNO === 'pruebas' && serviceAccount.project_id !== projectId) {
+      throw new Error(
+        `Modo pruebas: la clave ${serviceAccountPath} es del proyecto ${serviceAccount.project_id}, no de ${projectId}. No arranco para no tocar producción.`,
+      )
+    }
     initializeApp({
       credential: cert(serviceAccount),
     })
