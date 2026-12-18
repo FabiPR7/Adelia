@@ -8,7 +8,7 @@
     "dev:all": "concurrently \"npm run dev:api\" \"npm run dev:web\"",
     "dev:web": "vite",
     "dev:pruebas": "node --env-file=.env.pruebas node_modules/vite/bin/vite.js",
-    "copia": "node scripts/copia-seguridad.mjs",
+    "copia": "node scripts/copia-completa.mjs",
     "dev:api": "tsx watch server/index.ts",
     "build": "tsc && vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
