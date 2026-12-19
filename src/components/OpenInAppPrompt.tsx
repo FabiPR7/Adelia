@@ -5,9 +5,9 @@ import styles from './OpenInAppPrompt.module.css'
 
 // Al abrir en el móvil una página de restaurante (lo normal al leer un QR de
 // mesa, carta o promo) preguntamos si seguir en el navegador o abrirla en la
-// app de Lunelia. La app entiende las mismas rutas con su esquema adeliamobile://.
-const APP_SCHEME = 'adeliamobile'
-const ANDROID_PACKAGE = 'com.adelia'
+// app de Lunelia. La app entiende las mismas rutas con su esquema lunelia:// (la app también entiende el antiguo adeliamobile://).
+const APP_SCHEME = 'lunelia'
+const ANDROID_PACKAGE = 'com.lunelia'
 const DECIDED_KEY = 'adelia-open-in-app-decided'
 const MISSING_PARAM = 'sin-app'
 
