@@ -106,7 +106,7 @@ function AdminInboxBoard() {
 
   const blockReportedUser = async (report: AdminRestaurantReport) => {
     if (!report.targetUid) return
-    if (!window.confirm(`¿Bloquear la cuenta de ${report.targetName || 'este cliente'}? No podrá usar Adelia hasta que la desbloquees.`)) return
+    if (!window.confirm(`¿Bloquear la cuenta de ${report.targetName || 'este cliente'}? No podrá usar Lunelia hasta que la desbloquees.`)) return
     setSavingId(report.id)
     setError(null)
     try {
@@ -256,7 +256,7 @@ function AdminInboxBoard() {
             <p className={styles.meta}>{[formatDate(suggestion.createdAt), suggestion.customerEmail].filter(Boolean).join(' · ')}</p>
             <div className={ops.actions}>
               {suggestion.customerEmail ? (
-                <a className={styles.mailLink} href={`mailto:${suggestion.customerEmail}?subject=${encodeURIComponent('Tu sugerencia en Adelia')}`}>
+                <a className={styles.mailLink} href={`mailto:${suggestion.customerEmail}?subject=${encodeURIComponent('Tu sugerencia en Lunelia')}`}>
                   Contestar
                 </a>
               ) : null}

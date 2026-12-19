@@ -117,7 +117,7 @@ function CompanyAlertsSettings({ onOpenTab }: CompanyAlertsSettingsProps) {
         ) : support === 'unsupported' ? (
           <p className={account.hint}>Este navegador no admite avisos. Prueba con Chrome.</p>
         ) : support === 'blocked' ? (
-          <p className={account.hint}>Los avisos están bloqueados: permítelos para Adelia en los ajustes del navegador.</p>
+          <p className={account.hint}>Los avisos están bloqueados: permítelos para Lunelia en los ajustes del navegador.</p>
         ) : (
           <label className={styles.row}>
             <span>
@@ -189,7 +189,7 @@ function CompanyAlertsSettings({ onOpenTab }: CompanyAlertsSettingsProps) {
             <ol className={styles.steps}>
               <li>En Safari, pulsa el botón de compartir.</li>
               <li>Elige «Añadir a pantalla de inicio».</li>
-              <li>Abre Adelia desde el icono nuevo, entra y activa los avisos.</li>
+              <li>Abre Lunelia desde el icono nuevo, entra y activa los avisos.</li>
             </ol>
           ) : (
             <p className={account.hint}>En Chrome, abre el menú ⋮ y elige «Instalar» o «Añadir a pantalla de inicio».</p>

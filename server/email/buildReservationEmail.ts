@@ -472,7 +472,7 @@ export function buildReservationEmailText(data: ReservationEmailBuildData): stri
     lines.push('', `Ver restaurante: ${buildRestaurantProfileUrl(data.restaurantSlug)}`)
   }
 
-  lines.push('', 'Reserva gestionada con Adelia — https://adeliareservas.com')
+  lines.push('', 'Reserva gestionada con Lunelia — https://adeliareservas.com')
 
   return lines.join('\n')
 }

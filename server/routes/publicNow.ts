@@ -19,7 +19,7 @@ import { loadBookableTables } from './public.ts'
  *  - missed: una hora que acaba de pasar y nadie reservó; puede que haya sitio.
  *  - ask:    sin reserva ahora; se puede llamar o acercarse, con riesgo de que esté lleno.
  * `hoursKnown` false = el local no ha puesto su horario (tiene el automático): no se
- * dice que está abierto. `usesBooking` = el local tiene mesas para reservar en Adelia.
+ * dice que está abierto. `usesBooking` = el local tiene mesas para reservar en Lunelia.
  * Los cerrados y los que tienen todas las mesas cogidas no salen.
  * `pax` es opcional: sin él valen todas las mesas.
  *
@@ -186,7 +186,7 @@ router.get('/now', async (req: Request, res: Response) => {
             if (!open) return null
             const missed = findMissedSlot({ ...input, missedMinutes: rules.nowMissedMinutes })
             if (missed) return { ...base, rank: 1, state: 'missed', missed }
-            // Con mesas en Adelia y todas cogidas (o ninguna de ese tamaño): no se ofrece.
+            // Con mesas en Lunelia y todas cogidas (o ninguna de ese tamaño): no se ofrece.
             if (!hasTableFreeNow(venue.tables, venue.reservations, pax, now)) return null
           }
           // Sin horario propio no sabemos si abre: se enseña avisando, a horas razonables.

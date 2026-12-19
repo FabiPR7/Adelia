@@ -16,7 +16,7 @@ export type ReportReason = (typeof REPORT_REASON_OPTIONS)[number]['value']
 export const SUGGESTION_TOPIC_OPTIONS = [
   { value: 'idea', label: 'Idea o mejora' },
   { value: 'bug', label: 'Algo no funciona' },
-  { value: 'restaurant', label: 'Quiero un restaurante en Adelia' },
+  { value: 'restaurant', label: 'Quiero un restaurante en Lunelia' },
   { value: 'other', label: 'Otra cosa' },
 ] as const
 

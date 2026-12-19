@@ -58,7 +58,7 @@ export interface BusinessRules {
   /** Nombre, tipo de local y municipio: cuántas veces se pueden cambiar en la ventana de días. */
   profileLockedMaxChanges: number
   profileLockedWindowDays: number
-  /** Liga Adelia: XP del 1.º, 2.º y 3.º de cada liga de su ciudad, y del 4.º al 10.º. */
+  /** Liga Lunelia: XP del 1.º, 2.º y 3.º de cada liga de su ciudad, y del 4.º al 10.º. */
   leaguePrizeXp: number[]
   leagueTop10Xp: number
   /** Locales que tiene que haber en una liga de la ciudad para que dé XP (sin rivales no hay premio). */
@@ -96,7 +96,7 @@ export const EMERGENCY_BUSINESS_RULES: BusinessRules = {
   collectionCountryTiers: [
     { percent: 10, minVisited: 5, badgeName: 'Explorador nacional', rewards: [{ itemId: 'triple_sello', quantity: 1 }] },
     { percent: 25, minVisited: 12, badgeName: 'Trotamundos gastronómico', rewards: [{ itemId: 'llave_maestra', quantity: 1 }] },
-    { percent: 50, minVisited: 25, badgeName: 'Gran ruta de Adelia', rewards: [{ itemId: 'llave_maestra', quantity: 1 }, { itemId: 'salvoconducto', quantity: 1 }] },
+    { percent: 50, minVisited: 25, badgeName: 'Gran ruta de Lunelia', rewards: [{ itemId: 'llave_maestra', quantity: 1 }, { itemId: 'salvoconducto', quantity: 1 }] },
     { percent: 100, minVisited: 40, badgeName: 'Leyenda nacional', rewards: [{ itemId: 'llave_maestra', quantity: 3 }, { itemId: 'escudo_mesa', quantity: 2 }] },
   ],
   nowGraceMinutes: 5,

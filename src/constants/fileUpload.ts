@@ -136,5 +136,5 @@ export function formatVideoDurationLimit(): string {
 }
 
 export function companyVideoUploadHint(maxVideos: number): string {
-  return `Máximo ${maxVideos} clips. Adelia recorta a ${MAX_VIDEO_DURATION_SECONDS} s y comprime un 4K de 200–300 MB a un HD de unos 10–30 MB (máx. ${formatFileSize(MAX_VIDEO_FILE_SIZE)}). Puede tardar un minuto. MP4, MOV o WebM. Después pulsa Guardar perfil.`
+  return `Máximo ${maxVideos} clips. Lunelia recorta a ${MAX_VIDEO_DURATION_SECONDS} s y comprime un 4K de 200–300 MB a un HD de unos 10–30 MB (máx. ${formatFileSize(MAX_VIDEO_FILE_SIZE)}). Puede tardar un minuto. MP4, MOV o WebM. Después pulsa Guardar perfil.`
 }

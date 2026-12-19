@@ -24,7 +24,7 @@ function RestaurantPrestige({ slug, themed = false }: { slug: string; themed?: b
   return (
     <section className={`${styles.showcase} ${frameClass}`} aria-label="Prestigio del restaurante">
       <div className={styles.head}>
-        <span className={styles.kicker}>Liga Adelia</span>
+        <span className={styles.kicker}>Liga Lunelia</span>
         <strong className={styles.levelLine}>
           Nivel {data.level} · {data.levelTitle}
         </strong>

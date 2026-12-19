@@ -8,7 +8,7 @@ export const REVIEW_BOOST_ITEM_ID = 'nota_critico'
 const DEFAULT_REVIEW_BOOST_XP = 40
 const DEFAULT_REVIEW_BOOST_ADELINAS = 5
 
-/** XP y Adelinas de la Nota del crítico: se editan en `gameConfig/rewards`. */
+/** XP y Lunis de la Nota del crítico: se editan en `gameConfig/rewards`. */
 export function reviewBoostXp(): number {
   return getRemoteCatalog().rewards.reviewBoostXp ?? DEFAULT_REVIEW_BOOST_XP
 }

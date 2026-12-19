@@ -1,7 +1,7 @@
 import { adminDb } from '../firebase-admin.ts'
 
 /**
- * Fichas «sin reclamar»: locales reales dados de alta por Adelia con sus datos
+ * Fichas «sin reclamar»: locales reales dados de alta por Lunelia con sus datos
  * públicos (OpenStreetMap) para que Buscar no esté vacío. No tienen dueño, no se
  * puede reservar ni reseñar, no tienen promos y no juegan la liga. Cuando el dueño
  * se da de alta con el mismo nombre, su ficha sin reclamar se borra y queda la suya.

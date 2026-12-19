@@ -9,7 +9,7 @@
  *    - lo cerca que está.
  *
  * Quien aún no tiene historial (sin favoritos ni visitas) ve sobre todo lo que triunfa
- * y lo cercano; cuanto más usa Adelia, más pesan sus gustos.
+ * y lo cercano; cuanto más usa Lunelia, más pesan sus gustos.
  */
 
 export interface RankablePromotion {

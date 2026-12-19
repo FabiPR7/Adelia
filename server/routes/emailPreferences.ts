@@ -23,11 +23,11 @@ function page(title: string, body: string): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <title>${escapeHtml(title)} · Adelia</title>
+  <title>${escapeHtml(title)} · Lunelia</title>
 </head>
 <body style="margin:0;padding:40px 16px;background:#f4f6fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2937;">
   <main style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px;box-shadow:0 8px 30px rgba(17,24,39,0.08);">
-    <div style="font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#8b7355;margin-bottom:8px;">Adelia</div>
+    <div style="font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#8b7355;margin-bottom:8px;">Lunelia</div>
     <h1 style="font-size:22px;line-height:1.3;margin:0 0 14px;color:#5c4a3a;">${escapeHtml(title)}</h1>
     ${body}
   </main>
@@ -93,7 +93,7 @@ router.get('/optout', async (req, res) => {
     }
     sendHtml(res, 200, page(
       'Dejar de recibir ofertas',
-      paragraph('Si te das de baja, los correos de tus reservas en Adelia dejarán de incluir ofertas y promociones de los locales.')
+      paragraph('Si te das de baja, los correos de tus reservas en Lunelia dejarán de incluir ofertas y promociones de los locales.')
       + paragraph('Seguirás recibiendo lo necesario de tus reservas: confirmación, cambios y cancelaciones.')
       + button('Darme de baja', actionUrl(req, 'optout')),
     ))

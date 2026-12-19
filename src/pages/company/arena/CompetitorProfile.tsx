@@ -347,8 +347,8 @@ export default function CompetitorProfile({
             <strong>{frameDef.name}</strong>
             <span className={styles.detailNote}>
               {frameStatus === 'claimable'
-                ? frameView?.source === 'gift' ? (frameView.note ?? 'Un regalo de Adelia') : '¡Reto conseguido! Reclámalo y es tuyo.'
-                : frameStatus === 'owned' && frameView?.source === 'gift' ? (frameView.note ?? 'Regalo de Adelia') : frameDef.unlock}
+                ? frameView?.source === 'gift' ? (frameView.note ?? 'Un regalo de Lunelia') : '¡Reto conseguido! Reclámalo y es tuyo.'
+                : frameStatus === 'owned' && frameView?.source === 'gift' ? (frameView.note ?? 'Regalo de Lunelia') : frameDef.unlock}
             </span>
             {frameDef.when ? <span className={styles.detailNote}>Se luce {frameDef.when.charAt(0).toLowerCase() + frameDef.when.slice(1)}</span> : null}
             {frameLocked && frameView && !outOfSeason && frameView.goals.some((goal) => goal.target > 1) ? <GoalBars goals={frameView.goals} /> : null}

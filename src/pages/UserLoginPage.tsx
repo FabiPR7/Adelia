@@ -126,7 +126,7 @@ function UserLoginPage() {
         <div className={styles.brandRow}>
           <img src={ADELIA_LOGO_URL} alt="" className={styles.logo} />
           <div>
-            <p className={styles.eyebrow}>Tu cuenta Adelia</p>
+            <p className={styles.eyebrow}>Tu cuenta Lunelia</p>
             <h1>Inicia sesión</h1>
           </div>
         </div>

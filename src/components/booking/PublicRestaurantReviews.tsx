@@ -255,7 +255,7 @@ export default function PublicRestaurantReviews({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   // Reseñas por páginas de 10: «Ver más reseñas» pide las siguientes. El filtro
-  // de Adelinas lo aplica el servidor.
+  // de Lunis lo aplica el servidor.
   const [nextBefore, setNextBefore] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasAnyReview, setHasAnyReview] = useState(false)
@@ -378,15 +378,15 @@ export default function PublicRestaurantReviews({
             </div>
           ) : null}
         </div>
-        <div className={styles.filters} data-no-browse-swipe role="group" aria-label="Filtrar reseñas por Adelinas">
+        <div className={styles.filters} data-no-browse-swipe role="group" aria-label="Filtrar reseñas por Lunis">
           {ADELINA_RATING_FILTERS.map((filter) => {
             const active = ratingFilter === filter
             const label = filter === 'all' ? 'Todas' : String(filter)
             const ariaLabel = filter === 'all'
               ? 'Todas las reseñas'
               : filter === 1
-                ? 'Reseñas de 1 Adelina'
-                : `Reseñas de ${filter} Adelinas`
+                ? 'Reseñas de 1 Luni'
+                : `Reseñas de ${filter} Lunis`
 
             return (
               <button
@@ -423,8 +423,8 @@ export default function PublicRestaurantReviews({
             {ratingFilter === 'all'
               ? 'Aún no hay más reseñas.'
               : ratingFilter === 1
-                ? 'Nadie ha dejado aún una reseña de 1 Adelina.'
-                : `Nadie ha dejado aún una reseña de ${ratingFilter} Adelinas.`}
+                ? 'Nadie ha dejado aún una reseña de 1 Luni.'
+                : `Nadie ha dejado aún una reseña de ${ratingFilter} Lunis.`}
           </p>
         </div>
       ) : (

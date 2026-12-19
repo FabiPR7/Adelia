@@ -26,7 +26,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
     'Por seguridad, vuelve a iniciar sesión e inténtalo de nuevo.',
   // Google
   'auth/popup-blocked':
-    'Tu navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes para Adelia e inténtalo de nuevo.',
+    'Tu navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes para Lunelia e inténtalo de nuevo.',
   'auth/popup-closed-by-user': 'Has cerrado la ventana de Google antes de terminar.',
   'auth/cancelled-popup-request': 'Ya hay una ventana de Google abierta. Termina en esa.',
   'auth/unauthorized-domain':

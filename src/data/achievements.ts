@@ -92,7 +92,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   m('qr_100', 'Escaneado', '100 escaneos de tus QR', 'common', 'qrScans', 100),
   m('qr_1000', 'Rey del QR', '1.000 escaneos de tus QR', 'epic', 'qrScans', 1000),
   m('views_1000', 'Mil miradas', '1.000 visitas a tu ficha', 'rare', 'profileViews', 1000),
-  m('views_10000', 'Famoso en Adelia', '10.000 visitas a tu ficha', 'legendary', 'profileViews', 10000),
+  m('views_10000', 'Famoso en Lunelia', '10.000 visitas a tu ficha', 'legendary', 'profileViews', 10000),
   m('favorites_100', 'El favorito', '100 veces guardado en favoritos', 'epic', 'favorites', 100),
   m('promos_100', 'Lluvia de premios', '100 premios canjeados', 'rare', 'promoClaims', 100),
   // De cocina

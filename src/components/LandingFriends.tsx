@@ -54,7 +54,7 @@ function LandingFriends({ isCustomer }: LandingFriendsProps) {
       <div className={styles.layout}>
         <div className={styles.copy}>
           <p className={styles.eyebrow}>Compite con tus amigos</p>
-          <h2 id="landing-friends-title">¿Quién es el mejor de Adelia?</h2>
+          <h2 id="landing-friends-title">¿Quién es el mejor de Lunelia?</h2>
           <p className={styles.lead}>
             Sumad XP reservando y opinando, retaos en la mesa y que gane quien más sabe de comer.
           </p>

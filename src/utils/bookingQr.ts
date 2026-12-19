@@ -72,7 +72,7 @@ function resolveRenderOptions(
 
   return {
     logoUrl: '/adelia-logo.webp',
-    title: 'Adelia',
+    title: 'Lunelia',
     subtitle: legacyOptions?.subtitle?.trim() || null,
     darkColor: '#5c4a3a',
     subtitleColor: '#8b7355',

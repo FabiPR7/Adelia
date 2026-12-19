@@ -292,7 +292,7 @@ export async function completePaidCompanySignup(input: CompanySignupProfile & {
   const session = await stripe.checkout.sessions.retrieve(sessionId)
 
   if (session.metadata?.type !== SAAS_CHECKOUT_META) {
-    throw new InputError('Ese pago no corresponde a un plan de Adelia.')
+    throw new InputError('Ese pago no corresponde a un plan de Lunelia.')
   }
   if (session.payment_status !== 'paid' && session.status !== 'complete') {
     throw new InputError('Todavía no consta el pago. Espera un momento e inténtalo de nuevo.')

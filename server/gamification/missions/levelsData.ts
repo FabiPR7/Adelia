@@ -106,7 +106,7 @@ export let PROFILE_REWARDS = [
   { level: 3, reward: 'Badge metálico plata' },
   { level: 4, reward: 'Resplandor púrpura épico' },
   { level: 5, reward: 'Marco efecto llamarada' },
-  { level: 6, reward: 'Tarjeta VIP con destellos de Adelinas' },
+  { level: 6, reward: 'Tarjeta VIP con destellos de Lunis' },
   { level: 7, reward: 'Tarjeta holográfica + ranking de amigos' },
   { level: 8, reward: 'Aura nebula en tu perfil' },
   { level: 9, reward: 'Destellos místicos' },

@@ -34,7 +34,7 @@ export const COMPANY_PLANS: CompanyPlan[] = [
   {
     id: 'free',
     name: 'Mesa',
-    audience: 'Para aparecer en Adelia y gestionar las reservas del día.',
+    audience: 'Para aparecer en Lunelia y gestionar las reservas del día.',
     priceMonthly: 0,
     period: '',
     vatNote: 'Sin tarjeta · sin comisión por reserva',
@@ -46,10 +46,10 @@ export const COMPANY_PLANS: CompanyPlan[] = [
       { label: 'Promos', value: '—' },
     ],
     features: [
-      'Apareces en la web de Adelia: búsqueda y ficha pública del local',
+      'Apareces en la web de Lunelia: búsqueda y ficha pública del local',
       'Perfil: logo, hasta 3 fotos, descripción, características y mapa',
       'Reservas: calendario, altas manuales, estados y control de asistencia',
-      'Correos automáticos de solicitud y de confirmación (plantilla Adelia)',
+      'Correos automáticos de solicitud y de confirmación (plantilla Lunelia)',
       'Enlace público de reservas y código QR para la puerta',
       'Consulta y respuesta de reseñas de tus clientes',
       '1 carta digital en lista, sin fotografías de platos ni PDF',
@@ -113,7 +113,7 @@ export const COMPANY_PLANS: CompanyPlan[] = [
       'Hasta 10 promociones de cada tipo: Oferta, normal, tiempo limitado y asistencia',
       'Todos los informes: reservas, clientes, productos y reseñas',
       'Compite: visibilidad, descuentos de la app y premios para el restaurante',
-      'Mayor visibilidad en el descubrimiento de Adelia',
+      'Mayor visibilidad en el descubrimiento de Lunelia',
       'Hasta 10 fotos y 2 vídeos en tu perfil público',
     ],
     ctaLabel: 'Contratar Local',
@@ -137,8 +137,8 @@ const LEGACY_CASA_PLAN: CompanyPlan = {
 
 export function companyPlanMailto(plan: CompanyPlan): string {
   const subject = plan.comingSoon
-    ? `Lista de espera · Adelia ${plan.name}`
-    : `Alta empresa Adelia · plan ${plan.name}`
+    ? `Lista de espera · Lunelia ${plan.name}`
+    : `Alta empresa Lunelia · plan ${plan.name}`
   const body = plan.comingSoon
     ? `Hola,\n\nQuiero apuntarme a la lista de espera del plan ${plan.name}.\n\nNombre del grupo:\nNúmero de locales:\nCiudad:\nTeléfono:\n\nGracias.`
     : `Hola,\n\nQuiero el plan ${plan.name} para mi restaurante.\n\nNombre del local:\nCiudad:\nTeléfono:\nNúmero aproximado de mesas:\n\nGracias.`
@@ -159,7 +159,7 @@ export interface CompanyPlanCapability {
 export const COMPANY_PLAN_CAPABILITIES: CompanyPlanCapability[] = [
   {
     id: 'discovery',
-    label: 'Aparecer en Adelia (búsqueda y ficha pública)',
+    label: 'Aparecer en Lunelia (búsqueda y ficha pública)',
     values: { free: true, basic: true, premium: true, premium_plus: true },
   },
   {
@@ -299,7 +299,7 @@ export const COMPANY_PLAN_CAPABILITIES: CompanyPlanCapability[] = [
   },
   {
     id: 'featured',
-    label: 'Mayor visibilidad en el descubrimiento de Adelia',
+    label: 'Mayor visibilidad en el descubrimiento de Lunelia',
     values: { free: false, basic: false, premium: true, premium_plus: true },
   },
   {
@@ -962,7 +962,7 @@ export function companyPlanChangeMailto(
   toPlan: CompanyPlan,
 ): string {
   const subject = toPlan.comingSoon
-    ? `Lista de espera · Adelia ${toPlan.name} · ${companyName}`
+    ? `Lista de espera · Lunelia ${toPlan.name} · ${companyName}`
     : `Cambio de plan · ${fromPlan.name} a ${toPlan.name} · ${companyName}`
   const body = toPlan.comingSoon
     ? `Hola,\n\nSoy ${companyName} (plan actual: ${fromPlan.name}) y quiero apuntarme a la lista de espera de ${toPlan.name}.\n\nTeléfono:\n\nGracias.`

@@ -127,7 +127,7 @@ export async function computeAdminAnalytics(range: AnalyticsRange, includeTest: 
       .count().get().then((snap) => snap.data().count).catch(() => 0),
   ])
 
-  // Las fichas sin reclamar no son altas: las metió Adelia, no un restaurante.
+  // Las fichas sin reclamar no son altas: las metió Lunelia, no un restaurante.
   const companies = new Map(companiesSnap.docs.map((doc) => [doc.id, doc.data()] as const).filter(([, data]) => data.unclaimed !== true))
   const keys = bucketKeys(range)
   const index = new Map(keys.map((key, i) => [key, i]))

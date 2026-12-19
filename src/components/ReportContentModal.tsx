@@ -20,7 +20,7 @@ interface ReportContentModalProps {
   onBlocked?: (uid: string) => void
 }
 
-/** Reportar una reseña o a un usuario. Lo revisa el equipo de Adelia. */
+/** Reportar una reseña o a un usuario. Lo revisa el equipo de Lunelia. */
 function ReportContentModal({ target, authorName, blockableUid, onClose, onBlocked }: ReportContentModalProps) {
   const titleId = useId()
   const [reason, setReason] = useState<ContentReportReason | ''>('')

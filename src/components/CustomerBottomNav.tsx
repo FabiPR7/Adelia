@@ -59,7 +59,7 @@ function CustomerBottomNav() {
     <nav className={styles.nav} aria-label="Navegación principal">
       <Link to="/" className={styles.sidebarBrand}>
         <img src={ADELIA_LOGO_URL} alt="" className={styles.sidebarLogo} />
-        <span className={styles.sidebarName}>Adelia</span>
+        <span className={styles.sidebarName}>Lunelia</span>
       </Link>
       {TABS.map((tab) => (
         <NavLink

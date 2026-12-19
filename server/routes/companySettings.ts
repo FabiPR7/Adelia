@@ -69,7 +69,7 @@ export async function loginNameTakenByOther(loginName: string, companyId: string
   return slugSnap.docs.some((docSnap) => docSnap.id !== companyId)
 }
 
-const NAME_TAKEN_MESSAGE = 'Ya hay otro restaurante en Adelia con ese nombre. Añade algo que lo distinga (por ejemplo, el barrio o la ciudad).'
+const NAME_TAKEN_MESSAGE = 'Ya hay otro restaurante en Lunelia con ese nombre. Añade algo que lo distinga (por ejemplo, el barrio o la ciudad).'
 
 async function writeLoginIndex(loginName: string, authEmail: string, companyId: string) {
   const loginId = slugify(loginName.trim())
@@ -312,7 +312,7 @@ router.put('/:companyId/settings', async (req: Request<Params>, res: Response) =
   }
 })
 
-/** Mostrar u ocultar el local en Adelia. */
+/** Mostrar u ocultar el local en Lunelia. */
 router.patch('/:companyId/visibility', async (req: Request<Params>, res: Response) => {
   try {
     const { companyId } = req.params
@@ -325,7 +325,7 @@ router.patch('/:companyId/visibility', async (req: Request<Params>, res: Respons
     const ref = adminDb.collection('companies').doc(companyId)
     const snap = await ref.get()
     if (!deactivated && snap.data()?.deactivatedByAdmin === true) {
-      res.status(403).json({ error: 'Adelia ha desactivado este local. Escríbenos para volver a activarlo.' })
+      res.status(403).json({ error: 'Lunelia ha desactivado este local. Escríbenos para volver a activarlo.' })
       return
     }
     await ref.update({

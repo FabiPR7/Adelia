@@ -288,7 +288,7 @@ function CompanyPlan() {
                   : isPaid
                     ? billing?.stripePortal
                       ? 'Se abre la página segura de Stripe. Los cambios se ven aquí al volver.'
-                      : 'Tu plan lo gestiona Adelia. Escríbenos si quieres cambiarlo o darlo de baja.'
+                      : 'Tu plan lo gestiona Lunelia. Escríbenos si quieres cambiarlo o darlo de baja.'
                     : 'Estás en Mesa (gratis). Pasa a Sala o Local para desbloquear más funciones.'
               }
               icon={Settings2}

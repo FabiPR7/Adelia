@@ -17,7 +17,7 @@ interface AdminBroadcastBoardProps {
   companies: AdminCompany[]
 }
 
-/** Avisos dentro de Adelia (no son correos ni SMS). */
+/** Avisos dentro de Lunelia (no son correos ni SMS). */
 function AdminBroadcastBoard({ companies }: AdminBroadcastBoardProps) {
   const [target, setTarget] = useState<BroadcastTarget>('allCustomers')
   const [email, setEmail] = useState('')
@@ -148,7 +148,7 @@ function AdminBroadcastBoard({ companies }: AdminBroadcastBoardProps) {
             </label>
             {target === 'allCustomers' || target === 'customer' ? (
               <label className={`${styles.field} ${styles.full}`}>
-                Enlace dentro de Adelia (opcional)
+                Enlace dentro de Lunelia (opcional)
                 <input className={styles.input} value={actionUrl} onChange={(event) => setActionUrl(event.target.value)} placeholder="/app/promociones" />
               </label>
             ) : null}

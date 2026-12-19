@@ -61,7 +61,7 @@ function LandingNearbyMap({ restaurants, onOpenRestaurant }: LandingNearbyMapPro
     [zoneRestaurants, restaurants],
   )
 
-  // Las sugerencias priorizan la zona donde están los restaurantes de Adelia.
+  // Las sugerencias priorizan la zona donde están los restaurantes de Lunelia.
   const restaurantsCenter = useMemo<GeoCoordinates | null>(() => {
     const pins = restaurants.filter(restaurantHasMapPin)
     if (pins.length === 0) {

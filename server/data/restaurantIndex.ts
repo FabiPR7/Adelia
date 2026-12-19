@@ -80,13 +80,13 @@ export interface RestaurantIndexDoc {
   reviewAdelinas: number
   reservationMode?: 'required' | 'optional' | 'none'
   deactivated?: boolean
-  /** Ficha creada por Adelia con datos públicos; el local aún no la gestiona. */
+  /** Ficha creada por Lunelia con datos públicos; el local aún no la gestiona. */
   unclaimed?: boolean
   unclaimedGeohash?: string
   /** Local de ejemplo: fuera de Buscar y de la liga. */
   showcase?: boolean
   unclaimedCityKey?: string
-  /** Se puede reservar ahora por Adelia (modo del local y mesas): lo decide el servidor. */
+  /** Se puede reservar ahora por Lunelia (modo del local y mesas): lo decide el servidor. */
   canReserve?: boolean
   hasProfile: boolean
   discoveryFeatured?: boolean
@@ -144,7 +144,7 @@ export interface PublicDiscoveryRestaurantPayload {
   reviewRatingSum: number
   reviewAdelinas: number
   discoveryFeatured: boolean
-  /** Nivel de la Liga Adelia (1-10). */
+  /** Nivel de la Liga Lunelia (1-10). */
   prestigeLevel?: number
   /** Top 10 de su ciudad en alguna liga, este mes o el anterior. */
   leagueTop10?: boolean
@@ -155,7 +155,7 @@ export interface PublicDiscoveryRestaurantPayload {
   /** Asistencias de este mes y el anterior (para «Lo más pedido»). */
   monthBookings?: number
   reservationMode: 'required' | 'optional' | 'none'
-  /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
+  /** Se puede reservar ahora por Lunelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
   /** Horario de la semana (sin él, no sale en los filtros por hora). */
   schedule?: DiscoverySchedule
@@ -358,7 +358,7 @@ function sortDiscovery(
   near?: { lat: number; lng: number },
 ): PublicDiscoveryRestaurantPayload[] {
   return items.sort((left, right) => {
-    // Los locales de Adelia siempre antes que las fichas sin reclamar.
+    // Los locales de Lunelia siempre antes que las fichas sin reclamar.
     if (Boolean(left.unclaimed) !== Boolean(right.unclaimed)) {
       return left.unclaimed ? 1 : -1
     }
@@ -408,7 +408,7 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     const { lat, lng, radiusKm } = query.near
     const prefixes = geohashPrefixesForRadius(lat, lng, radiusKm)
     const perCell = Math.max(10, Math.ceil(capped * 1.5 / prefixes.length))
-    // Primero los locales de Adelia; las fichas sin reclamar solo rellenan los huecos.
+    // Primero los locales de Lunelia; las fichas sin reclamar solo rellenan los huecos.
     const nearby = async (field: 'geohash' | 'unclaimedGeohash', cellLimit = perCell) => {
     const snapshots = await Promise.all(prefixes.map((prefix) => indexed
       .orderBy(field)
@@ -455,7 +455,7 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
   }
 
   if (query.city) {
-    // Por páginas: primero todos los locales de Adelia de la ciudad y luego las fichas sin
+    // Por páginas: primero todos los locales de Lunelia de la ciudad y luego las fichas sin
     // reclamar. El cursor (última ficha vista) dice por cuál de las dos listas se iba.
     const city = cityKey(query.city)
     const cursorSnap = query.cursor && /^[A-Za-z0-9_-]{1,128}$/.test(query.cursor) ? await indexed.doc(query.cursor).get() : null
@@ -472,7 +472,7 @@ export async function listPublicDiscoveryRestaurants(query: DiscoveryQuery = {})
     return { restaurants: sortDiscovery(toPayload(docs)), nextCursor: docs.length === capped ? docs[docs.length - 1].id : null }
   }
 
-  // General, por páginas: primero los locales de Adelia y luego las fichas sin reclamar;
+  // General, por páginas: primero los locales de Lunelia y luego las fichas sin reclamar;
   // dentro, los más valorados. El desempate por id es obligatorio: sin él la base no
   // ordena igual dos veces los que tienen las mismas reseñas, y entre páginas unos
   // locales salían repetidos y más de la mitad no salían nunca.
@@ -537,7 +537,7 @@ export function buildRestaurantIndexPayload(
     latitude,
     longitude,
     // Sin reclamar: campos de zona y ciudad aparte, para que solo rellenen huecos en Buscar
-    // y nunca quiten sitio a los locales que sí están en Adelia.
+    // y nunca quiten sitio a los locales que sí están en Lunelia.
     ...(latitude != null && longitude != null
       ? data.unclaimed === true
         ? { unclaimedGeohash: encodeGeohash(latitude, longitude) }

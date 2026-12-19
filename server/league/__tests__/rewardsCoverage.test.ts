@@ -119,7 +119,7 @@ describe('marcos de temporada: regalo en sus fechas', () => {
     const november = progressOf(empty, ctx())
     for (const id of SEASON_FRAME_IDS) expect(november[id].done, `${id} en noviembre`).toBe(false)
     const christmas = progressOf(empty, ctx({ now: CHRISTMAS }))
-    expect(christmas.christmas).toMatchObject({ done: true, seasonGift: 'Regalo de Navidad de Adelia' })
+    expect(christmas.christmas).toMatchObject({ done: true, seasonGift: 'Regalo de Navidad de Lunelia' })
     expect(christmas.new_year.done).toBe(true)
     expect(christmas.halloween.done).toBe(false)
     expect(progressOf(empty, ctx({ now: new Date('2026-10-20T12:00:00Z') })).halloween.done).toBe(true)

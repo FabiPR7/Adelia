@@ -95,7 +95,7 @@ function PublicBookingPage() {
   // Título con el nombre del local (el genérico de RouteTitle no lo sabe).
   useEffect(() => {
     if (company?.name) {
-      document.title = `${company.name}${company.municipality ? ` en ${company.municipality}` : ''} · Reserva mesa · Adelia`
+      document.title = `${company.name}${company.municipality ? ` en ${company.municipality}` : ''} · Reserva mesa · Lunelia`
     }
   }, [company?.name, company?.municipality])
   const [tables, setTables] = useState<PublicBookingTable[]>([])
@@ -794,7 +794,7 @@ function PublicBookingPage() {
         <div className={styles.notFoundCard}>
           <h3>Este restaurante no está disponible</h3>
           <p>
-            Puede que el enlace esté mal escrito o que el restaurante ya no reciba reservas por Adelia.
+            Puede que el enlace esté mal escrito o que el restaurante ya no reciba reservas por Lunelia.
           </p>
           <Link to="/" className={styles.primaryButton}>
             Buscar otros restaurantes
@@ -895,7 +895,7 @@ function PublicBookingPage() {
             <h3>No puedes canjear promociones sin registrarte</h3>
             <p>
               Para reservar y canjear <strong>{activePromo.title}</strong> en{' '}
-              <strong>{company.name}</strong> necesitas una cuenta de cliente en Adelia.
+              <strong>{company.name}</strong> necesitas una cuenta de cliente en Lunelia.
             </p>
             {minSpendBookingNote ? (
               <p className={styles.promoAuthGateMinSpend}>{minSpendBookingNote}</p>
@@ -1269,7 +1269,7 @@ function PublicBookingPage() {
                     </label>
 
                     <p className={styles.hint}>
-                      Responsables: {company.name} y Adelia, para gestionar esta reserva y avisarte de ella. Solo
+                      Responsables: {company.name} y Lunelia, para gestionar esta reserva y avisarte de ella. Solo
                       los ven el local y los proveedores que nos ayudan con el servicio; no se venden. Si tienes
                       alergias, avisa directamente al local. Puedes acceder a tus datos, corregirlos o borrarlos como
                       se explica en la{' '}
@@ -1303,7 +1303,7 @@ function PublicBookingPage() {
                         {hourSlotGroups.length === 0 && tables.length === 0 ? (
                           // Sin mesas no hay ningún día con horas: no mandar al cliente a probar días.
                           <p className={styles.emptySlots}>
-                            {company?.name ?? 'Este restaurante'} todavía no admite reservas por Adelia.
+                            {company?.name ?? 'Este restaurante'} todavía no admite reservas por Lunelia.
                             {company?.phone ? (
                               <>
                                 {' '}Puedes llamar al{' '}

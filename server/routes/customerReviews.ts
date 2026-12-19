@@ -39,7 +39,7 @@ function extractTagsFromComment(comment: string) {
 function ratingValue(value: unknown): number {
   const rating = Math.round(Number(value))
   if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
-    throw new Error('Selecciona una puntuación entre 1 y 5 Adelinas.')
+    throw new Error('Selecciona una puntuación entre 1 y 5 Lunis.')
   }
   return rating
 }
@@ -259,7 +259,7 @@ router.post('/', async (req: Request, res: Response) => {
       if (reviewSnap.exists) throw new Error('Ya tienes una reseña en este restaurante.')
       // El dueño no puede reseñar su propio local.
       if (companySnap.data()?.ownerUid === customer.uid) throw new Error('No puedes reseñar tu propio restaurante.')
-      if (isUnclaimedCompany(companySnap.data())) throw new Error('Este local aún no está en Adelia: no se puede reseñar.')
+      if (isUnclaimedCompany(companySnap.data())) throw new Error('Este local aún no está en Lunelia: no se puede reseñar.')
       if (isShowcaseCompany(companySnap.data())) throw new Error(SHOWCASE_BLOCKED)
 
       const company = companySnap.data()!

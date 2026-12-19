@@ -92,11 +92,11 @@ export function buildRestaurantHead(restaurant: SeoRestaurant, kind: 'ficha' | '
   const rating = restaurant.reviewCount > 0 ? restaurant.reviewRatingSum / restaurant.reviewCount : null
   const url = `${APP_URL}/reservar/${encodeURIComponent(restaurant.slug)}${kind === 'carta' ? '/carta' : ''}`
   const title = kind === 'carta'
-    ? `Carta de ${restaurant.name}${place ? ` (${restaurant.municipality})` : ''} · Adelia`
-    : `${restaurant.name}${restaurant.municipality ? ` en ${restaurant.municipality}` : ''} · Reserva mesa · Adelia`
+    ? `Carta de ${restaurant.name}${place ? ` (${restaurant.municipality})` : ''} · Lunelia`
+    : `${restaurant.name}${restaurant.municipality ? ` en ${restaurant.municipality}` : ''} · Reserva mesa · Lunelia`
   const description = (
     kind === 'carta'
-      ? `Mira la carta de ${restaurant.name}${place ? ` en ${place}` : ''} y reserva mesa con Adelia.`
+      ? `Mira la carta de ${restaurant.name}${place ? ` en ${place}` : ''} y reserva mesa con Lunelia.`
       : `Reserva mesa en ${restaurant.name}${place ? `, ${place}` : ''}.${kinds ? ` ${kinds}.` : ''}${
         rating ? ` Valoración ${rating.toFixed(1)}/5 (${restaurant.reviewCount} opiniones).` : ''
       } Promociones y premios por ir.`

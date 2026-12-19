@@ -180,7 +180,7 @@ function DeckStack({
         <span className={styles.deckTop}>
           <span className={styles.cardShine} aria-hidden />
           <AdeliaMark className={styles.deckLogo} />
-          <span className={styles.deckCaption}>Adelia</span>
+          <span className={styles.deckCaption}>Lunelia</span>
         </span>
       </span>
       <span className={styles.deckIndex}>{index + 1}</span>

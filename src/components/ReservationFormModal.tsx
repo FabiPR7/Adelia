@@ -74,7 +74,7 @@ function ReservationFormModal({
 
   const isEditing = Boolean(reservation)
   const excludeId = reservation?.id
-  // Con cuenta de Adelia, el correo es el de su cuenta (el servidor tampoco deja cambiarlo).
+  // Con cuenta de Lunelia, el correo es el de su cuenta (el servidor tampoco deja cambiarlo).
   const emailLocked = Boolean(reservation?.customerUid)
   // La fianza se pagó por ese número de personas.
   const paxLocked = Boolean(reservation && (reservation.depositAmountCents ?? 0) > 0)
@@ -443,7 +443,7 @@ function ReservationFormModal({
                 />
                 {emailLocked ? (
                   <span id="reservation-email-hint" className={styles.fieldNote}>
-                    Reservó con su cuenta de Adelia: el correo no se cambia.
+                    Reservó con su cuenta de Lunelia: el correo no se cambia.
                   </span>
                 ) : null}
               </label>

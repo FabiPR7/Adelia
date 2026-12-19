@@ -39,9 +39,9 @@ function CompanyPlanCheckoutSuccessPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link to="/empresa" className={styles.brand} aria-label="Adelia empresas">
+          <Link to="/empresa" className={styles.brand} aria-label="Lunelia empresas">
             <img src={ADELIA_LOGO_URL} alt="" className={styles.logo} />
-            <span>Adelia</span>
+            <span>Lunelia</span>
           </Link>
           <Link to="/login" className={styles.headerGhost}>
             Iniciar sesión
@@ -109,7 +109,7 @@ function CompanyPlanCheckoutSuccessPage() {
 
       <footer className={styles.siteFooter}>
         <LegalLinks from="/empresa/planes/exito" />
-        <p>© {new Date().getFullYear()} Adelia · Reservas para restaurantes</p>
+        <p>© {new Date().getFullYear()} Lunelia · Reservas para restaurantes</p>
       </footer>
     </div>
   )

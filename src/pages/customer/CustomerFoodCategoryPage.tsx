@@ -110,7 +110,7 @@ function CustomerFoodCategoryPage() {
 
         {!loading && !error && matching.length === 0 ? (
           <div className={styles.state} role="status">
-            Aún no hay restaurantes de {category.label.toLowerCase()} en Adelia. Prueba otro tipo de comida.
+            Aún no hay restaurantes de {category.label.toLowerCase()} en Lunelia. Prueba otro tipo de comida.
             <Link to="/app/explorar" className={styles.stateAction}>Ver todos los restaurantes</Link>
           </div>
         ) : null}

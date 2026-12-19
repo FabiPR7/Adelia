@@ -597,7 +597,7 @@ router.post('/notify', async (req: Request, res: Response) => {
     return
   }
   if (actionUrl && !actionUrl.startsWith('/')) {
-    res.status(400).json({ error: 'El enlace debe ser una ruta de Adelia que empiece por «/».' })
+    res.status(400).json({ error: 'El enlace debe ser una ruta de Lunelia que empiece por «/».' })
     return
   }
   if ((target === 'customer' || target === 'company') && !id) {

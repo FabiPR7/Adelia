@@ -324,7 +324,7 @@ router.put('/:id', async (req: Request<Record<string, string>>, res: Response) =
     const nextName = typeof name === 'string' ? name.trim() : ''
     if (nextName) updates.name = nextName
     if (nextName && nextName !== companyData.name && await loginNameTakenByOther(nextName, id)) {
-      res.status(409).json({ error: 'Ya hay otro restaurante en Adelia con ese nombre.' })
+      res.status(409).json({ error: 'Ya hay otro restaurante en Lunelia con ese nombre.' })
       return
     }
     if (location) updates.location = location

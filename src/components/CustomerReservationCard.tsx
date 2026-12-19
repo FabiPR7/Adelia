@@ -30,7 +30,7 @@ interface CustomerReservationCardProps {
   /** Reservas próximas propias: invitar amigos. */
   onInviteFriends?: (reservation: Reservation) => void
   hasReviewForRestaurant?: boolean
-  /** Reservas pasadas: avisar a Adelia si el local no cumplió. */
+  /** Reservas pasadas: avisar a Lunelia si el local no cumplió. */
   onReport?: (reservation: Reservation) => void
 }
 

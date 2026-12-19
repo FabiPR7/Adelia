@@ -220,7 +220,7 @@ function AdminReportsBoard() {
     if (!data) return
     const k = data.kpis
     downloadCsv(`adelia-informe-${data.range.from}-${data.range.to}.csv`, [
-      ['Informe Adelia', `${data.range.from} a ${data.range.to}`],
+      ['Informe Lunelia', `${data.range.from} a ${data.range.to}`],
       [],
       ['Indicador', 'Valor'],
       ['Ingresos netos (€)', (k.revenueNetCents / 100).toFixed(2)],

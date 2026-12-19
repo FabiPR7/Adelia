@@ -18,7 +18,7 @@ function MissionIcon({ mission, size = 'md' }: MissionIconProps) {
       <AdelinaCoin
         size={size}
         variant={adelinaKind === 'adelina-review' ? 'review' : 'coin'}
-        alt={adelinaKind === 'adelina-review' ? 'Adelina de reseña' : 'Adelina'}
+        alt={adelinaKind === 'adelina-review' ? 'Luni de reseña' : 'Luni'}
       />
     )
   }

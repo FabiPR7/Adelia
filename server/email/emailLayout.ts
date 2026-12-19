@@ -18,13 +18,13 @@ export function buildAdeliaEmailFooter(options?: { logoMode?: 'cid' | 'data' | '
   )
 
   const logoBlock = logoUrl
-    ? `<img src="${logoUrl}" alt="Adelia" width="120" style="display:block;margin:0 auto 10px;height:auto;" />`
-    : `<div style="font-size:18px;font-weight:700;color:#8b7355;margin-bottom:10px;">Adelia</div>`
+    ? `<img src="${logoUrl}" alt="Lunelia" width="120" style="display:block;margin:0 auto 10px;height:auto;" />`
+    : `<div style="font-size:18px;font-weight:700;color:#8b7355;margin-bottom:10px;">Lunelia</div>`
 
   return `<tr>
     <td style="padding:20px 28px 28px;border-top:1px solid #f0f0f0;text-align:center;background:#fafafa;">
       ${logoBlock}
-      <div style="font-size:12px;color:#9ca3af;">Reserva gestionada con Adelia · adeliareservas.com</div>
+      <div style="font-size:12px;color:#9ca3af;">Reserva gestionada con Lunelia · adeliareservas.com</div>
     </td>
   </tr>`
 }

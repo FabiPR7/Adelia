@@ -786,7 +786,7 @@ function CompanyDashboard({ demo = false }: { demo?: boolean }) {
                 <strong>Tu restaurante está desactivado</strong>
                 <span>
                   {company.deactivatedByAdmin
-                    ? 'Lo ha desactivado Adelia. Escríbenos a soporte para volver a activarlo.'
+                    ? 'Lo ha desactivado Lunelia. Escríbenos a soporte para volver a activarlo.'
                     : 'Los clientes no pueden encontrarte, ver tu carta ni reservar.'}
                 </span>
               </div>

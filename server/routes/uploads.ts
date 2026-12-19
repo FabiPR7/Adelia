@@ -5,7 +5,7 @@ import { adminAuth } from '../firebase-admin.ts'
 /**
  * Firma subidas a Cloudinary desde el servidor. Con firma, nadie puede usar la
  * cuenta para subir lo que quiera: cada subida lleva carpeta, formatos y una
- * caducidad que decide Adelia. Se activa al configurar `CLOUDINARY_API_KEY` y
+ * caducidad que decide Lunelia. Se activa al configurar `CLOUDINARY_API_KEY` y
  * `CLOUDINARY_API_SECRET`; sin ellas responde `enabled: false` y la web sigue
  * con el preset sin firmar.
  */

@@ -46,7 +46,7 @@ export function cityTier(cityKeyValue: string, cityName: string): CollectionTier
     scope: 'city',
     badgeId: `leyenda_ciudad:${cityKeyValue}`,
     badgeName: `Leyenda de ${cityName}`,
-    badgeDescription: `Has estado en todos los restaurantes de Adelia en ${cityName}.`,
+    badgeDescription: `Has estado en todos los restaurantes de Lunelia en ${cityName}.`,
     percent: 100,
     minVisited: cityMinRestaurants(),
     rewards: getBusinessRules().collectionCityRewards.map((reward) => ({ ...reward })),
@@ -60,8 +60,8 @@ export function countryTiers(countryKeyValue: string, countryName: string): Coll
     badgeId: `ruta_pais:${countryKeyValue}:${percent}`,
     badgeName,
     badgeDescription: percent === 100
-      ? `Has estado en todos los restaurantes de Adelia en ${countryName}.`
-      : `Has estado en el ${percent} % de los restaurantes de Adelia en ${countryName}.`,
+      ? `Has estado en todos los restaurantes de Lunelia en ${countryName}.`
+      : `Has estado en el ${percent} % de los restaurantes de Lunelia en ${countryName}.`,
     percent,
     minVisited,
     rewards,

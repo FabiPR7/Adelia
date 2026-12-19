@@ -187,7 +187,7 @@ router.put('/:companyId/reservations/:reservationId', async (req: Request<Params
     const pax = Math.trunc(Number(body.pax))
     const status = typeof body.status === 'string' ? body.status : 'completed'
     const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(body.date ?? '').trim())
-    // Reserva hecha con cuenta de Adelia: el correo es el de su cuenta (cambiarlo
+    // Reserva hecha con cuenta de Lunelia: el correo es el de su cuenta (cambiarlo
     // mandaría sus avisos y correos a otra persona).
     const hasAccount = typeof owned.data.customerUid === 'string' && owned.data.customerUid.length > 0
     const clientEmail = hasAccount

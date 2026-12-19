@@ -86,11 +86,11 @@ function LoginPage() {
             <div className={styles.logoWrapper}>
               <img
                 src={ADELIA_LOGO_URL}
-                alt="Adelia — Akita Inu"
+                alt="Lunelia — Akita Inu"
                 className={styles.logo}
               />
             </div>
-            <h1 className={styles.title}>Adelia</h1>
+            <h1 className={styles.title}>Lunelia</h1>
             <p className={styles.subtitle}>
               Gestión de reservas para tu restaurante
             </p>

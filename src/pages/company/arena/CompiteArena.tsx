@@ -30,7 +30,7 @@ interface CompiteArenaProps {
   onOpenTab: (tab: CompanyTab) => void
 }
 
-/** Compite: la Liga Adelia vista como una arena, aparte del resto del panel. */
+/** Compite: la Liga Lunelia vista como una arena, aparte del resto del panel. */
 export default function CompiteArena({ initialView = 'arena', onOpenTab }: CompiteArenaProps) {
   const [view, setView] = useState<ArenaView>(initialView)
   const [league, setLeague] = useState<LeagueId | null>(null)

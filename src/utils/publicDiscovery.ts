@@ -12,7 +12,7 @@ import {
 import { parseCompanyReservationMode } from '../data/companyReservationMode'
 
 export interface PublicDiscoveryRestaurant {
-  /** Ficha sin reclamar (datos públicos, foto ilustrativa): siempre después de los locales de Adelia. */
+  /** Ficha sin reclamar (datos públicos, foto ilustrativa): siempre después de los locales de Lunelia. */
   unclaimed?: boolean
   id: string
   name: string
@@ -32,7 +32,7 @@ export interface PublicDiscoveryRestaurant {
   reviewRatingSum: number
   reviewAdelinas: number
   discoveryFeatured: boolean
-  /** Nivel de la Liga Adelia (1-10). */
+  /** Nivel de la Liga Lunelia (1-10). */
   prestigeLevel?: number
   /** Top 10 de su ciudad en alguna liga este mes o el anterior. */
   leagueTop10?: boolean
@@ -43,7 +43,7 @@ export interface PublicDiscoveryRestaurant {
   /** Asistencias de este mes y el anterior (para «Lo más pedido»). */
   monthBookings?: number
   reservationMode: import('../data/companyReservationMode').CompanyReservationMode
-  /** Se puede reservar ahora por Adelia (lo decide el servidor: modo del local y mesas). */
+  /** Se puede reservar ahora por Lunelia (lo decide el servidor: modo del local y mesas). */
   canReserve: boolean
   /** Horario de la semana: para «Abierto ahora», «Abre pronto» y «A las…». */
   schedule?: import('./openingHoursFilter').DiscoveryWeekSchedule
@@ -335,7 +335,7 @@ export function sortRestaurantsByDistance(
   distancesKm: Record<string, number>,
 ): PublicDiscoveryRestaurant[] {
   return [...restaurants].sort((left, right) => {
-    // Los locales de Adelia siempre antes que las fichas sin reclamar.
+    // Los locales de Lunelia siempre antes que las fichas sin reclamar.
     if (Boolean(left.unclaimed) !== Boolean(right.unclaimed)) return left.unclaimed ? 1 : -1
     const leftDistance = (distancesKm[left.slug] ?? Number.POSITIVE_INFINITY) - discoveryBoostTier(left) * BOOST_KM
     const rightDistance = (distancesKm[right.slug] ?? Number.POSITIVE_INFINITY) - discoveryBoostTier(right) * BOOST_KM
@@ -359,7 +359,7 @@ export function collectDiscoveryZones(restaurants: PublicDiscoveryRestaurant[]):
 
 /**
  * «Lo más pedido»: los que más asistencias tienen este mes y el anterior (las que cuentan
- * en la liga). Antes se ordenaba por Adelinas de reseñas y solía salir lo mismo que en
+ * en la liga). Antes se ordenaba por Lunis de reseñas y solía salir lo mismo que en
  * «Mejor valorados». Solo los que tienen alguna.
  */
 export function sortRestaurantsByBookings(

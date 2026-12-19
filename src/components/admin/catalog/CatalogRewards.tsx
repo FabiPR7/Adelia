@@ -75,7 +75,7 @@ function validateRewards(draft: RewardsDraft): string | null {
     if (limits.some((limit, index) => index > 0 && limit <= limits[index - 1])) return `${label}: los límites deben ir de menor a mayor.`
   }
   if (!Number.isFinite(draft.reviewBoostXp) || draft.reviewBoostXp < 0) return 'La Nota del crítico necesita XP válida.'
-  if (!Number.isFinite(draft.reviewBoostAdelinas) || draft.reviewBoostAdelinas < 0) return 'La Nota del crítico necesita Adelinas válidas.'
+  if (!Number.isFinite(draft.reviewBoostAdelinas) || draft.reviewBoostAdelinas < 0) return 'La Nota del crítico necesita Lunis válidas.'
   if (!Number.isFinite(draft.walkInCooldownHours) || draft.walkInCooldownHours < 0) return 'La espera entre consumos no es válida.'
   return null
 }
@@ -276,7 +276,7 @@ export function CatalogRewards() {
       <Card title="Nota del crítico" hint="Lo que suma la próxima reseña cuando el comensal gasta una Nota del crítico.">
         <div className={styles.grid2}>
           <Field label="XP extra"><NumberInput value={draft.reviewBoostXp} min={0} onChange={(reviewBoostXp) => change((current) => ({ ...current, reviewBoostXp }))} /></Field>
-          <Field label="Adelinas extra"><NumberInput value={draft.reviewBoostAdelinas} min={0} onChange={(reviewBoostAdelinas) => change((current) => ({ ...current, reviewBoostAdelinas }))} /></Field>
+          <Field label="Lunis extra"><NumberInput value={draft.reviewBoostAdelinas} min={0} onChange={(reviewBoostAdelinas) => change((current) => ({ ...current, reviewBoostAdelinas }))} /></Field>
         </div>
       </Card>
 

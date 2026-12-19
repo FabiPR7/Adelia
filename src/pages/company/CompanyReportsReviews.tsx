@@ -202,7 +202,7 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
   const handleDownload = () => {
     downloadExcelFile(
       `resenas-${periodLabel.replaceAll(' ', '-')}.csv`,
-      ['Fecha', 'Cliente', 'Estrellas', 'Comentario', 'Adelinas', 'Foto', 'Respuesta'],
+      ['Fecha', 'Cliente', 'Estrellas', 'Comentario', 'Lunis', 'Foto', 'Respuesta'],
       sortedReviews.map((review) => [
         formatExcelDate(review.createdAt),
         review.customerName,
@@ -222,7 +222,7 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
     <div className={styles.page}>
       <ReportHeader
         title="Informe de reseñas"
-        subtitle="Cómo te puntúan tus clientes, cuántas reseñas respondes y las Adelinas que ganan al opinar."
+        subtitle="Cómo te puntúan tus clientes, cuántas reseñas respondes y las Lunis que ganan al opinar."
       />
 
       <ReportPeriodBar
@@ -286,7 +286,7 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
             />
             <KpiCard
               icon={Coins}
-              label="Adelinas repartidas"
+              label="Lunis repartidas"
               value={formatNumber(kpis.adelinas)}
               delta={computeDelta(kpis.adelinas, previousKpis?.adelinas)}
               deltaLabel={prevLabel}
@@ -300,8 +300,8 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
             <ReportCard icon={Star} title="Estrellas" subtitle="Reparto de 1 a 5">
               <ReservationWeekdayChart data={ratingData} emptyLabel="Sin reseñas en este periodo" ariaLabel="Reseñas por número de estrellas" />
             </ReportCard>
-            <ReportCard icon={Coins} title="Adelinas ganadas" subtitle={`Lo que ganaron tus clientes al opinar, por ${config.granularity === 'monthly' ? 'día' : 'mes'}`}>
-              <ReservationWeekdayChart data={adelinasChart} emptyLabel="Sin Adelinas en este periodo" ariaLabel="Adelinas ganadas con reseñas" />
+            <ReportCard icon={Coins} title="Lunis ganadas" subtitle={`Lo que ganaron tus clientes al opinar, por ${config.granularity === 'monthly' ? 'día' : 'mes'}`}>
+              <ReservationWeekdayChart data={adelinasChart} emptyLabel="Sin Lunis en este periodo" ariaLabel="Lunis ganadas con reseñas" />
             </ReportCard>
           </ChartsGrid>
 
@@ -326,7 +326,7 @@ function CompanyReportsReviews({ companyId }: CompanyReportsReviewsProps) {
                       <SortableTh label="Cliente" sortKey="name" sort={sort} onSort={handleSort} />
                       <SortableTh label="Nota" sortKey="rating" sort={sort} onSort={handleSort} />
                       <th scope="col">Comentario</th>
-                      <SortableTh label="Adelinas" sortKey="adelinas" sort={sort} onSort={handleSort} />
+                      <SortableTh label="Lunis" sortKey="adelinas" sort={sort} onSort={handleSort} />
                       <th scope="col">Foto</th>
                       <th scope="col">Respuesta</th>
                     </tr>

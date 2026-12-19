@@ -60,7 +60,7 @@ export interface PublicPromotionPayload {
   detail: string
   highlight: string
   reservationMode: 'required' | 'optional' | 'none'
-  /** Lo decide el servidor (modo del local y mesas): si se puede reservar ahora por Adelia. */
+  /** Lo decide el servidor (modo del local y mesas): si se puede reservar ahora por Lunelia. */
   canReserve: boolean
   /** Cómo se completa una promo de visita en este local. */
   completePath: 'choose' | 'reserve' | 'consume'

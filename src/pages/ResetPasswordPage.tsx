@@ -159,7 +159,7 @@ function ResetPasswordPage() {
           <div className={customerStyles.brandRow}>
             <img src={ADELIA_LOGO_URL} alt="" className={customerStyles.logo} />
             <div>
-              <p className={customerStyles.eyebrow}>Tu cuenta Adelia</p>
+              <p className={customerStyles.eyebrow}>Tu cuenta Lunelia</p>
               <h1>{title}</h1>
             </div>
           </div>
@@ -185,7 +185,7 @@ function ResetPasswordPage() {
             <div className={styles.logoWrapper}>
               <img
                 src={ADELIA_LOGO_URL}
-                alt="Adelia — Akita Inu"
+                alt="Lunelia — Akita Inu"
                 className={styles.logo}
               />
             </div>

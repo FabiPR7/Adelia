@@ -14,7 +14,7 @@ function AdelinaCoin({
   size = 'md',
   variant = 'coin',
   className = '',
-  alt = 'Adelina',
+  alt = 'Luni',
 }: AdelinaCoinProps) {
   return (
     <img

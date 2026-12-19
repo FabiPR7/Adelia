@@ -326,7 +326,7 @@ function CustomerOnboardingPageContent() {
           )}
 
           <button type="submit" className={styles.submitButton} disabled={isSaving}>
-            {isSaving ? 'Guardando…' : isEditing ? 'Guardar cambios' : 'Entrar a Adelia'}
+            {isSaving ? 'Guardando…' : isEditing ? 'Guardar cambios' : 'Entrar a Lunelia'}
           </button>
         </form>
 
@@ -341,7 +341,7 @@ function CustomerOnboardingPageContent() {
             onClick={() => void handleSkip()}
             disabled={isSaving}
           >
-            Ahora no, entrar a Adelia
+            Ahora no, entrar a Lunelia
           </button>
         )}
       </main>

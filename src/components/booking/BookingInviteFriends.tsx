@@ -84,7 +84,7 @@ function BookingInviteFriends({
       ) : friends.length === 0 ? (
         <div className={styles.emptyBox}>
           <p className={styles.empty}>
-            Aún no tienes amigos en Adelia. Añádelos y podrás invitarlos a tus mesas y retarlos.
+            Aún no tienes amigos en Lunelia. Añádelos y podrás invitarlos a tus mesas y retarlos.
           </p>
           <Link to="/app/misiones?ver=amigos" className={styles.findFriends}>
             Buscar amigos

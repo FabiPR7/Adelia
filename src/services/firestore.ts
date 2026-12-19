@@ -1346,7 +1346,7 @@ export async function updateReservation(
     companyId,
     tableId: form.tableId,
     clientName: form.clientName.trim(),
-    // Con cuenta de Adelia el servidor guarda el correo de su cuenta.
+    // Con cuenta de Lunelia el servidor guarda el correo de su cuenta.
     clientEmail: saved.clientEmail ?? clientEmail,
     clientPhone: form.clientPhone.trim(),
     pax: form.pax,

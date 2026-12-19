@@ -98,9 +98,9 @@ export async function handleStripeWebhook(req: Request, res: Response): Promise<
         }
       }
     } else if (!event.account) {
-      // Eventos de la propia cuenta de Adelia: planes Sala/Local (Checkout,
+      // Eventos de la propia cuenta de Lunelia: planes Sala/Local (Checkout,
       // facturas, suscripciones y devolución del pago único). Solo actúan sobre
-      // cobros marcados como plan de Adelia.
+      // cobros marcados como plan de Lunelia.
       await handleSaasStripeEvent(event)
     }
   } catch (error) {

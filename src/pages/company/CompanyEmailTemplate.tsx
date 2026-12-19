@@ -631,7 +631,7 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
               <div className={styles.fixedNotice}>
                 <img src={ADELIA_LOGO_EMAIL_URL} alt="" width={32} height={32} />
                 <p>
-                  <strong>Siempre incluido:</strong> el logo de Adelia y «Reserva gestionada con Adelia» al
+                  <strong>Siempre incluido:</strong> el logo de Lunelia y «Reserva gestionada con Lunelia» al
                   final del correo.
                 </p>
               </div>

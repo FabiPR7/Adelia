@@ -120,7 +120,7 @@ function RestaurantDiscoveryCard({
 
         <div className={styles.footerOverlay}>
           {frame === 'champion' ? (
-            <span className={frameStyles.championRibbon} title="1.º de su ciudad el mes pasado en la Liga Adelia">
+            <span className={frameStyles.championRibbon} title="1.º de su ciudad el mes pasado en la Liga Lunelia">
               🔥 Campeón
             </span>
           ) : null}

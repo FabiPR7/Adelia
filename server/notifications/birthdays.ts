@@ -11,7 +11,7 @@ export function birthdayGreeting(displayName: unknown, year: string) {
   return {
     type: 'birthday' as const,
     title: `¡Feliz cumpleaños${name ? `, ${name}` : ''}! 🎂`,
-    body: 'Todo el equipo de Adelia te desea un gran día. ¿Lo celebras con una buena mesa?',
+    body: 'Todo el equipo de Lunelia te desea un gran día. ¿Lo celebras con una buena mesa?',
     icon: '🎂',
     actionUrl: '/app/explorar',
     actionLabel: 'Buscar sitio',

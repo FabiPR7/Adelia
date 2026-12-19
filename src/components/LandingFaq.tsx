@@ -3,7 +3,7 @@ import styles from './LandingFaq.module.css'
 
 const QUESTIONS = [
   {
-    question: '¿Reservar con Adelia cuesta algo?',
+    question: '¿Reservar con Lunelia cuesta algo?',
     answer:
       'No, reservar es gratis. Algunos restaurantes piden una fianza para confirmar la mesa: si es así, lo verás en la reserva antes de pagar nada.',
   },

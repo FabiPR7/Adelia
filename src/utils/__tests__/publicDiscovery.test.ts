@@ -56,7 +56,7 @@ describe('restaurantMatchesVenueKind', () => {
 })
 
 describe('getDiscoveryAdelinaSlotStates', () => {
-  it('fills coins from the average rating, not from accumulated Adelina points', () => {
+  it('fills coins from the average rating, not from accumulated Luni points', () => {
     const slots = getDiscoveryAdelinaSlotStates({
       reviewCount: 2,
       reviewRatingSum: 8,

@@ -29,7 +29,7 @@ function PublicLegalPage() {
       <header className={styles.header}>
         <Link to={returnTo ?? '/'} className={styles.brand}>
           <img src={ADELIA_LOGO_URL} alt="" className={styles.brandLogo} />
-          <span>Adelia</span>
+          <span>Lunelia</span>
         </Link>
         {returnTo ? (
           <Link to={returnTo} className={styles.backLink}>
@@ -72,7 +72,7 @@ function PublicLegalPage() {
 
       <footer className={styles.footer}>
         <LegalLinks from={returnTo ?? undefined} />
-        <p>© {new Date().getFullYear()} Adelia</p>
+        <p>© {new Date().getFullYear()} Lunelia</p>
       </footer>
     </div>
   )

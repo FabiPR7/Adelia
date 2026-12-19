@@ -15,7 +15,7 @@ export const SUGGESTIONS = 'suggestions'
 export const SUGGESTION_TOPICS = {
   idea: 'Idea o mejora',
   bug: 'Algo no funciona',
-  restaurant: 'Quiero un restaurante en Adelia',
+  restaurant: 'Quiero un restaurante en Lunelia',
   other: 'Otra cosa',
 } as const
 

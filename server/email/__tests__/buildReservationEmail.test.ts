@@ -32,9 +32,9 @@ describe('correo al cliente', () => {
     expect(long.subject.length).toBe(150)
   })
 
-  it('el pie usa la marca «Adelia»', () => {
+  it('el pie usa la marca «Lunelia»', () => {
     const html = buildReservationEmailHtml(email({}), { logoMode: 'remote' })
-    expect(html).toContain('Reserva gestionada con Adelia')
+    expect(html).toContain('Reserva gestionada con Lunelia')
     expect(html).not.toContain('gestionada con adeliareservas<')
   })
 

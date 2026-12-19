@@ -11,7 +11,7 @@ self.addEventListener('push', (event) => {
     data = {}
   }
   // Siempre se enseña algo: el iPhone retira el permiso si llega un aviso y no se ve.
-  event.waitUntil(self.registration.showNotification(data.title || 'Adelia', {
+  event.waitUntil(self.registration.showNotification(data.title || 'Lunelia', {
     body: data.body || 'Tienes novedades en tu panel.',
     tag: data.tag || undefined,
     icon: '/panel-icono-192.png',

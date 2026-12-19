@@ -29,7 +29,7 @@ function CompanyDemoSection() {
       <div className={styles.inner}>
         <header className={styles.intro}>
           <p className={styles.eyebrow}>Prueba el panel</p>
-          <h2 id="demo-panel-title">Así se trabaja un restaurante en Adelia</h2>
+          <h2 id="demo-panel-title">Así se trabaja un restaurante en Lunelia</h2>
           <p>
             Entra en reservas, carta, clientes, informes y Compite. Es el panel real, con un local de
             ejemplo: puedes navegar, no se guarda nada y no hay alta, edición ni borrado.

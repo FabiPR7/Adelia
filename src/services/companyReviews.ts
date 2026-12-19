@@ -223,7 +223,7 @@ function validateReviewInput(rating: number, comment: string) {
   const trimmedComment = comment.trim()
 
   if (normalizedRating < MIN_REVIEW_RATING || normalizedRating > MAX_REVIEW_RATING) {
-    throw new Error('Selecciona una puntuación entre 1 y 5 Adelinas.')
+    throw new Error('Selecciona una puntuación entre 1 y 5 Lunis.')
   }
 
   if (getReviewCommentPlainText(trimmedComment).length < 10) {

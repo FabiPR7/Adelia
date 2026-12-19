@@ -20,9 +20,9 @@ export interface DiscoveryFilters {
   venue: DiscoveryVenueKind | ''
   /** Servicios (ids de COMPANY_AMENITIES): tiene que tenerlos todos. */
   amenities: string[]
-  /** Solo los que se pueden reservar por Adelia. */
+  /** Solo los que se pueden reservar por Lunelia. */
   bookable: boolean
-  /** Solo los de 4 Adelinas o más. */
+  /** Solo los de 4 Lunis o más. */
   topRated: boolean
 }
 

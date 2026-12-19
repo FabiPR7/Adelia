@@ -65,7 +65,7 @@ import { friendlyErrorMessage } from '../utils/friendlyError'
 type AdminView = 'home' | 'reports' | 'companies' | 'plans' | 'customers' | 'game' | 'notify' | 'moderation' | 'security'
 
 const VIEW_TITLE: Record<AdminView, string> = {
-  home: 'El pulso de Adelia',
+  home: 'El pulso de Lunelia',
   reports: 'Informes',
   companies: 'Restaurantes',
   plans: 'Planes y cobro',
@@ -83,7 +83,7 @@ const VIEW_HINT: Record<AdminView, string> = {
   plans: 'Suscripciones, precios y límites de cada plan.',
   customers: 'Fichas de clientes: nivel, XP, Adelinás, objetos, reservas y bloqueos.',
   game: 'Misiones, niveles, objetos, recompensas y penalizaciones de clientes y restaurantes.',
-  notify: 'Mensajes dentro de Adelia para un cliente, un local o todos.',
+  notify: 'Mensajes dentro de Lunelia para un cliente, un local o todos.',
   moderation: 'Reportes de clientes sobre restaurantes, sugerencias y reseñas públicas.',
   security: 'Accesos bloqueados, alertas y todos los cambios hechos desde este panel.',
 }
@@ -339,7 +339,7 @@ function AdminDashboard() {
         <div className={styles.brand}>
           <img src={ADELIA_LOGO_URL} alt="" className={styles.logo} />
           <div>
-            <strong>Adelia</strong>
+            <strong>Lunelia</strong>
             <span>Administración</span>
           </div>
         </div>

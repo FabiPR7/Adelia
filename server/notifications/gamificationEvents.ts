@@ -49,7 +49,7 @@ export async function notifyGamificationChanges(
     await createCustomerNotification(userId, {
       type: 'level_up',
       title: `¡Nivel ${afterLevel}!`,
-      body: `Has subido de nivel. Sigue sumando experiencias en Adelia.`,
+      body: `Has subido de nivel. Sigue sumando experiencias en Lunelia.`,
       icon: '🚀',
       actionUrl: '/app/misiones',
       actionLabel: 'Ver progreso',

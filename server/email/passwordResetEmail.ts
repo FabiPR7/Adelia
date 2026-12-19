@@ -54,7 +54,7 @@ function buildPasswordResetHtml(options: {
           <tr>
             <td style="padding:28px;">
               <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#374151;">
-                Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en Adelia.
+                Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en Lunelia.
               </p>
               <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#374151;">
                 Pulsa el botón para elegir una contraseña nueva. El enlace caduca en 1 hora.
@@ -82,7 +82,7 @@ function buildPasswordResetText(options: { companyName: string; resetUrl: string
   return [
     `Restablecer contraseña — ${options.companyName}`,
     '',
-    'Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en Adelia.',
+    'Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en Lunelia.',
     '',
     `Abre este enlace (caduca en 1 hora): ${options.resetUrl}`,
     '',
@@ -195,7 +195,7 @@ export async function sendCustomerPasswordResetEmail(options: {
     throw new Error('Correo de destino no válido.')
   }
 
-  const accountName = options.displayName.trim() || 'tu cuenta Adelia'
+  const accountName = options.displayName.trim() || 'tu cuenta Lunelia'
   const resetUrl = buildCustomerPasswordResetUrl(options.token)
   const resend = new Resend(apiKey)
 
@@ -203,7 +203,7 @@ export async function sendCustomerPasswordResetEmail(options: {
     from: EMAIL_FROM,
     to: options.to.trim(),
     replyTo: EMAIL_REPLY_TO,
-    subject: 'Restablecer contraseña — Adelia',
+    subject: 'Restablecer contraseña — Lunelia',
     html: buildPasswordResetHtml({
       companyName: accountName,
       resetUrl,

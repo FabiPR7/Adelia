@@ -80,7 +80,7 @@ describe('suscripción mensual o anual', () => {
     expect(company().planId).toBe('free')
   })
 
-  it('un pago de otro tipo (no es un plan de Adelia) no toca nada', async () => {
+  it('un pago de otro tipo (no es un plan de Lunelia) no toca nada', async () => {
     await completed(session({ metadata: { type: 'otra_cosa', planId: 'premium', companyId: 'local' } }))
     expect(company().planId).toBe('free')
   })

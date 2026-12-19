@@ -83,7 +83,7 @@ export function verifyTotp(secret: string, code: string, nowMs = Date.now()): nu
 
 /** Enlace que lee la app del móvil al escanear el QR. */
 export function totpUri(secret: string, accountLabel: string): string {
-  const issuer = 'Adelia Admin'
+  const issuer = 'Lunelia Admin'
   return `otpauth://totp/${encodeURIComponent(`${issuer}:${accountLabel}`)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${DIGITS}&period=${STEP_SECONDS}`
 }
 

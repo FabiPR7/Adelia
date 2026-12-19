@@ -32,7 +32,7 @@ function monthName(month: string): string {
 }
 
 /**
- * Podio del mes de la Liga Adelia: el 1.º en el centro y más grande, el 2.º a
+ * Podio del mes de la Liga Lunelia: el 1.º en el centro y más grande, el 2.º a
  * la izquierda y el 3.º a la derecha. Suma los puestos en las cuatro ligas.
  */
 function MonthPodium({ city }: { city: string }) {
@@ -106,7 +106,7 @@ function MonthPodium({ city }: { city: string }) {
   return (
     <section className={styles.section} aria-labelledby="month-podium-title">
       <div className={styles.heading}>
-        <span className={styles.kicker}>Liga Adelia · {inPlay ? 'En juego' : 'Resultado final'}</span>
+        <span className={styles.kicker}>Liga Lunelia · {inPlay ? 'En juego' : 'Resultado final'}</span>
         <h2 id="month-podium-title">Los mejores de {name} en {where}</h2>
         <p>
           {inPlay

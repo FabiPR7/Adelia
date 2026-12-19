@@ -1,6 +1,6 @@
 import { getRemoteCatalog } from '../data/remoteCatalog.ts'
 
-/** Precios SaaS de Adelia. Cobro a la cuenta plataforma (no Connect).
+/** Precios SaaS de Lunelia. Cobro a la cuenta plataforma (no Connect).
  *  Nombre y precio salen de `planCatalog` en Firestore (los mismos que ve la web);
  *  los valores del código solo son el respaldo si la colección está vacía. */
 export const SAAS_CHECKOUT_META = 'adelia_saas_plan'
@@ -37,7 +37,7 @@ function planSpec(planId: SaasCheckoutPlanId, lookupKey: string): SaasCheckoutPl
   return {
     planId,
     get name() { return remoteName(planId) },
-    get productName() { return `Adelia ${remoteName(planId)}` },
+    get productName() { return `Lunelia ${remoteName(planId)}` },
     get amountCents() { return remoteAmountCents(planId) },
     lookupKey,
   }
@@ -60,7 +60,7 @@ export const SAAS_PLAN_HIGHLIGHTS: Record<SaasCheckoutPlanId, string[]> = {
     'Hasta 50 mesas y 5 mapas activos',
     'Hasta 5 cartas, digitales o en PDF',
     'Promociones de cada tipo: Oferta, tiempo limitado y asistencia',
-    'Todos los informes y mayor visibilidad en Adelia',
+    'Todos los informes y mayor visibilidad en Lunelia',
     'Compite: visibilidad, descuentos de la app y premios',
   ],
 }

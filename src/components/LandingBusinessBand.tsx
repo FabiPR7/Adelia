@@ -14,7 +14,7 @@ function LandingBusinessBand() {
         </p>
       </div>
       <Link to="/empresa" className={styles.cta}>
-        Conocer Adelia para restaurantes
+        Conocer Lunelia para restaurantes
         <ArrowRight size={18} aria-hidden="true" />
       </Link>
     </section>

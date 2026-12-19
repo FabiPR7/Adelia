@@ -145,11 +145,11 @@ export const FRAME_CHALLENGES: Partial<Record<CardFrameId, FrameChallenge>> = {
   grand_trophy: { goals: [{ label: 'Insignia «Rey del podio»', target: 1, measure: (_h, ctx) => flag(ctx.badgeIds.has('podio')) }] },
 
   // De temporada: regalo para todos los locales durante sus fechas (sin reto).
-  halloween: { season: 'halloween', goals: [], seasonGift: 'Regalo de Halloween de Adelia' },
-  christmas: { season: 'christmas', goals: [], seasonGift: 'Regalo de Navidad de Adelia' },
-  new_year: { season: 'new_year', goals: [], seasonGift: 'Regalo de Año Nuevo de Adelia' },
-  valentine: { season: 'valentine', goals: [], seasonGift: 'Regalo de San Valentín de Adelia' },
-  summer: { season: 'summer', goals: [], seasonGift: 'Regalo de verano de Adelia' },
+  halloween: { season: 'halloween', goals: [], seasonGift: 'Regalo de Halloween de Lunelia' },
+  christmas: { season: 'christmas', goals: [], seasonGift: 'Regalo de Navidad de Lunelia' },
+  new_year: { season: 'new_year', goals: [], seasonGift: 'Regalo de Año Nuevo de Lunelia' },
+  valentine: { season: 'valentine', goals: [], seasonGift: 'Regalo de San Valentín de Lunelia' },
+  summer: { season: 'summer', goals: [], seasonGift: 'Regalo de verano de Lunelia' },
 
   // De cocina: cada uno con su reto
   spicy: {

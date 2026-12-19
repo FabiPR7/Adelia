@@ -4,7 +4,7 @@ import { ADELIA_LOGO_URL } from '../../constants/brand'
 export function AdeliaMark({ className = 'h-8 w-8' }: { className?: string }) {
   return createElement('img', {
     src: ADELIA_LOGO_URL,
-    alt: 'Adelia',
+    alt: 'Lunelia',
     className,
     draggable: false,
   })

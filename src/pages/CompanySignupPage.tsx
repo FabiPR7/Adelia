@@ -46,7 +46,7 @@ const STEPS = [
   { id: 'venue', label: 'Local' },
   { id: 'style', label: 'Estilo' },
   { id: 'guide', label: 'Tour' },
-  { id: 'spotlight', label: 'En Adelia' },
+  { id: 'spotlight', label: 'En Lunelia' },
 ] as const
 
 type StepId = (typeof STEPS)[number]['id']
@@ -353,7 +353,7 @@ function CompanySignupPage() {
       <header className={styles.top}>
         <Link to="/empresa" className={styles.brand}>
           <img src={ADELIA_LOGO_URL} alt="" />
-          <span>Adelia</span>
+          <span>Lunelia</span>
         </Link>
         <p className={styles.planChip}>
           {isFreeMesa
@@ -388,7 +388,7 @@ function CompanySignupPage() {
           {step === 'account' ? (
             <motion.section key="account" className={styles.card} {...slide} transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}>
               <p className={styles.kicker}>Paso 1</p>
-              <h1>Tu acceso a Adelia</h1>
+              <h1>Tu acceso a Lunelia</h1>
               <p className={styles.lead}>Correo, teléfono y una contraseña tuya. Con esto entras al panel.</p>
               <label className={styles.field}>
                 <span>Correo</span>
@@ -423,7 +423,7 @@ function CompanySignupPage() {
                   <a href="/legal/aviso-legal" target="_blank" rel="noreferrer">aviso legal</a> y el{' '}
                   <a href="/legal/encargo" target="_blank" rel="noreferrer">contrato de encargo de tratamiento</a>.
                   He leído la <a href="/legal/privacidad" target="_blank" rel="noreferrer">política de privacidad</a>:
-                  Adelia usa mis datos para darme el servicio y facturarlo.
+                  Lunelia usa mis datos para darme el servicio y facturarlo.
                 </span>
               </label>
               {error ? <p className={styles.error}>{error}</p> : null}
@@ -587,7 +587,7 @@ function CompanySignupPage() {
 
           {step === 'spotlight' ? (
             <motion.section key="spotlight" className={styles.card} {...slide} transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}>
-              <p className={styles.kicker}>Ya estás en Adelia</p>
+              <p className={styles.kicker}>Ya estás en Lunelia</p>
               <h1>Búscate. Así te ven.</h1>
               <p className={styles.lead}>
                 Tu ficha pública ya existe. Ábrela, enséñasela al equipo y entra al panel cuando quieras.
@@ -605,7 +605,7 @@ function CompanySignupPage() {
               </article>
               {slug ? (
                 <a className={styles.publicLink} href={`/reservar/${slug}`} target="_blank" rel="noreferrer">
-                  Abrir tu página en Adelia
+                  Abrir tu página en Lunelia
                 </a>
               ) : null}
               {isFreeMesa ? (

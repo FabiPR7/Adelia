@@ -17,7 +17,7 @@ describe('buildBookingRules', () => {
     const rules = buildBookingRules(local, 0)
     expect(rules.canReserve).toBe(false)
     expect(rules.ctaLabel).toBe('Sin reservas')
-    expect(rules.note).toBe('Por ahora no acepta reservas por Adelia. Puedes ir sin reserva.')
+    expect(rules.note).toBe('Por ahora no acepta reservas por Lunelia. Puedes ir sin reserva.')
   })
 
   it('solo con reserva', () => {

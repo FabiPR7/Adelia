@@ -24,7 +24,7 @@ export interface NowRestaurant extends PublicDiscoveryRestaurant {
   closesAt: string
   /** false = el local no ha puesto su horario: no sabemos si está abierto. */
   hoursKnown: boolean
-  /** El local tiene mesas para reservar en Adelia (aunque ahora no se pueda). */
+  /** El local tiene mesas para reservar en Lunelia (aunque ahora no se pueda). */
   usesBooking: boolean
 }
 
@@ -115,8 +115,8 @@ export function nowStatus(item: NowRestaurant): { title: string; detail: string 
     detail: item.usesBooking
       ? 'Ahora mismo no se puede reservar. Puede que esté lleno.'
       : item.hoursKnown
-        ? 'Aquí no se reserva por Adelia. Puede que esté lleno.'
-        : 'Aquí no se reserva por Adelia. Llama antes: puede estar cerrado o lleno.',
+        ? 'Aquí no se reserva por Lunelia. Puede que esté lleno.'
+        : 'Aquí no se reserva por Lunelia. Llama antes: puede estar cerrado o lleno.',
   }
 }
 

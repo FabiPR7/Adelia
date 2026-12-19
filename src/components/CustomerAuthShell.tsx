@@ -32,7 +32,7 @@ const HERO_COPY: Record<
     image: promoHeroDining,
   },
   register: {
-    title: 'Únete a Adelia',
+    title: 'Únete a Lunelia',
     lead: 'Crea tu cuenta gratis y desbloquea reservas, favoritos, promos y recompensas.',
     perks: [
       { icon: '🆓', text: '100% gratis para comensales' },
@@ -70,7 +70,7 @@ function CustomerAuthShell({ variant, children }: CustomerAuthShellProps) {
         <div className={styles.heroContent}>
           <div className={styles.heroCenter}>
             <Link to="/" className={styles.heroLogoLink}>
-              <img src={ADELIA_LOGO_URL} alt="Adelia" className={styles.heroLogo} />
+              <img src={ADELIA_LOGO_URL} alt="Lunelia" className={styles.heroLogo} />
             </Link>
 
             <p className={styles.heroEyebrow}>App de comensales</p>

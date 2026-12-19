@@ -411,7 +411,7 @@ function CustomerFriendsBoard({
           onChange={(event) => setFriendQuery(event.target.value)}
           placeholder="Nombre o @usuario…"
           className={styles.friendSearchInput}
-          aria-label="Buscar personas en Adelia"
+          aria-label="Buscar personas en Lunelia"
         />
         <button type="submit" className={styles.friendSearchBtn} disabled={friendQuery.trim().length < 3}>
           Buscar
@@ -423,7 +423,7 @@ function CustomerFriendsBoard({
           : peopleError
             ? peopleError
             : peopleQuery.trim().length >= 3
-              ? `${peopleResults.length} resultado${peopleResults.length === 1 ? '' : 's'} en Adelia`
+              ? `${peopleResults.length} resultado${peopleResults.length === 1 ? '' : 's'} en Lunelia`
               : 'Escribe al menos 3 letras del nombre o su @usuario (p. ej. @ana).'}
       </p>
 
@@ -465,7 +465,7 @@ function CustomerFriendsBoard({
                       ? 'Te envió una solicitud'
                       : sent
                         ? 'Solicitud enviada'
-                        : person.username ? `@${person.username}` : 'Usuario de Adelia'}
+                        : person.username ? `@${person.username}` : 'Usuario de Lunelia'}
                   </span>
                   {requestError ? <span className={styles.peopleHitError}>{requestError}</span> : null}
                 </div>
@@ -590,7 +590,7 @@ function CustomerFriendsBoard({
             </form>
             <p className={styles.modalSearchHint}>
               {addSearchLoading
-                ? 'Buscando cuentas reales de Adelia…'
+                ? 'Buscando cuentas reales de Lunelia…'
                 : addSearchError
                   ? addSearchError
                   : addSubmittedQuery.length >= 3

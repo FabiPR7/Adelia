@@ -25,7 +25,7 @@ function PublicBookingShell({
         <div className={styles.headerSide}>
           <div className={styles.adeliaBrand}>
             <img src={ADELIA_LOGO_URL} alt="" className={styles.adeliaLogo} />
-            <span>Adelia</span>
+            <span>Lunelia</span>
           </div>
         </div>
 
@@ -63,7 +63,7 @@ function PublicBookingShell({
       <footer className={styles.footer}>
         <div className={styles.footerBrand}>
           <img src={ADELIA_LOGO_URL} alt="" className={styles.footerLogo} />
-          <span>Adelia</span>
+          <span>Lunelia</span>
         </div>
         <nav className={styles.footerLinks} aria-label="Legal">
           <Link to={`/legal/aviso-legal?from=${encodeURIComponent(legalFrom)}`}>Aviso legal</Link>
@@ -72,7 +72,7 @@ function PublicBookingShell({
           <Link to={`/legal/cookies?from=${encodeURIComponent(legalFrom)}`}>Cookies</Link>
         </nav>
         <p className={styles.footerCopy}>
-          © {new Date().getFullYear()} Adelia · Gestión de reservas para restaurantes
+          © {new Date().getFullYear()} Lunelia · Gestión de reservas para restaurantes
         </p>
       </footer>
     </div>

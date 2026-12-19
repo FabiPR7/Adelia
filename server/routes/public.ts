@@ -227,7 +227,7 @@ function mapPublicCompany(id: string, data: FirebaseFirestore.DocumentData) {
     reservationMode: parseCompanyReservationMode(data.reservationMode),
     // Sin reclamar: sin horario inventado (solo el que venga de sus datos públicos).
     schedule: data.schedule ?? (data.unclaimed === true ? null : defaultSchedule()),
-    /** Ficha creada por Adelia con datos públicos; el local aún no la gestiona. */
+    /** Ficha creada por Lunelia con datos públicos; el local aún no la gestiona. */
     unclaimed: data.unclaimed === true,
     /** Local de ejemplo para enseñar a los dueños cómo puede verse su ficha. */
     showcase: data.showcase === true,

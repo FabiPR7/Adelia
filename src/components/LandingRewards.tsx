@@ -33,7 +33,7 @@ const EXAMPLE_PROMOS = [
 ]
 
 const STEPS = [
-  { title: 'Reserva con Adelia', text: 'Elige restaurante, día y hora.' },
+  { title: 'Reserva con Lunelia', text: 'Elige restaurante, día y hora.' },
   { title: 'Ve y consume', text: 'Cada visita suma en ese restaurante.' },
   { title: 'Canjea tu premio', text: 'En el local, con el código del restaurante.' },
 ]
@@ -48,7 +48,7 @@ function LandingRewards() {
           <span> y llévate premios</span>
         </h2>
         <p className={styles.lead}>
-          Los restaurantes de Adelia premian a quien vuelve: descuentos, productos gratis y ofertas
+          Los restaurantes de Lunelia premian a quien vuelve: descuentos, productos gratis y ofertas
           que se desbloquean al consumir en su casa.
         </p>
       </header>

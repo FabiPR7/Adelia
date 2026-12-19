@@ -43,11 +43,11 @@ function LifetimeOfferHero({ onBuy, busy = false, onSeePlans }: LifetimeOfferHer
             Oferta de lanzamiento · solo hasta el 1/1/2027
           </p>
           <h2 id="lifetime-offer-title" className={styles.title}>
-            Adelia {LIFETIME_OFFER.planName} <em>para siempre</em>
+            Lunelia {LIFETIME_OFFER.planName} <em>para siempre</em>
           </h2>
           <p className={styles.lead}>
             Un único pago y no vuelves a pagar nunca más. Todo el plan {LIFETIME_OFFER.planName}, con las
-            mejoras que vayan llegando, mientras exista tu restaurante en Adelia.
+            mejoras que vayan llegando, mientras exista tu restaurante en Lunelia.
           </p>
 
           <ul className={styles.perks}>

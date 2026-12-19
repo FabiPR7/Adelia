@@ -27,7 +27,7 @@ export function ChallengeTableHero({ title, lead, venue }: ChallengeTableHeroPro
       </div>
 
       <div className={styles.copy}>
-        <p className={styles.kicker}>Adelia</p>
+        <p className={styles.kicker}>Lunelia</p>
         <h1 className={styles.title}>{title}</h1>
         {lead ? <p className={styles.lead}>{lead}</p> : null}
       </div>

@@ -276,7 +276,7 @@ export let HISTORICAL_MISSIONS: MissionDefinition[] = [
   { id: 'llama_eterna', name: 'Llama Eterna', xp: 2200, cadence: 'historical', category: 'loyalty', description: 'Completa 75 visitas con reserva', icon: '🔥', target: 75 },
   { id: 'corona_gastro', name: 'Corona Gastro', xp: 2800, cadence: 'historical', category: 'exploration', description: 'Visita 40 locales distintos', icon: '👑', target: 40 },
   { id: 'titan_hosteleria', name: 'Titán Hostelería', xp: 2500, cadence: 'historical', category: 'exploration', description: '200 comensales en tus reservas en total', icon: '🌋', target: 200 },
-  { id: 'emperador_adelia', name: 'Emperador Adelia', xp: 3000, cadence: 'historical', category: 'loyalty', description: 'Alcanza el nivel 7 de foodie', icon: '🦁', target: 7 },
+  { id: 'emperador_adelia', name: 'Emperador Lunelia', xp: 3000, cadence: 'historical', category: 'loyalty', description: 'Alcanza el nivel 7 de foodie', icon: '🦁', target: 7 },
 ]
 
 export function allMissionDefinitions(): MissionDefinition[] {

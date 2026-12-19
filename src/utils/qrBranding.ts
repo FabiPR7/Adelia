@@ -141,7 +141,7 @@ export function resolveBrandedQrOptions(
 
   return {
     logoUrl,
-    title: normalized.showTitle ? normalized.title || 'Adelia' : null,
+    title: normalized.showTitle ? normalized.title || 'Lunelia' : null,
     subtitle: normalized.showSubtitle
       ? normalized.subtitle || defaultSubtitle || null
       : null,

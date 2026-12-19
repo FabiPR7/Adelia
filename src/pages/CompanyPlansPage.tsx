@@ -79,9 +79,9 @@ function CompanyPlansPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link to="/empresa" className={styles.brand} aria-label="Adelia empresas">
+          <Link to="/empresa" className={styles.brand} aria-label="Lunelia empresas">
             <img src={ADELIA_LOGO_URL} alt="" className={styles.logo} />
-            <span>Adelia</span>
+            <span>Lunelia</span>
           </Link>
 
           <div className={styles.headerActions}>
@@ -148,7 +148,7 @@ function CompanyPlansPage() {
           <p className={styles.periodHint}>Pago anual: ahorras un {annualSave} % frente a pagar mes a mes.</p>
         ) : null}
 
-        <section className={styles.grid} aria-label="Planes Adelia">
+        <section className={styles.grid} aria-label="Planes Lunelia">
           {COMPANY_PLANS.map((plan) => {
             const paid = isPaidCompanyPlan(plan)
             const busy = busyPlanId === plan.id
@@ -301,7 +301,7 @@ function CompanyPlansPage() {
 
         <ul className={styles.trust}>
           <li>
-            <strong>Cobro a Adelia</strong>
+            <strong>Cobro a Lunelia</strong>
             Pagas con tarjeta en la página segura de Stripe y lo gestionas desde tu panel.
           </li>
           <li>
@@ -321,7 +321,7 @@ function CompanyPlansPage() {
 
       <footer className={styles.siteFooter}>
         <LegalLinks from="/empresa/planes" />
-        <p>© {new Date().getFullYear()} Adelia · Reservas para restaurantes</p>
+        <p>© {new Date().getFullYear()} Lunelia · Reservas para restaurantes</p>
       </footer>
     </div>
   )

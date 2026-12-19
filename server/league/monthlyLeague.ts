@@ -1,5 +1,5 @@
 /**
- * Liga Adelia: cada mes los restaurantes compiten en cuatro clasificaciones
+ * Liga Lunelia: cada mes los restaurantes compiten en cuatro clasificaciones
  * (por ciudad y en toda España). Se calcula a partir de los datos reales del
  * mes y se guarda un rato en memoria; los meses cerrados se guardan en
  * `leagueResults/{AAAA-MM}` para los trofeos.

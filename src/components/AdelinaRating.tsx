@@ -28,7 +28,7 @@ function AdelinaRating({
     <div
       className={`${styles.row} ${className}`.trim()}
       role={interactive ? 'radiogroup' : 'img'}
-      aria-label={`Valoración de ${Math.round(clamped)} Adelinas de reseña sobre ${max}`}
+      aria-label={`Valoración de ${Math.round(clamped)} Lunis de reseña sobre ${max}`}
     >
       {slotStates.map((state, index) => {
         const coinValue = index + 1
@@ -40,7 +40,7 @@ function AdelinaRating({
               type="button"
               className={`${styles.coinButton} ${styles.coinButtonInteractive}`}
               onClick={() => onChange(coinValue)}
-              aria-label={`${coinValue} Adelinas de reseña`}
+              aria-label={`${coinValue} Lunis de reseña`}
             >
               <AdelinaCoin
                 size={size}
@@ -82,7 +82,7 @@ export function AdelinaRatingInput({ value, onChange, disabled = false }: Adelin
 
   return (
     <div className={styles.inputWrap}>
-      <div className={styles.inputCoins} role="radiogroup" aria-label="Puntuación con Adelinas de reseña">
+      <div className={styles.inputCoins} role="radiogroup" aria-label="Puntuación con Lunis de reseña">
         {Array.from({ length: ADELINA_RATING_SLOTS }, (_, index) => {
           const coinValue = index + 1
           const state = slotStates[index]
@@ -93,7 +93,7 @@ export function AdelinaRatingInput({ value, onChange, disabled = false }: Adelin
               type="button"
               className={`${styles.coinButton} ${styles.coinButtonInteractive}`}
               disabled={disabled}
-              aria-label={`${coinValue} Adelinas de reseña`}
+              aria-label={`${coinValue} Lunis de reseña`}
               aria-pressed={normalizedValue === coinValue}
               onClick={() => onChange(coinValue)}
             >
@@ -109,7 +109,7 @@ export function AdelinaRatingInput({ value, onChange, disabled = false }: Adelin
       </div>
       <p className={styles.inputValue}>
         <strong>{normalizedValue}</strong>
-        <span> Adelinas</span>
+        <span> Lunis</span>
       </p>
     </div>
   )

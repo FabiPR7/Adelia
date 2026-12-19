@@ -74,7 +74,7 @@ async function findCustomerForPasswordReset(email: string) {
       email: (authUser.email ?? email).trim().toLowerCase(),
       displayName: typeof data.displayName === 'string' && data.displayName.trim()
         ? data.displayName.trim()
-        : 'tu cuenta Adelia',
+        : 'tu cuenta Lunelia',
     }
   } catch (error) {
     if ((error as { code?: string }).code === 'auth/user-not-found') {
@@ -956,7 +956,7 @@ router.get('/reset-password/validate', async (req: Request, res: Response) => {
       res.json({
         valid: true,
         audience: 'customer',
-        accountName: record.displayName || 'tu cuenta Adelia',
+        accountName: record.displayName || 'tu cuenta Lunelia',
       })
       return
     }

@@ -52,7 +52,7 @@ export function videoSourceTooLargeMessage(sizeBytes: number): string {
 }
 
 export function videoCompressFailedMessage(sizeBytes: number): string {
-  return `Este archivo pesa ${formatFileSize(sizeBytes)}. Adelia puede dejarlo en un clip HD de ${formatVideoDurationLimit()}, pero este navegador no ha podido comprimirlo. Prueba en Chrome en el ordenador, o expórtalo en 720p.`
+  return `Este archivo pesa ${formatFileSize(sizeBytes)}. Lunelia puede dejarlo en un clip HD de ${formatVideoDurationLimit()}, pero este navegador no ha podido comprimirlo. Prueba en Chrome en el ordenador, o expórtalo en 720p.`
 }
 
 export function fitVideoFrame(

@@ -243,7 +243,7 @@ function PublicCancelReservation() {
               ) : (
                 <p className={styles.xpPenaltyHint}>
                   Cancelar con {cancelPreview?.freeCancelHours ?? 24} h o más de antelación es gratis. Con menos, si la reserva está
-                  vinculada a una cuenta Adelia, te restará puntos de experiencia (12% la primera
+                  vinculada a una cuenta Lunelia, te restará puntos de experiencia (12% la primera
                   vez, y cada vez más).
                 </p>
               )}

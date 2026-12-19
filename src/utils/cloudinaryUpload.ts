@@ -188,7 +188,7 @@ interface UploadTarget {
 const signatureCache = new Map<string, { target: UploadTarget; expiresAt: number }>()
 
 /**
- * Pide al servidor una firma de subida (carpeta y formatos los decide Adelia).
+ * Pide al servidor una firma de subida (carpeta y formatos los decide Lunelia).
  * Si el servidor aún no tiene las claves de Cloudinary, se usa el preset sin firmar.
  */
 async function resolveUploadTarget(

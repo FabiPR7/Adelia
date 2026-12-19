@@ -1550,7 +1550,7 @@ const CompanySettings = forwardRef(function CompanySettings(
       <section className={sectionCardClass('profile', activeSection)}>
         <SectionHeader
           title="Perfil del local"
-          subtitle="Cómo te encuentran y cómo te ven los clientes en Adelia."
+          subtitle="Cómo te encuentran y cómo te ven los clientes en Lunelia."
         />
 
         <div className={styles.completeness}>
@@ -1582,7 +1582,7 @@ const CompanySettings = forwardRef(function CompanySettings(
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardHead}>
             <h3>Ubicación</h3>
-            <p>Obligatoria para salir en Adelia y en el mapa.</p>
+            <p>Obligatoria para salir en Lunelia y en el mapa.</p>
           </div>
 
           <div className={styles.settingsRow}>
@@ -1920,7 +1920,7 @@ const CompanySettings = forwardRef(function CompanySettings(
             <div className={styles.visibilityBlock}>
               <p className={styles.visibilityText}>
                 {company.deactivatedByAdmin
-                  ? 'Adelia ha desactivado tu restaurante. Escríbenos a soporte para volver a activarlo.'
+                  ? 'Lunelia ha desactivado tu restaurante. Escríbenos a soporte para volver a activarlo.'
                   : company.deactivated
                   ? 'Nadie puede encontrarte ni reservar. Tú sigues entrando al panel.'
                   : 'Te encuentran y reservan. Si lo desactivas, desapareces y se paran las reservas.'}
@@ -2909,7 +2909,7 @@ const CompanySettings = forwardRef(function CompanySettings(
         isOpen={deactivateDialogOpen}
         variant="danger"
         title="Desactivar restaurante"
-        message="Dejarás de salir en Adelia y nadie podrá reservar. Las reservas ya hechas siguen en pie: cancélalas en «Reservas» si no vas a abrir. Puedes reactivarlo cuando quieras."
+        message="Dejarás de salir en Lunelia y nadie podrá reservar. Las reservas ya hechas siguen en pie: cancélalas en «Reservas» si no vas a abrir. Puedes reactivarlo cuando quieras."
         confirmLabel={visibilitySaving ? 'Desactivando…' : 'Desactivar'}
         cancelLabel="Seguir activo"
         isLoading={visibilitySaving}

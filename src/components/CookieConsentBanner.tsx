@@ -134,17 +134,17 @@ function CookieConsentBanner() {
     >
       <div ref={cardRef} className={styles.card}>
         <p className={styles.eyebrow}>Cookies</p>
-        <h2 id="cookie-consent-title">Tu privacidad en Adelia</h2>
+        <h2 id="cookie-consent-title">Tu privacidad en Lunelia</h2>
         <p id="cookie-consent-text" className={styles.lead}>
           Usamos cookies necesarias para que la web funcione (sesión y seguridad). Si aceptas, también
-          medimos el uso con Google Analytics y con estadísticas propias para mejorar Adelia y dar
+          medimos el uso con Google Analytics y con estadísticas propias para mejorar Lunelia y dar
           informes agregados a los restaurantes. No hay publicidad de terceros.{' '}
           <Link to="/legal/cookies">Política de cookies</Link>
           {' · '}
           <Link to="/legal/privacidad">Privacidad</Link>
         </p>
         {blocking ? (
-          <p className={styles.required}>Elige una opción para seguir usando Adelia.</p>
+          <p className={styles.required}>Elige una opción para seguir usando Lunelia.</p>
         ) : null}
 
         {configure ? (

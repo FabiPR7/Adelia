@@ -167,7 +167,7 @@ router.post('/requests/:targetUid', async (req: Request, res: Response) => {
     await createCustomerNotification(toUid, {
       type: 'friend_request_received',
       title: 'Nueva solicitud de amistad',
-      body: `${fromName} quiere ser tu amigo en Adelia.`,
+      body: `${fromName} quiere ser tu amigo en Lunelia.`,
       icon: '👋',
       actionUrl: '/app/misiones?ver=solicitudes',
       actionLabel: 'Ver solicitudes',

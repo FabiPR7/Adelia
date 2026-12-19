@@ -124,7 +124,7 @@ export default function BookingRestaurantLanding({
   const mainPhotoIndex = company.mainPhotoIndex ?? 0
   // Lo decide el servidor (por ejemplo, sin mesas no se puede reservar).
   const acceptsReservations = booking.canReserve
-  // Ficha creada por Adelia con datos públicos: sin reservas, promos ni reseñas.
+  // Ficha creada por Lunelia con datos públicos: sin reservas, promos ni reseñas.
   const unclaimed = company.unclaimed === true
   const claimHref = `/empresa/alta?local=${encodeURIComponent(company.name)}`
   // Local de ejemplo: completo, pero sin reseñas ni avisos de problemas (no es real).
@@ -336,7 +336,7 @@ export default function BookingRestaurantLanding({
         <div className={styles.actionsWrap}>
           <div className={styles.claimCard}>
             <div>
-              <strong>Este local aún no gestiona su ficha en Adelia</strong>
+              <strong>Este local aún no gestiona su ficha en Lunelia</strong>
               <span>Datos públicos de © OpenStreetMap y foto ilustrativa. Todavía no se puede reservar ni hay promociones.</span>
             </div>
             <Link to={claimHref} className={styles.claimButton}>¿Es tu local? Reclámalo gratis</Link>
@@ -344,7 +344,7 @@ export default function BookingRestaurantLanding({
               className={styles.claimRemove}
               href={`mailto:${LEGAL_CONTACT_EMAIL}?subject=${encodeURIComponent(`Quitar la ficha de ${company.name}`)}`}
             >
-              ¿Prefieres que no salga en Adelia? Pide que la quitemos
+              ¿Prefieres que no salga en Lunelia? Pide que la quitemos
             </a>
           </div>
         </div>
@@ -381,7 +381,7 @@ export default function BookingRestaurantLanding({
         <div className={styles.showcaseWrap}>
           <div className={styles.claimCard}>
             <div>
-              <strong>Local de ejemplo · así puede verse tu ficha en Adelia</strong>
+              <strong>Local de ejemplo · así puede verse tu ficha en Lunelia</strong>
               <span>Carta con fotos, promociones, tema propio y reservas. Este local y sus promos no son reales.</span>
             </div>
             <Link to="/empresa/alta" className={styles.claimButton}>Crear la mía gratis</Link>
@@ -629,8 +629,8 @@ export default function BookingRestaurantLanding({
 
       {noReservationsOpen ? (
         <div className={styles.noReservationsToast} role="alert">
-          <strong>Sin reservas en Adelia</strong>
-          <span>Este local no cuenta con gestión de reservas en Adelia. Puedes ver su carta y sus promos, o ir directamente.</span>
+          <strong>Sin reservas en Lunelia</strong>
+          <span>Este local no cuenta con gestión de reservas en Lunelia. Puedes ver su carta y sus promos, o ir directamente.</span>
           <button type="button" onClick={() => setNoReservationsOpen(false)} aria-label="Cerrar aviso">
             ×
           </button>

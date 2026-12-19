@@ -15,7 +15,7 @@ export interface DepositRule {
 }
 
 export interface BookingRules {
-  /** Se puede reservar por Adelia ahora mismo (admite reservas y tiene mesas). */
+  /** Se puede reservar por Lunelia ahora mismo (admite reservas y tiene mesas). */
   canReserve: boolean
   /** El local solo atiende con reserva. */
   reservationRequired: boolean
@@ -70,9 +70,9 @@ export function buildBookingRules(data: CompanyData, bookableTableCount: number)
   const canReserve = accepts && hasTables
 
   let note: string
-  if (data.unclaimed === true) note = 'Este local aún no gestiona su ficha en Adelia.'
-  else if (data.showcase === true) note = 'Es un local de ejemplo: así puede verse tu ficha en Adelia.'
-  else if (accepts && !hasTables) note = 'Por ahora no acepta reservas por Adelia. Puedes ir sin reserva.'
+  if (data.unclaimed === true) note = 'Este local aún no gestiona su ficha en Lunelia.'
+  else if (data.showcase === true) note = 'Es un local de ejemplo: así puede verse tu ficha en Lunelia.'
+  else if (accepts && !hasTables) note = 'Por ahora no acepta reservas por Lunelia. Puedes ir sin reserva.'
   else if (mode === 'required') note = 'Este local trabaja solo con reserva.'
   else if (accepts) note = 'Reserva opcional: también puedes venir sin mesa.'
   else note = 'No se aceptan reservas. Solo mesa libre.'

@@ -133,7 +133,7 @@ export const EXTRA_INVENTORY_ITEMS: InventoryItemDefinition[] = [
     kind: 'review_boost',
     name: 'Nota del crítico',
     shortName: 'Reseña extra',
-    description: 'Tu próxima reseña da +40 XP y +5 Adelinas extra. Se gasta sola al publicar.',
+    description: 'Tu próxima reseña da +40 XP y +5 Lunis extra. Se gasta sola al publicar.',
     howToUse: 'Pulsa Ir a reseñar. Al publicar la próxima reseña se gasta sola.',
     rarity: 'silver',
     emblem: 'note',

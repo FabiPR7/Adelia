@@ -473,7 +473,7 @@ function CompanyReservations({ companyId, createSignal = 0, focus = null }: Comp
       {error && <div className={styles.error} role="alert">{error}</div>}
       {!acceptsReservations ? (
         <div className={styles.modeNotice}>
-          Este local está en modo sin reservas. No se pueden crear reservas nuevas desde Adelia.
+          Este local está en modo sin reservas. No se pueden crear reservas nuevas desde Lunelia.
           Puedes cambiarlo en Mi restaurante → Reservas y horario.
         </div>
       ) : isPastDay ? (

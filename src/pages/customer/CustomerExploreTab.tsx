@@ -249,7 +249,7 @@ function CustomerExploreTab() {
   }, [restaurants, feedOrigin])
 
   // Primero lo de tu zona (tu ubicación, tu casa o tu ciudad del perfil); si no
-  // hay nada cerca, el orden del servidor: los mejores de Adelia.
+  // hay nada cerca, el orden del servidor: los mejores de Lunelia.
   const homeCityName = profileTownName(profile)
   // Patrocinados arriba, en un orden que rota (y alguno sin patrocinar entre ellos):
   // antes, al ordenar por cercanía, los patrocinados de tu zona no salían primero.
@@ -281,10 +281,10 @@ function CustomerExploreTab() {
 
   // Todo sale (también las fichas «sin reclamar»), pero nada se carga de golpe: las
   // fotos de los carruseles al acercarse, la lista de 8 en 8 al bajar, y en el mapa las
-  // fichas sin reclamar son puntitos sin foto. Visitas y colección: solo locales de Adelia.
+  // fichas sin reclamar son puntitos sin foto. Visitas y colección: solo locales de Lunelia.
   const featuredList = useMemo(() => local.list.filter((restaurant) => !restaurant.unclaimed), [local.list])
   const featuredAll = useMemo(() => restaurants.filter((restaurant) => !restaurant.unclaimed), [restaurants])
-  // Uno y uno a cada carrusel: los dos empiezan por los locales de Adelia.
+  // Uno y uno a cada carrusel: los dos empiezan por los locales de Lunelia.
   const { primary, secondary } = useMemo(() => ({
     primary: local.list.filter((_, index) => index % 2 === 0),
     secondary: local.list.filter((_, index) => index % 2 === 1),

@@ -36,7 +36,7 @@ function EatNowPage() {
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    document.title = 'Comer ahora · Adelia'
+    document.title = 'Comer ahora · Lunelia'
   }, [])
 
   // Con prisa no se espera al GPS: si tarda más de 5 s se busca cerca de su casa (o en

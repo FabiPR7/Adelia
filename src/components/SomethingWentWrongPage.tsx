@@ -26,7 +26,7 @@ export default function SomethingWentWrongPage({
     <main className={styles.page} role="alert" aria-live="assertive">
       <div className={styles.glow} aria-hidden="true" />
       <div className={styles.content}>
-        <p className={styles.brand}>Adelia</p>
+        <p className={styles.brand}>Lunelia</p>
         <h1 className={styles.title}>Algo salió mal</h1>
         <p className={styles.message}>
           Ha ocurrido un problema inesperado. No es culpa tuya: prueba de nuevo

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { injectHead } from '../seo.ts'
 
-const template = '<html><head><title>Adelia</title><meta name="description" content="x"><meta property="og:title" content="x"><meta property="og:description" content="x"><meta property="og:image" content="x"></head><body><script src="/app.js"></script></body></html>'
+const template = '<html><head><title>Lunelia</title><meta name="description" content="x"><meta property="og:title" content="x"><meta property="og:description" content="x"><meta property="og:image" content="x"></head><body><script src="/app.js"></script></body></html>'
 
 describe('injectHead', () => {
   it('no copia trozos de la página si el texto del local lleva $ especiales', () => {

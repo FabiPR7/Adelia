@@ -13,7 +13,7 @@ function friendsLine(item: FriendVisitedRestaurant): string {
   return `${first} y ${others} amigos más han estado`
 }
 
-/** «Tus amigos han ido»: locales donde han estado tus amigos de Adelia. */
+/** «Tus amigos han ido»: locales donde han estado tus amigos de Lunelia. */
 function FriendsVisitedRow() {
   const [items, setItems] = useState<FriendVisitedRestaurant[] | null>(null)
 

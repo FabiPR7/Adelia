@@ -2,7 +2,7 @@ import type { Request, Response } from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // El receptor de avisos de Stripe: firma, avisos repetidos, cuenta de cobro de
-// fianzas del local y planes de Adelia.
+// fianzas del local y planes de Lunelia.
 
 const { claimed, deleted, secrets, construct, sync, snapshot, saas } = vi.hoisted(() => ({
   claimed: new Set<string>(),
@@ -150,8 +150,8 @@ describe('cuenta de cobro del local', () => {
   })
 })
 
-describe('planes de Adelia', () => {
-  it('los avisos de la cuenta de Adelia van a los planes', async () => {
+describe('planes de Lunelia', () => {
+  it('los avisos de la cuenta de Lunelia van a los planes', async () => {
     event({ type: 'checkout.session.completed' })
     await post()
     expect(saas).toHaveBeenCalledTimes(1)

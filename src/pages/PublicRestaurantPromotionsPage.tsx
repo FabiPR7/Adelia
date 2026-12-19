@@ -38,7 +38,7 @@ function PublicRestaurantPromotionsPage() {
 
         if (!cancelled) {
           setCompanyName(booking.company.name)
-          document.title = `Promociones de ${booking.company.name} · Adelia`
+          document.title = `Promociones de ${booking.company.name} · Lunelia`
           setPromotions(
             (import.meta.env.DEV ? mergeDemoPromotions(promoData) : promoData)
               .filter((promotion) => promotion.companySlug === slug),

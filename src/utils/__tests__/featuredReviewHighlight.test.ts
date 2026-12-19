@@ -7,7 +7,7 @@ import {
 } from '../featuredReviewHighlight'
 
 describe('featuredReviewHighlight', () => {
-  it('picks the review with the most Adelina points, preferring one with text', () => {
+  it('picks the review with the most Luni points, preferring one with text', () => {
     const picked = pickHighestRatedReview(
       [
         { rating: 4, comment: 'Bueno' },
@@ -35,7 +35,7 @@ describe('featuredReviewHighlight', () => {
     expect(reviewAdelinaScore({ rating: 5, hasPhoto: false })).toBe(5)
   })
 
-  it('picks any of the top-scoring reviews when several share the max Adelinas', () => {
+  it('picks any of the top-scoring reviews when several share the max Lunis', () => {
     const pool = [
       { rating: 4, comment: 'Uno' },
       { rating: 4, comment: 'Dos' },

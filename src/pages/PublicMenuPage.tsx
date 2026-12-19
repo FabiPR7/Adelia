@@ -20,7 +20,7 @@ function PublicMenuPage() {
   // Título con el nombre del local (el genérico de RouteTitle no lo sabe).
   useEffect(() => {
     if (company?.name) {
-      document.title = `Carta de ${company.name} · Adelia`
+      document.title = `Carta de ${company.name} · Lunelia`
     }
   }, [company?.name, company?.municipality])
   const [boards, setBoards] = useState<MenuBoard[]>([])
@@ -135,7 +135,7 @@ function PublicMenuPage() {
           </ul>
         )}
 
-        {/* Sin reservas por Adelia (sin mesas o el local no las acepta): no se ofrece. */}
+        {/* Sin reservas por Lunelia (sin mesas o el local no las acepta): no se ofrece. */}
         {bookingRules.canReserve ? (
           <section className={styles.reserveCard} aria-label="Reservar mesa">
             <div>

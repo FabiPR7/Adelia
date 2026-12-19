@@ -7,10 +7,10 @@ import { buildRestaurantHead, injectHead, type SeoRestaurant } from '../seo.ts'
 
 const TEMPLATE = `<html><head>
     <meta name="description" content="genérica" />
-    <meta property="og:title" content="Adelia" />
+    <meta property="og:title" content="Lunelia" />
     <meta property="og:description" content="genérica" />
     <meta property="og:image" content="https://adeliareservas.com/adelia-logo.png" />
-    <title>Adelia</title>
+    <title>Lunelia</title>
   </head><body><div id="root"></div></body></html>`
 
 const restaurant: SeoRestaurant = {
@@ -33,7 +33,7 @@ const restaurant: SeoRestaurant = {
 describe('cabecera SEO de una ficha', () => {
   it('pone nombre, ciudad, canónica y datos estructurados', () => {
     const html = injectHead(TEMPLATE, buildRestaurantHead(restaurant, 'ficha'))
-    expect(html).toContain('<title>Bar La Estación en Logroño · Reserva mesa · Adelia</title>')
+    expect(html).toContain('<title>Bar La Estación en Logroño · Reserva mesa · Lunelia</title>')
     expect(html).toContain('<link rel="canonical" href="https://adeliareservas.com/reservar/bar-la-estacion" />')
     expect(html).toContain('"@type":"Restaurant"')
     expect(html).toContain('"ratingValue":4.5')
@@ -44,7 +44,7 @@ describe('cabecera SEO de una ficha', () => {
   it('la carta tiene su propia canónica y título', () => {
     const html = injectHead(TEMPLATE, buildRestaurantHead(restaurant, 'carta'))
     expect(html).toContain('/reservar/bar-la-estacion/carta"')
-    expect(html).toContain('<title>Carta de Bar La Estación (Logroño) · Adelia</title>')
+    expect(html).toContain('<title>Carta de Bar La Estación (Logroño) · Lunelia</title>')
   })
 
   it('sin opiniones no inventa valoración', () => {

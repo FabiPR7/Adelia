@@ -39,13 +39,13 @@ function ForgotPasswordPage() {
             <div className={styles.logoWrapper}>
               <img
                 src={ADELIA_LOGO_URL}
-                alt="Adelia — Akita Inu"
+                alt="Lunelia — Akita Inu"
                 className={styles.logo}
               />
             </div>
             <h1 className={styles.title}>Recuperar contraseña</h1>
             <p className={styles.subtitle}>
-              Indica el nombre de tu empresa y el correo registrado en Adelia. Si coinciden,
+              Indica el nombre de tu empresa y el correo registrado en Lunelia. Si coinciden,
               te enviaremos un enlace para elegir una contraseña nueva.
             </p>
           </header>

@@ -2,7 +2,7 @@
  * Tarjetitas con QR (cupones de promoción y tarjetas de la carta) que cada local
  * personaliza: diseño, colores, adornos (las piezas de IA de los temas), textos
  * y cuántas caben en el A4. Todas iguales en la hoja, para recortar y repartir.
- * En una esquina siempre va el logo de Adelia.
+ * En una esquina siempre va el logo de Lunelia.
  */
 import { PROFILE_THEMES } from '../data/profileThemes'
 import {
@@ -224,12 +224,12 @@ function drawQrBox(ctx: CanvasRenderingContext2D, qr: HTMLImageElement, cx: numb
   return size + pad * 2
 }
 
-/** Logo y «Adelia» pequeños en la esquina de abajo a la derecha. */
+/** Logo y «Lunelia» pequeños en la esquina de abajo a la derecha. */
 function drawAdeliaCorner(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, right: number, bottom: number, s: number, color: string) {
   const fontPx = 30 * s
   const logoSize = fontPx * 1.2
   ctx.font = serif(fontPx)
-  const textW = ctx.measureText('Adelia').width
+  const textW = ctx.measureText('Lunelia').width
   const gap = 8 * s
   const left = right - textW - gap - logoSize
   ctx.save()
@@ -242,7 +242,7 @@ function drawAdeliaCorner(ctx: CanvasRenderingContext2D, logo: HTMLImageElement,
   ctx.restore()
   ctx.fillStyle = color
   ctx.textAlign = 'left'
-  ctx.fillText('Adelia', left + logoSize + gap, bottom - logoSize * 0.22)
+  ctx.fillText('Lunelia', left + logoSize + gap, bottom - logoSize * 0.22)
 }
 
 /** Cuántas líneas ocupa un texto con la letra ya puesta en ctx (máximo maxLines). */

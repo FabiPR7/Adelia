@@ -105,7 +105,7 @@ async function countRange(collection: string, start: Date, end: Date, role?: str
   }
 }
 
-/** Altas de restaurantes del día, sin las fichas sin reclamar (las mete Adelia). */
+/** Altas de restaurantes del día, sin las fichas sin reclamar (las mete Lunelia). */
 async function countNewCompanies(start: Date, end: Date): Promise<number> {
   const snap = await adminDb
     .collection('companies')

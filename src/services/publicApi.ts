@@ -104,7 +104,7 @@ export interface PublicBookingCompany {
   timeSlotMinutes: number
   reservationMode: import('../data/companyReservationMode').CompanyReservationMode
   schedule: CompanySchedule
-  /** Ficha creada por Adelia con datos públicos: el local aún no la gestiona. */
+  /** Ficha creada por Lunelia con datos públicos: el local aún no la gestiona. */
   unclaimed?: boolean
   /** Local de ejemplo para enseñar a los dueños cómo puede verse su ficha. */
   showcase?: boolean
@@ -437,7 +437,7 @@ export async function cancelPublicReservation(
   }
 }
 
-/** Reseñas de la ficha por páginas de 10 (con filtro de Adelinas opcional). */
+/** Reseñas de la ficha por páginas de 10 (con filtro de Lunis opcional). */
 export async function fetchPublicReviewsPage(
   slug: string,
   options: { before?: string | null; rating?: number | null; limit?: number } = {},

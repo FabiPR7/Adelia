@@ -57,7 +57,7 @@
 }
 
 @media (max-width: 420px) {
-  /* En móvil los botones encogen para que quepa el nombre «Adelia». */
+  /* En móvil los botones encogen para que quepa el nombre «Lunelia». */
   .headerActions {
     gap: 0.3rem;
   }

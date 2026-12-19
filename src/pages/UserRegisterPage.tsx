@@ -286,7 +286,7 @@ function UserRegisterPage() {
               Tengo 14 años o más y acepto el{' '}
               <Link to="/legal/aviso-legal?from=/cuenta/registro">aviso legal</Link> y los{' '}
               <Link to="/legal/terminos?from=/cuenta/registro">términos de uso</Link>. He leído la{' '}
-              <Link to="/legal/privacidad?from=/cuenta/registro">política de privacidad</Link>: Adelia
+              <Link to="/legal/privacidad?from=/cuenta/registro">política de privacidad</Link>: Lunelia
               usa tus datos para gestionar tu cuenta y tus reservas, tu nombre es visible en reseñas
               y ranking, no los vendemos y puedes ejercer tus derechos en cualquier momento.
             </span>

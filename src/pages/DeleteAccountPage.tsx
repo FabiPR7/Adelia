@@ -8,7 +8,7 @@ import styles from './PublicLegalPage.module.css'
  * Página pública para pedir que se borre una cuenta sin tener la app (lo piden Google
  * Play y la App Store). Explica qué se borra, qué se guarda y cuánto tiempo.
  */
-const MAILTO = `mailto:${LEGAL_CONTACT_EMAIL}?subject=${encodeURIComponent('Eliminar mi cuenta de Adelia')}&body=${encodeURIComponent('Hola, quiero eliminar mi cuenta de Adelia asociada a este correo.')}`
+const MAILTO = `mailto:${LEGAL_CONTACT_EMAIL}?subject=${encodeURIComponent('Eliminar mi cuenta de Lunelia')}&body=${encodeURIComponent('Hola, quiero eliminar mi cuenta de Lunelia asociada a este correo.')}`
 
 function DeleteAccountPage() {
   return (
@@ -16,15 +16,15 @@ function DeleteAccountPage() {
       <header className={styles.header}>
         <Link to="/" className={styles.brand}>
           <img src={ADELIA_LOGO_URL} alt="" className={styles.brandLogo} />
-          <span>Adelia</span>
+          <span>Lunelia</span>
         </Link>
       </header>
 
       <main className={styles.main}>
         <article className={styles.card}>
-          <h1>Eliminar tu cuenta de Adelia</h1>
+          <h1>Eliminar tu cuenta de Lunelia</h1>
           <p className={styles.summary}>
-            Puedes borrar tu cuenta de Adelia (web y app) y sus datos cuando quieras. Es gratis.
+            Puedes borrar tu cuenta de Lunelia (web y app) y sus datos cuando quieras. Es gratis.
           </p>
 
           <section className={styles.section}>
@@ -45,14 +45,14 @@ function DeleteAccountPage() {
             <a className={styles.prefsButton} href={MAILTO}>
               Pedir que borren mi cuenta
             </a>
-            <p>O escribe a {LEGAL_CONTACT_EMAIL} con el asunto «Eliminar mi cuenta de Adelia».</p>
+            <p>O escribe a {LEGAL_CONTACT_EMAIL} con el asunto «Eliminar mi cuenta de Lunelia».</p>
           </section>
 
           <section className={styles.section}>
             <h2>Qué se borra</h2>
             <p>
               Tu perfil (nombre, correo, teléfono, foto, cumpleaños y preferencias), tu progreso de Compite
-              (experiencia, misiones, Adelinas e inventario), tus amigos, retos e invitaciones, tus favoritos, tus
+              (experiencia, misiones, Lunis e inventario), tus amigos, retos e invitaciones, tus favoritos, tus
               avisos y tu ficha de cliente en los restaurantes. De tus reseñas se borran tu nombre, el texto, las fotos
               y los vídeos: solo queda la nota, sin saber de quién es.
             </p>
@@ -83,7 +83,7 @@ function DeleteAccountPage() {
 
       <footer className={styles.footer}>
         <LegalLinks />
-        <p>© {new Date().getFullYear()} Adelia</p>
+        <p>© {new Date().getFullYear()} Lunelia</p>
       </footer>
     </div>
   )

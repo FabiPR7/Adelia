@@ -151,7 +151,7 @@ export default function CustomerReviewModal({
     }
 
     if (rating < MIN_REVIEW_RATING || rating > MAX_REVIEW_RATING) {
-      setError('Selecciona una puntuación entre 1 y 5 Adelinas.')
+      setError('Selecciona una puntuación entre 1 y 5 Lunis.')
       return
     }
 
@@ -208,7 +208,7 @@ export default function CustomerReviewModal({
             <div className={styles.existingReview}>
               <div className={styles.existingRating}>
                 <AdelinaRating value={existingReview.rating} size="sm" showValue />
-                <span className={styles.existingRatingLabel}>Adelinas de reseña</span>
+                <span className={styles.existingRatingLabel}>Lunis de reseña</span>
               </div>
 
               <ReviewCommentBody
@@ -290,12 +290,12 @@ export default function CustomerReviewModal({
             </p>
             {reviewBoostPending && mode === 'create' ? (
               <p className={styles.boostHint}>
-                Tienes una Nota del crítico: al publicar se gasta y esta reseña suma +{REVIEW_BOOST_XP} XP y +{REVIEW_BOOST_ADELINAS} Adelinas extra.
+                Tienes una Nota del crítico: al publicar se gasta y esta reseña suma +{REVIEW_BOOST_XP} XP y +{REVIEW_BOOST_ADELINAS} Lunis extra.
               </p>
             ) : null}
 
             <div className={styles.field}>
-              Adelinas de reseña
+              Lunis de reseña
               <AdelinaRatingInput value={rating} onChange={setRating} disabled={submitting} />
             </div>
 

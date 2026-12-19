@@ -65,7 +65,7 @@ function ChangePasswordPage() {
             <div className={styles.logoWrapper}>
               <img
                 src={ADELIA_LOGO_URL}
-                alt="Adelia — Akita Inu"
+                alt="Lunelia — Akita Inu"
                 className={styles.logo}
               />
             </div>

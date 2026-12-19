@@ -51,7 +51,7 @@ export default function AdminFrameGift({ companyId }: { companyId: string }) {
           <input
             value={note}
             maxLength={120}
-            placeholder="Por ser de los primeros en Adelia"
+            placeholder="Por ser de los primeros en Lunelia"
             onChange={(event) => setNote(event.target.value)}
           />
         </label>

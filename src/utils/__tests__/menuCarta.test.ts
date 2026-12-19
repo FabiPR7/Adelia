@@ -14,7 +14,7 @@ function row(changes: Partial<MenuExcelRow>): MenuExcelRow {
 }
 
 describe('Carta', () => {
-  it('fotos, fondo y PDF: solo archivos subidos a Adelia', () => {
+  it('fotos, fondo y PDF: solo archivos subidos a Lunelia', () => {
     expect(ownMediaUrl('https://evil.example/pixel.png')).toBe('')
     expect(ownMediaUrl('http://res.cloudinary.com/x/a.png')).toBe('')
     expect(ownMediaUrl('https://res.cloudinary.com/x/image/upload/a.png')).toBe('https://res.cloudinary.com/x/image/upload/a.png')

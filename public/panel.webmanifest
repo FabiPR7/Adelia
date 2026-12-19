@@ -1,7 +1,7 @@
 {
   "id": "/panel",
-  "name": "Adelia para locales",
-  "short_name": "Adelia locales",
+  "name": "Lunelia para locales",
+  "short_name": "Lunelia locales",
   "description": "Las reservas, los clientes y las promociones de tu local.",
   "start_url": "/panel",
   "scope": "/",

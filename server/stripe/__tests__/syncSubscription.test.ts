@@ -116,7 +116,7 @@ describe('suscripción del local', () => {
     expect(company()).toMatchObject({ planId: 'premium', planBilling: 'annual' })
   })
 
-  it('una suscripción que no es de Adelia no toca nada', async () => {
+  it('una suscripción que no es de Lunelia no toca nada', async () => {
     await syncCompanyFromStripeSubscription(sub({ status: 'canceled', metadata: { type: 'otra', companyId: 'local' } }))
     expect(company().planId).toBe('premium')
   })

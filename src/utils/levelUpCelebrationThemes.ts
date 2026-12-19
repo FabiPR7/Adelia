@@ -78,7 +78,7 @@ const LEVEL_UP_THEMES: Record<number, Omit<LevelUpCelebrationTheme, 'accent' | '
     foil: true,
     rays: false,
     impact: 'heavy',
-    flavorReward: 'Tarjeta VIP con destellos de Adelinas',
+    flavorReward: 'Tarjeta VIP con destellos de Lunis',
     badgeLabel: 'Leyenda viva',
   },
   7: {

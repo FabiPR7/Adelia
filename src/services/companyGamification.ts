@@ -214,7 +214,7 @@ export async function fetchCompanyRanking(): Promise<{
   return companyApi('/gamification/ranking')
 }
 
-/* ── Liga Adelia (clasificaciones del mes) ───────────────────────────── */
+/* ── Liga Lunelia (clasificaciones del mes) ───────────────────────────── */
 
 export type LeagueId = 'reservations' | 'promotions' | 'rating' | 'rising'
 
@@ -384,7 +384,7 @@ const goal = (label: string, value: number, target: number, stars = false): Fram
 const DEMO_FRAMES: FrameStatusView[] = [
   demoFrame('wood', 'owned', [], { source: 'gift', note: 'Regalo de bienvenida a Compite', giftOnly: true }),
   demoFrame('crown', 'owned', [goal('Nivel', 5, 5)]),
-  demoFrame('elegant', 'claimable', [], { source: 'gift', note: 'Por ser de los primeros restaurantes de Adelia' }),
+  demoFrame('elegant', 'claimable', [], { source: 'gift', note: 'Por ser de los primeros restaurantes de Lunelia' }),
   demoFrame('ribbon', 'locked', [goal('Nivel', 6, 7)]),
   demoFrame('chef', 'owned', [goal('Insignia «Impecable»', 1, 1)]),
   demoFrame('vineyard', 'owned', [goal('Insignia «Favorito»', 1, 1)]),
@@ -396,7 +396,7 @@ const DEMO_FRAMES: FrameStatusView[] = [
   demoFrame('place_3', 'locked', [goal('Queda 3.º en tu ciudad', 0, 1)]),
   demoFrame('wreath', 'owned', [goal('Sube al podio de tu ciudad', 1, 1)]),
   demoFrame('grand_trophy', 'locked', [goal('Insignia «Rey del podio»', 0, 1)]),
-  demoFrame('halloween', 'owned', [], { season: 'halloween', inSeason: false, source: 'gift', note: 'Regalo de Halloween de Adelia' }),
+  demoFrame('halloween', 'owned', [], { season: 'halloween', inSeason: false, source: 'gift', note: 'Regalo de Halloween de Lunelia' }),
   demoFrame('christmas', 'locked', [], { season: 'christmas', inSeason: false }),
   demoFrame('new_year', 'locked', [], { season: 'new_year', inSeason: false }),
   demoFrame('valentine', 'locked', [], { season: 'valentine', inSeason: false }),

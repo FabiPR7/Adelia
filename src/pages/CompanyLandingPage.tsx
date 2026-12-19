@@ -142,9 +142,9 @@ function CompanyLandingPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link to="/empresa" className={styles.brand} aria-label="Adelia empresas">
+          <Link to="/empresa" className={styles.brand} aria-label="Lunelia empresas">
             <img src={ADELIA_LOGO_URL} alt="" className={styles.logo} />
-            <span>Adelia</span>
+            <span>Lunelia</span>
           </Link>
 
           <div className={styles.headerAside}>
@@ -153,7 +153,7 @@ function CompanyLandingPage() {
                 Iniciar sesión
               </Link>
               <Link to="/empresa/planes" className={styles.headerPrimary}>
-                Quiero Adelia
+                Quiero Lunelia
               </Link>
             </div>
             <Link to="/" className={styles.headerUserLink}>
@@ -178,7 +178,7 @@ function CompanyLandingPage() {
               <span> Haz que te encuentren.</span>
             </h1>
             <p className={styles.heroLead}>
-              Adelia pone tu restaurante donde la gente ya busca dónde comer — y te da un CRM
+              Lunelia pone tu restaurante donde la gente ya busca dónde comer — y te da un CRM
               para gestionar reservas, promos y comensales sin volverte loco.
             </p>
             <div className={styles.heroActions}>
@@ -215,7 +215,7 @@ function CompanyLandingPage() {
               <span> ¿Qué estás esperando?</span>
             </h2>
             <p>
-              No hace falta ser una cadena. Con Adelia puedes llenar mesas, fidelizar y
+              No hace falta ser una cadena. Con Lunelia puedes llenar mesas, fidelizar y
               destacar — desde el primer día.
             </p>
           </div>
@@ -241,7 +241,7 @@ function CompanyLandingPage() {
             <p className={styles.eyebrow}>Visibilidad + gestión</p>
             <h2>Te ven. Reservan. Vuelven.</h2>
             <p>
-              Los comensales descubren restaurantes en Adelia. Tú controlas cómo te ven:
+              Los comensales descubren restaurantes en Lunelia. Tú controlas cómo te ven:
               fotos, promos, ubicación en mapa y enlace propio para redes y cartelería.
             </p>
             <ul className={styles.growthList}>
@@ -250,7 +250,7 @@ function CompanyLandingPage() {
               <li>Ranking y retos que traen clientes con ganas de volver</li>
             </ul>
             <Link to="/empresa/planes" className={styles.inlineCta}>
-              Quiero aparecer en Adelia →
+              Quiero aparecer en Lunelia →
             </Link>
           </div>
           <div className={styles.growthVisual}>
@@ -316,7 +316,7 @@ function CompanyLandingPage() {
             <h2>Olvídate del caos. Gestiona con calma.</h2>
             <p>
               Un panel pensado para sala y dueño: lo que antes eran cuadernos, WhatsApp
-              y Excel, ahora vive en Adelia.
+              y Excel, ahora vive en Lunelia.
             </p>
           </div>
 
@@ -337,7 +337,7 @@ function CompanyLandingPage() {
 
         <section className={styles.compare}>
           <div className={styles.compareCol}>
-            <h3>Sin Adelia</h3>
+            <h3>Sin Lunelia</h3>
             <ul>
               {WITHOUT.map((item) => (
                 <li key={item}>{item}</li>
@@ -345,7 +345,7 @@ function CompanyLandingPage() {
             </ul>
           </div>
           <div className={`${styles.compareCol} ${styles.compareColWin}`}>
-            <h3>Con Adelia</h3>
+            <h3>Con Lunelia</h3>
             <ul>
               {WITH.map((item) => (
                 <li key={item}>{item}</li>
@@ -379,7 +379,7 @@ function CompanyLandingPage() {
 
       <footer className={styles.siteFooter}>
         <LegalLinks from="/empresa" />
-        <p>© {new Date().getFullYear()} Adelia · Reservas para restaurantes</p>
+        <p>© {new Date().getFullYear()} Lunelia · Reservas para restaurantes</p>
       </footer>
     </div>
   )

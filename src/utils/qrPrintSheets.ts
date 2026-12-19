@@ -214,10 +214,10 @@ export async function buildDoorPoster(input: DoorPosterInput): Promise<HTMLCanva
 
     drawLogo(ctx, logo, cx, 440, 300, COLORS.ink)
     ctx.fillStyle = COLORS.ink
-    fitText(ctx, 'Adelia', cx, 760, 1200, 130, serif)
+    fitText(ctx, 'Lunelia', cx, 760, 1200, 130, serif)
     ctx.fillStyle = COLORS.brownLight
     ctx.font = sans(700)(50)
-    spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 905, 14)
+    spacedText(ctx, 'ESTAMOS EN LUNELIA', cx, 905, 14)
     ctx.fillStyle = COLORS.ink
     fitText(ctx, SLOGAN, cx, 1110, PAGE_W - 420, 190, serif)
 
@@ -249,10 +249,10 @@ export async function buildDoorPoster(input: DoorPosterInput): Promise<HTMLCanva
 
     drawLogo(ctx, logo, cx, 440, 300, COLORS.sand)
     ctx.fillStyle = COLORS.cream
-    fitText(ctx, 'Adelia', cx, 760, 1200, 130, serif)
+    fitText(ctx, 'Lunelia', cx, 760, 1200, 130, serif)
     ctx.fillStyle = COLORS.sand
     ctx.font = sans(700)(50)
-    spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 905, 14)
+    spacedText(ctx, 'ESTAMOS EN LUNELIA', cx, 905, 14)
     ctx.fillStyle = COLORS.cream
     fitText(ctx, SLOGAN, cx, 1110, PAGE_W - 420, 190, serif)
 
@@ -288,10 +288,10 @@ export async function buildDoorPoster(input: DoorPosterInput): Promise<HTMLCanva
 
   drawLogo(ctx, logo, cx, 430, 300, palette.line)
   ctx.fillStyle = COLORS.ink
-  fitText(ctx, 'Adelia', cx, 750, 1200, 130, serif)
+  fitText(ctx, 'Lunelia', cx, 750, 1200, 130, serif)
   ctx.fillStyle = palette.label
   ctx.font = sans(700)(50)
-  spacedText(ctx, 'ESTAMOS EN ADELIA', cx, 890, 14)
+  spacedText(ctx, 'ESTAMOS EN LUNELIA', cx, 890, 14)
   ctx.fillStyle = COLORS.ink
   fitText(ctx, SLOGAN, cx, 1090, PAGE_W - 420, 190, serif)
 

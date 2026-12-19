@@ -5,7 +5,7 @@ import styles from './OpenInAppPrompt.module.css'
 
 // Al abrir en el móvil una página de restaurante (lo normal al leer un QR de
 // mesa, carta o promo) preguntamos si seguir en el navegador o abrirla en la
-// app de Adelia. La app entiende las mismas rutas con su esquema adeliamobile://.
+// app de Lunelia. La app entiende las mismas rutas con su esquema adeliamobile://.
 const APP_SCHEME = 'adeliamobile'
 const ANDROID_PACKAGE = 'com.adelia'
 const DECIDED_KEY = 'adelia-open-in-app-decided'
@@ -121,10 +121,10 @@ export default function OpenInAppPrompt() {
             aria-describedby="open-in-app-text"
           >
             <span className={styles.grabber} aria-hidden="true" />
-            <p className={styles.eyebrow}>Adelia</p>
+            <p className={styles.eyebrow}>Lunelia</p>
             <h2 id="open-in-app-title" className={styles.title}>¿Dónde quieres verlo?</h2>
             <p id="open-in-app-text" className={styles.text}>
-              Ábrelo en la app de Adelia o sigue aquí en el navegador. Verás lo mismo en los dos.
+              Ábrelo en la app de Lunelia o sigue aquí en el navegador. Verás lo mismo en los dos.
             </p>
             <div className={styles.actions}>
               <button type="button" className={styles.primary} onClick={openInApp}>
@@ -139,7 +139,7 @@ export default function OpenInAppPrompt() {
       ) : null}
       {missingApp ? (
         <div className={styles.toast} role="status">
-          No hemos encontrado la app de Adelia en este móvil. Sigue aquí en el navegador.
+          No hemos encontrado la app de Lunelia en este móvil. Sigue aquí en el navegador.
         </div>
       ) : null}
     </>,

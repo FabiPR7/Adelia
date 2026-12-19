@@ -216,7 +216,7 @@ export function DiscoveryFiltersSheet({ open, value, onClose, onApply, countFor 
             <h3>Más</h3>
             <div className={styles.chips}>
               <button type="button" className={chip(draft.bookable)} aria-pressed={draft.bookable} onClick={() => set({ bookable: !draft.bookable })}>
-                Se puede reservar en Adelia
+                Se puede reservar en Lunelia
               </button>
               <button type="button" className={chip(draft.topRated)} aria-pressed={draft.topRated} onClick={() => set({ topRated: !draft.topRated })}>
                 Bien valorados ({TOP_RATED_MIN} o más)

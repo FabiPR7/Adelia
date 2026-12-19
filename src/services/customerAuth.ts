@@ -160,7 +160,7 @@ export async function loginCustomer(email: string, password: string): Promise<Us
 
   if (profile?.blocked) {
     await signOut(auth)
-    throw new Error('Esta cuenta está bloqueada. Escribe a Adelia si es un error.')
+    throw new Error('Esta cuenta está bloqueada. Escribe a Lunelia si es un error.')
   }
 
   return credential.user
@@ -202,7 +202,7 @@ export async function signInCustomerWithGoogle(options?: {
     const profile = await getUserProfile(user.uid).catch(() => null)
     if (profile?.blocked) {
       await signOut(auth)
-      throw new Error('Esta cuenta está bloqueada. Escribe a Adelia si es un error.')
+      throw new Error('Esta cuenta está bloqueada. Escribe a Lunelia si es un error.')
     }
     return boot.existing ? 'existing' : 'created'
   } catch (error) {

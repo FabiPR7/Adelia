@@ -57,7 +57,7 @@ export const ADELINA_RATING_SLOTS = 5
 export type AdelinaSlotState = 'full' | 'empty'
 
 /**
- * Cuántas Adelinas van a color (1–5) según la nota media.
+ * Cuántas Lunis van a color (1–5) según la nota media.
  * Sin reseñas: 1 a color. Con reseñas: parte entera de la nota (2→2, 3→3, 3,8→3…), mínimo 1.
  */
 export function getFilledAdelinaSlots(averageRating: number, reviewCount: number): number {
@@ -94,7 +94,7 @@ export function reviewHasPhotoBonus(
   return hasPhoto || mediaItems.some((item) => item.type === 'image')
 }
 
-/** Adelinas que suma cada reseña al restaurante. */
+/** Lunis que suma cada reseña al restaurante. */
 export function computeReviewAdelinas(
   rating: number,
   hasPhoto: boolean,

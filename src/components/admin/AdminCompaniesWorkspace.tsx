@@ -494,7 +494,7 @@ function AdminCompaniesWorkspace({
               </fieldset>
 
               <fieldset className={styles.fieldset}>
-                <legend>Plan en Adelia</legend>
+                <legend>Plan en Lunelia</legend>
                 <p className={styles.hint}>
                   Puedes asignar Mesa (gratis), Sala (39 €/mes) o Local (59 €/mes) cuando quieras.
                   Al guardar se aplican los límites de ese plan. El restaurante no puede cambiar esto.

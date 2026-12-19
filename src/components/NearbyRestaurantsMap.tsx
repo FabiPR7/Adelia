@@ -238,7 +238,7 @@ function NearbyRestaurantsMap({
   const origin = userCoords ?? homeCoords
   const originKind = userCoords ? 'gps' : homeCoords ? 'home' : null
 
-  // Locales de Adelia: pin con foto (hasta 40). Fichas «sin reclamar»: puntito sin foto
+  // Locales de Lunelia: pin con foto (hasta 40). Fichas «sin reclamar»: puntito sin foto
   // (un círculo del mapa, casi no pesa), para que se vean todos sin que vaya lento.
   const nearby = useMemo(
     () => restaurantsForDiscoveryMap(restaurants.filter((item) => !item.unclaimed), origin),
@@ -393,7 +393,7 @@ function NearbyRestaurantsMap({
         fillColor: '#8a7f74',
         fillOpacity: 1,
       })
-        .bindTooltip(`${item.name} · aún no está en Adelia`, { direction: 'top', offset: [0, -6] })
+        .bindTooltip(`${item.name} · aún no está en Lunelia`, { direction: 'top', offset: [0, -6] })
         .on('click', (event) => {
           L.DomEvent.stopPropagation(event)
           openRestaurantRef.current(item)

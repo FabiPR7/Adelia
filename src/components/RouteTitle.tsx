@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
-const SITE_NAME = 'Adelia'
+const SITE_NAME = 'Lunelia'
 const CANONICAL_ORIGIN = 'https://adeliareservas.com'
 const DEFAULT_TITLE = `${SITE_NAME} — Descubre y reserva restaurantes`
 
@@ -39,17 +39,17 @@ const TITLE_BY_PATH: [RegExp, string][] = [
 ]
 
 const DEFAULT_DESCRIPTION =
-  'Adelia — Descubre restaurantes, reserva mesa en segundos y desbloquea promociones exclusivas.'
+  'Lunelia — Descubre restaurantes, reserva mesa en segundos y desbloquea promociones exclusivas.'
 
 /** Descripción para Google de las páginas que no son para comensales. */
 const DESCRIPTION_BY_PATH: [RegExp, string][] = [
   [
     /^\/empresa\/planes/,
-    'Planes de Adelia para restaurantes: Mesa gratis, Sala y Local. Reservas online sin comisión, promociones, QR y clientes que vuelven.',
+    'Planes de Lunelia para restaurantes: Mesa gratis, Sala y Local. Reservas online sin comisión, promociones, QR y clientes que vuelven.',
   ],
   [
     /^\/empresa/,
-    'Adelia para restaurantes: llena mesas con reservas online sin comisión, promociones que se ven en la app, QR con contador y un panel para gestionarlo todo.',
+    'Lunelia para restaurantes: llena mesas con reservas online sin comisión, promociones que se ven en la app, QR con contador y un panel para gestionarlo todo.',
   ],
 ]
 

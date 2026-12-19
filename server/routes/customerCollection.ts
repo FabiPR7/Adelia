@@ -42,7 +42,7 @@ async function loadIndex(): Promise<IndexEntry[]> {
   const entries: IndexEntry[] = []
   for (const doc of snapshot.docs) {
     const data = doc.data()
-    // Fichas «sin reclamar» y el local de ejemplo no se pueden visitar con Adelia: no cuentan.
+    // Fichas «sin reclamar» y el local de ejemplo no se pueden visitar con Lunelia: no cuentan.
     if (data.hasProfile === false || data.deactivated === true || data.unclaimed === true || data.showcase === true) continue
     const slug = typeof data.slug === 'string' ? data.slug.trim() : ''
     const name = typeof data.name === 'string' ? data.name.trim() : ''

@@ -34,9 +34,9 @@ export interface DesignUnlock {
   target: number
 }
 
-/** Cómo se cuenta cada reto (para «Lleva 30 días en Adelia»). */
+/** Cómo se cuenta cada reto (para «Lleva 30 días en Lunelia»). */
 export const DESIGN_METRIC_LABELS: Record<DesignMetric, (target: number) => string> = {
-  daysOnAdelia: (target) => `Lleva ${target} días en Adelia`,
+  daysOnAdelia: (target) => `Lleva ${target} días en Lunelia`,
   panelStreak: (target) => `Entra al panel ${target} días seguidos`,
   panelDays: (target) => `Entra al panel ${target} días distintos`,
   menuScans: (target) => `${target} escaneos del QR de tu carta`,

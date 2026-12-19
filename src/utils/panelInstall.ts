@@ -1,5 +1,5 @@
 /**
- * El panel se instala en el móvil como «Adelia para locales», aparte de la web de
+ * El panel se instala en el móvil como «Lunelia para locales», aparte de la web de
  * clientes: en /panel se cambia la ficha de instalación (manifest) por la suya.
  * Se carga con la web entera porque el navegador ofrece instalar muy pronto.
  */
@@ -22,7 +22,7 @@ function emit() {
 export function syncInstallManifest(pathname: string): void {
   const on = pathname === '/panel' || pathname === '/login'
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', on ? PANEL_MANIFEST : CLIENT_MANIFEST)
-  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', on ? 'Adelia locales' : 'Adelia')
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', on ? 'Lunelia locales' : 'Lunelia')
 }
 
 if (typeof window !== 'undefined') {

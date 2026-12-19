@@ -174,7 +174,7 @@ function CustomerProductTourOverlay({
     : 14
 
   return createPortal(
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Tutorial de Adelia">
+    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Tutorial de Lunelia">
       {ready ? (
         <div
           className={styles.spotlight}

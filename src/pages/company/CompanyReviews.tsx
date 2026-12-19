@@ -710,7 +710,7 @@ function CompanyReviews({ companyId }: CompanyReviewsProps) {
           <span
             className={styles.coinRow}
             role="img"
-            aria-label={`${filledCoins} de ${ADELINA_RATING_SLOTS} Adelinas`}
+            aria-label={`${filledCoins} de ${ADELINA_RATING_SLOTS} Lunis`}
           >
             {coinStates.map((state, index) => (
               <AdelinaCoin

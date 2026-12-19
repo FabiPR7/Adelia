@@ -29,7 +29,7 @@ export async function getOrCreateSaasPrice(
   const spec = SAAS_CHECKOUT_PLANS[planId]
   const product = await stripe.products.create({
     name: period === 'lifetime' ? `${spec.productName} de por vida` : spec.productName,
-    description: period === 'lifetime' ? `Plan ${spec.name} de Adelia para siempre, con un único pago` : `Plan ${spec.name} de Adelia para restaurantes`,
+    description: period === 'lifetime' ? `Plan ${spec.name} de Lunelia para siempre, con un único pago` : `Plan ${spec.name} de Lunelia para restaurantes`,
     metadata: { type: SAAS_CHECKOUT_META, adeliaPlanId: planId },
   })
   const price = await stripe.prices.create({

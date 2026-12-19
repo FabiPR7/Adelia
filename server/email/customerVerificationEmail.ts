@@ -24,7 +24,7 @@ function buildCustomerVerificationHtml(options: {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(17,24,39,0.08);">
           <tr>
             <td style="padding:28px 28px 18px;background:linear-gradient(135deg,#ff6b4a 0%,#ff4f8f 100%);color:#fff;">
-              <div style="font-size:13px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;margin-bottom:8px;">Bienvenido a Adelia</div>
+              <div style="font-size:13px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;margin-bottom:8px;">Bienvenido a Lunelia</div>
               <div style="font-size:28px;line-height:1.2;font-weight:700;">Confirma tu correo</div>
             </td>
           </tr>
@@ -34,7 +34,7 @@ function buildCustomerVerificationHtml(options: {
                 Hola <strong>${displayName}</strong>,
               </p>
               <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#374151;">
-                Gracias por unirte a Adelia. Solo falta un paso para activar tu cuenta y empezar a descubrir restaurantes, promociones y misiones.
+                Gracias por unirte a Lunelia. Solo falta un paso para activar tu cuenta y empezar a descubrir restaurantes, promociones y misiones.
               </p>
               <p style="margin:0 0 28px;text-align:center;">
                 <a href="${verifyUrl}" style="display:inline-block;padding:14px 28px;background:linear-gradient(90deg,#ff6b4a,#ff4f8f);color:#ffffff;text-decoration:none;border-radius:999px;font-weight:700;font-size:16px;box-shadow:0 10px 24px rgba(255,79,143,0.28);">
@@ -68,7 +68,7 @@ function buildCustomerVerificationText(options: {
   return [
     `Hola ${options.displayName},`,
     '',
-    'Gracias por unirte a Adelia. Confirma tu correo para activar tu cuenta:',
+    'Gracias por unirte a Lunelia. Confirma tu correo para activar tu cuenta:',
     '',
     options.verifyUrl,
     '',
@@ -93,7 +93,7 @@ export async function sendCustomerVerificationEmail(options: {
   }
 
   const resend = new Resend(apiKey)
-  const subject = 'Confirma tu correo — Adelia'
+  const subject = 'Confirma tu correo — Lunelia'
 
   const result = await resend.emails.send({
     from: EMAIL_FROM,

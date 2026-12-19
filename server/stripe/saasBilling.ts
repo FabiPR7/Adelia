@@ -163,9 +163,9 @@ export async function createSaasCheckoutSession(input: {
         ...(customerId ? {} : { customer_creation: 'always' as const }),
         invoice_creation: {
           enabled: true,
-          invoice_data: { description: `Adelia ${spec.name} · de por vida`, metadata },
+          invoice_data: { description: `Lunelia ${spec.name} · de por vida`, metadata },
         },
-        payment_intent_data: { description: `Adelia ${spec.name} · de por vida`, metadata },
+        payment_intent_data: { description: `Lunelia ${spec.name} · de por vida`, metadata },
       })
     : await stripe.checkout.sessions.create({
         ...common,
@@ -175,7 +175,7 @@ export async function createSaasCheckoutSession(input: {
           metadata,
           // IVA de toda la suscripción: se mantiene si cambia de plan o de periodo en el portal.
           default_tax_rates: [taxRateId],
-          description: `Adelia ${spec.name} · ${period === 'annual' ? 'anual' : 'mensual'}`,
+          description: `Lunelia ${spec.name} · ${period === 'annual' ? 'anual' : 'mensual'}`,
           ...(trialDays > 0 ? { trial_period_days: trialDays } : {}),
         },
       })
@@ -199,7 +199,7 @@ let cachedPortalConfigurationId: string | null = null
 const PORTAL_PRORATION = 'always_invoice' as const
 
 /**
- * Configuración del portal de Adelia (metadata adelia=planes): deja cambiar
+ * Configuración del portal de Lunelia (metadata adelia=planes): deja cambiar
  * entre Sala y Local y entre mensual y anual, además de tarjeta, facturas y
  * baja a fin de periodo. Sin ella, Stripe usa la suya por defecto.
  */
@@ -240,7 +240,7 @@ async function createAdeliaPortalConfiguration(stripe: Stripe): Promise<string> 
   const base = getAppBaseUrl().replace(/\/$/, '')
   const configuration = await stripe.billingPortal.configurations.create({
     business_profile: {
-      headline: 'Adelia · gestiona tu plan',
+      headline: 'Lunelia · gestiona tu plan',
       privacy_policy_url: `${base}/legal/privacidad`,
       terms_of_service_url: `${base}/legal/terminos`,
     },

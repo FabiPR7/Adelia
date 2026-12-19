@@ -11,7 +11,7 @@ const receipt = {
   planId: 'basic' as const,
   amountCents: 3900,
   paidAt: new Date('2026-08-27T14:00:00+02:00'),
-  invoiceNumber: 'ADELIA-1042',
+  invoiceNumber: 'LUNELIA-1042',
   invoiceUrl: 'https://invoice.stripe.com/i/test',
 }
 
@@ -29,6 +29,6 @@ describe('plan payment receipt email', () => {
 
     const text = buildPlanPaymentReceiptText(receipt)
     expect(text).toContain('39,00')
-    expect(text).toContain('ADELIA-1042')
+    expect(text).toContain('LUNELIA-1042')
   })
 })

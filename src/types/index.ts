@@ -114,7 +114,7 @@ export interface Company {
   discoveryFeatured: boolean
   /** El dueño ha ocultado el restaurante: no aparece en descubrir ni acepta reservas. */
   deactivated: boolean
-  /** Lo ha ocultado Adelia: el dueño no puede reactivarlo desde su panel. */
+  /** Lo ha ocultado Lunelia: el dueño no puede reactivarlo desde su panel. */
   deactivatedByAdmin?: boolean
   deactivatedAt: Date | null
   createdAt: Date
@@ -122,7 +122,7 @@ export interface Company {
 
 export interface AdminCompany extends Company {
   loginName: string
-  /** Ficha «sin reclamar» con datos públicos de OpenStreetMap (no es cliente de Adelia). */
+  /** Ficha «sin reclamar» con datos públicos de OpenStreetMap (no es cliente de Lunelia). */
   unclaimed?: boolean
   /** Local de ejemplo («La Barrica»). */
   showcase?: boolean

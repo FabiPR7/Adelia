@@ -128,7 +128,7 @@ async function notifyFrame(companyId: string, id: CardFrameId, record: FrameReco
     type: gift ? 'frame_gift' : 'frame_earned',
     title: gift ? `Te regalamos el marco «${frameName(id)}»` : `¡Has ganado el marco «${frameName(id)}»!`,
     body: gift
-      ? `${record.note ?? 'Un regalo de Adelia'}. Reclámalo en Compite › Perfil competidor y póntelo en tu tarjeta.`
+      ? `${record.note ?? 'Un regalo de Lunelia'}. Reclámalo en Compite › Perfil competidor y póntelo en tu tarjeta.`
       : 'Has completado su reto. Reclámalo en Compite › Perfil competidor y luce el marco en tu tarjeta.',
     icon: gift ? '🎁' : '🖼️',
     actionTab: 'compite-profile',
@@ -192,7 +192,7 @@ export async function giftCardFrame(companyId: string, frameId: CardFrameId, not
   const ref = companyGamificationRef(companyId)
   const collection = readFrameCollection((await ref.get()).data()?.frameCollection)
   if (collection[frameId]) return false
-  const record: FrameRecord = { earnedAt: Date.now(), claimedAt: null, source: 'gift', note: note.trim().slice(0, 120) || 'Un regalo de Adelia' }
+  const record: FrameRecord = { earnedAt: Date.now(), claimedAt: null, source: 'gift', note: note.trim().slice(0, 120) || 'Un regalo de Lunelia' }
   await ref.set({ frameCollection: { [frameId]: record } }, { merge: true })
   await notifyFrame(companyId, frameId, record)
   return true

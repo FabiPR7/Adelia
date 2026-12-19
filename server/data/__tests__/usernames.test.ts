@@ -23,7 +23,7 @@ describe('@usuario', () => {
     expect(usernameError('ana lopez')).not.toBeNull()
   })
 
-  it('no deja hacerse pasar por Adelia o soporte', () => {
+  it('no deja hacerse pasar por Lunelia o soporte', () => {
     expect(usernameError('admin')).toMatch(/reservado/)
     expect(usernameError('soporte')).toMatch(/reservado/)
     expect(usernameError('adelia_oficial')).toMatch(/reservado/)

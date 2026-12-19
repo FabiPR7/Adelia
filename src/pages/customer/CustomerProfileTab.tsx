@@ -260,7 +260,7 @@ function CustomerProfileTab() {
                     <strong>{review.companyName}</strong>
                   )}
                   <span>
-                    {review.rating} {review.rating === 1 ? 'Adelina' : 'Adelinas'}
+                    {review.rating} {review.rating === 1 ? 'Luni' : 'Lunis'}
                     {review.commentExcerpt ? ` · ${cleanReviewExcerpt(review.commentExcerpt)}` : ''}
                   </span>
                 </li>
@@ -353,7 +353,7 @@ function CustomerProfileTab() {
           <Link to="/cuenta/completar-perfil?edit=1" className={styles.secondaryBtn}>
             Editar preferencias
           </Link>
-          {/* Quien entra con Google o Apple no tiene contraseña de Adelia que cambiar. */}
+          {/* Quien entra con Google o Apple no tiene contraseña de Lunelia que cambiar. */}
           {user?.providerData.some((provider) => provider.providerId === 'password') ? (
             <Link to="/cuenta/cambiar-contrasena" className={styles.secondaryBtn}>
               Cambiar contraseña

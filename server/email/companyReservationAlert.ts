@@ -51,7 +51,7 @@ function detailRows(data: CompanyReservationAlertData): Array<[string, string]> 
 
 function introText(data: CompanyReservationAlertData): string {
   return data.kind === 'new'
-    ? 'Tienes una reserva nueva en Adelia.'
+    ? 'Tienes una reserva nueva en Lunelia.'
     : 'El cliente ha cancelado esta reserva. La mesa vuelve a estar libre.'
 }
 

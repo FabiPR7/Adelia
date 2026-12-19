@@ -402,7 +402,7 @@ function CompanyReportsApp({ companyId }: CompanyReportsAppProps) {
     <div className={styles.page}>
       <ReportHeader
         title="Informe de la app"
-        subtitle="Cómo se mueve la gente con tu local dentro de Adelia. Son totales: nunca ves quién es cada persona."
+        subtitle="Cómo se mueve la gente con tu local dentro de Lunelia. Son totales: nunca ves quién es cada persona."
         actions={(
           <button type="button" className={styles.secondaryButton} onClick={exportExcel} disabled={!ready}>
             <Download size={15} aria-hidden="true" />

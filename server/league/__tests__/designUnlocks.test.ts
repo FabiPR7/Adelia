@@ -34,7 +34,7 @@ describe('días seguidos en el panel', () => {
 })
 
 describe('progreso de los diseños', () => {
-  it('cuenta los días en Adelia, la mejor racha y los escaneos de la carta', () => {
+  it('cuenta los días en Lunelia, la mejor racha y los escaneos de la carta', () => {
     const progress = designProgress({
       ...base,
       createdAtMs: Date.parse('2026-11-01T10:00:00Z'),

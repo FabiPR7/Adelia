@@ -102,7 +102,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
   }, [appliedSearch, appliedCity])
 
   // La portada trae los más valorados; los de tu zona o tu ciudad se piden aparte
-  // para que salgan aunque haya miles de restaurantes en Adelia.
+  // para que salgan aunque haya miles de restaurantes en Lunelia.
   const selectedCityName = selectedCity?.name ?? ''
   useEffect(() => {
     const options = nearbyActive && userCoords
@@ -331,9 +331,9 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
     <div className={`${styles.page} ${appMode ? styles.pageAppMode : ''}`}>
       {!appMode ? (
       <header className={styles.header}>
-        <Link to="/" className={styles.brand} aria-label="Adelia inicio">
+        <Link to="/" className={styles.brand} aria-label="Lunelia inicio">
           <img src={ADELIA_LOGO_URL} alt="" className={styles.logo} />
-          <span className={styles.brandName}>Adelia</span>
+          <span className={styles.brandName}>Lunelia</span>
         </Link>
 
         <div className={styles.authLinks}>
@@ -471,7 +471,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
         {!loading && !error && filteredRestaurants.length === 0 && (
           <div className={styles.stateBox} role="status">
             {restaurants.length === 0
-              ? 'Aún no hay restaurantes publicados en Adelia. Cuando un local complete su perfil y marque su ubicación en el mapa, aparecerá aquí.'
+              ? 'Aún no hay restaurantes publicados en Lunelia. Cuando un local complete su perfil y marque su ubicación en el mapa, aparecerá aquí.'
               : discovery.activeCount > 0
                 ? discovery.emptyMessage
                 : 'No encontramos restaurantes con esa búsqueda. Prueba otra ciudad o quita filtros.'}
@@ -570,18 +570,18 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
             <div className={styles.footerBrand}>
               <span className={styles.footerLogo}>
                 <img src={ADELIA_LOGO_URL} alt="" />
-                Adelia
+                Lunelia
               </span>
               <p>Reserva en restaurantes, consigue premios y compite con tus amigos.</p>
             </div>
-            <nav className={styles.footerColumn} aria-label="Adelia">
-              <h2>Adelia</h2>
+            <nav className={styles.footerColumn} aria-label="Lunelia">
+              <h2>Lunelia</h2>
               <Link to="/cuenta/registro">Crear cuenta</Link>
               <Link to="/cuenta/entrar">Iniciar sesión</Link>
             </nav>
             <nav className={styles.footerColumn} aria-label="Restaurantes">
               <h2>Restaurantes</h2>
-              <Link to="/empresa">Adelia para restaurantes</Link>
+              <Link to="/empresa">Lunelia para restaurantes</Link>
               <Link to="/empresa/planes">Planes y precios</Link>
               <Link to="/empresa/alta">Dar de alta mi local</Link>
             </nav>
@@ -594,7 +594,7 @@ function PublicDiscoveryPage({ appMode = false }: PublicDiscoveryPageProps) {
               <a href={`mailto:${LEGAL_CONTACT_EMAIL}`}>{LEGAL_CONTACT_EMAIL}</a>
             </div>
           </div>
-          <p className={styles.footerCopy}>© {new Date().getFullYear()} Adelia</p>
+          <p className={styles.footerCopy}>© {new Date().getFullYear()} Lunelia</p>
         </footer>
       ) : null}
     </div>

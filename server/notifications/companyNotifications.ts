@@ -236,8 +236,8 @@ export async function notifyCompanyReviewScoreChange(input: {
     const up = input.next.reviewAdelinas > input.previous.reviewAdelinas
     await createCompanyNotification(input.companyId, {
       type: 'adelinas_changed',
-      title: up ? 'Suben tus Adelinas' : 'Bajan tus Adelinas',
-      body: `Tu puntuación Adelinas pasa de ${input.previous.reviewAdelinas} a ${input.next.reviewAdelinas}.`,
+      title: up ? 'Suben tus Lunis' : 'Bajan tus Lunis',
+      body: `Tu puntuación Lunis pasa de ${input.previous.reviewAdelinas} a ${input.next.reviewAdelinas}.`,
       icon: up ? '🪙' : '📉',
       actionTab: 'reports-reviews',
       actionLabel: 'Ver informe',

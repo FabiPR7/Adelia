@@ -595,7 +595,7 @@ export const DEFAULT_CONFIRMATION_EMAIL_TEMPLATE: ReservationEmailTemplate = {
   ...SHARED_EMAIL_TEMPLATE_DEFAULTS,
   headerEyebrow: 'Gracias por tu visita',
   introMessage: 'Hola {nombre}, gracias por venir a {restaurante}. Estos son los datos de tu visita:',
-  closingMessage: '¡Esperamos verte pronto! Si te ha gustado, deja tu reseña en Adelia.',
+  closingMessage: '¡Esperamos verte pronto! Si te ha gustado, deja tu reseña en Lunelia.',
 }
 
 export function defaultCompanyEmailTemplates(): CompanyEmailTemplates {
@@ -1107,7 +1107,7 @@ export const REPORTS_SECTIONS: { id: ReportsSection; label: string; hint: string
   { id: 'reports-reservations', label: 'Reservas', hint: 'KPIs, gráficos y listado' },
   { id: 'reports-clients', label: 'Clientes', hint: 'Informes de clientes' },
   { id: 'reports-products', label: 'Productos', hint: 'Consumo verificado en promos' },
-  { id: 'reports-reviews', label: 'Reseñas', hint: 'Puntuación, estrellas y Adelinas' },
+  { id: 'reports-reviews', label: 'Reseñas', hint: 'Puntuación, estrellas y Lunis' },
   { id: 'reports-app', label: 'App', hint: 'Visitas, cartas y promos' },
 ]
 

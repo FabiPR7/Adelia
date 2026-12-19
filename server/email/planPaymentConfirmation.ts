@@ -57,8 +57,8 @@ function formatPaidAt(date: Date): string {
 export function buildPlanPaymentReceiptSubject(data: PlanPaymentReceiptData): string {
   const planName = SAAS_CHECKOUT_PLANS[data.planId].name
   return data.renewal
-    ? `Pago recibido · Adelia ${planName}`
-    : `Bienvenido a Adelia ${planName} · pago confirmado`
+    ? `Pago recibido · Lunelia ${planName}`
+    : `Bienvenido a Lunelia ${planName} · pago confirmado`
 }
 
 export function buildPlanPaymentReceiptText(data: PlanPaymentReceiptData): string {
@@ -68,7 +68,7 @@ export function buildPlanPaymentReceiptText(data: PlanPaymentReceiptData): strin
     `Hola${data.restaurantName ? `, equipo de ${data.restaurantName}` : ''},`,
     '',
     data.renewal
-      ? `Hemos recibido tu pago de ${formatMoney(data.amountCents, data.currency)} del plan ${plan.name}. Sigue disfrutando de Adelia sin interrupciones.`
+      ? `Hemos recibido tu pago de ${formatMoney(data.amountCents, data.currency)} del plan ${plan.name}. Sigue disfrutando de Lunelia sin interrupciones.`
       : `Hemos recibido tu pago. ${data.restaurantName || 'Tu restaurante'} ya está en el plan ${plan.name}.`,
     '',
     `Importe: ${formatMoney(data.amountCents, data.currency)} ${periodSuffix(data.period)}`,
@@ -83,7 +83,7 @@ export function buildPlanPaymentReceiptText(data: PlanPaymentReceiptData): strin
     '',
     'Si necesitas cambiar los datos fiscales, responde a este correo.',
     '',
-    '— Adelia',
+    '— Lunelia',
   ]
   return lines.filter((line) => line !== undefined).join('\n')
 }
@@ -104,8 +104,8 @@ export function buildPlanPaymentReceiptHtml(
   const logoMode = options?.logoMode ?? 'cid'
   const logoUrl = getAdeliaEmailLogoImgSrc(logoMode, `${APP_URL}/adelia-logo-email.png`)
   const logoBlock = logoUrl
-    ? `<img src="${logoUrl}" alt="Adelia" width="120" style="display:block;margin:0 auto 10px;height:auto;" />`
-    : `<div style="font-size:18px;font-weight:700;color:#8b7355;margin-bottom:10px;">Adelia</div>`
+    ? `<img src="${logoUrl}" alt="Lunelia" width="120" style="display:block;margin:0 auto 10px;height:auto;" />`
+    : `<div style="font-size:18px;font-weight:700;color:#8b7355;margin-bottom:10px;">Lunelia</div>`
 
   const highlightRows = highlights
     .map((item) => `
@@ -135,7 +135,7 @@ export function buildPlanPaymentReceiptHtml(
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 12px 40px rgba(92,74,55,0.12);">
           <tr>
             <td style="padding:32px 32px 22px;background:linear-gradient(135deg,#8b7355 0%,#c4a574 100%);color:#fff;">
-              <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.86;margin-bottom:8px;">Adelia</div>
+              <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.86;margin-bottom:8px;">Lunelia</div>
               <div style="font-size:13px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;margin-bottom:10px;">Pago confirmado</div>
               <div style="font-size:30px;line-height:1.15;font-weight:700;">Hemos recibido tu pago</div>
             </td>
@@ -147,8 +147,8 @@ export function buildPlanPaymentReceiptHtml(
               </p>
               <p style="margin:0 0 22px;font-size:16px;line-height:1.65;color:#374151;">
                 ${data.renewal
-                  ? `El cobro ${cycleWord(data.period)} del plan <strong>${planName}</strong> se ha completado correctamente. Seguid disfrutando de todas las herramientas de Adelia.`
-                  : `Ya estáis en <strong>Adelia ${planName}</strong>. El pago se ha registrado y podéis usar desde ahora todos los beneficios de vuestro plan.`}
+                  ? `El cobro ${cycleWord(data.period)} del plan <strong>${planName}</strong> se ha completado correctamente. Seguid disfrutando de todas las herramientas de Lunelia.`
+                  : `Ya estáis en <strong>Lunelia ${planName}</strong>. El pago se ha registrado y podéis usar desde ahora todos los beneficios de vuestro plan.`}
               </p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:#faf8f4;border:1px solid #eee6d8;border-radius:14px;margin:0 0 24px;">
                 <tr>
@@ -183,7 +183,7 @@ export function buildPlanPaymentReceiptHtml(
           <tr>
             <td style="padding:22px 32px 28px;border-top:1px solid #f0f0f0;text-align:center;background:#fafafa;">
               ${logoBlock}
-              <div style="font-size:12px;color:#9ca3af;">Facturación Adelia · adeliareservas.com</div>
+              <div style="font-size:12px;color:#9ca3af;">Facturación Lunelia · adeliareservas.com</div>
             </td>
           </tr>
         </table>
@@ -222,7 +222,7 @@ function buildPlanPaymentFailedText(data: PlanPaymentFailedData): string {
     '',
     'Si crees que es un error, responde a este correo.',
     '',
-    '— Facturación Adelia',
+    '— Facturación Lunelia',
   ].join('\n')
 }
 
@@ -234,15 +234,15 @@ function buildPlanPaymentFailedHtml(data: PlanPaymentFailedData): string {
   const payUrl = escapeHtml(data.updateUrl || data.invoiceUrl || `${APP_URL}/panel?tab=plan`)
   const logoUrl = getAdeliaEmailLogoImgSrc('cid', `${APP_URL}/adelia-logo-email.png`)
   const logoBlock = logoUrl
-    ? `<img src="${logoUrl}" alt="Adelia" width="120" style="display:block;margin:0 auto 10px;height:auto;" />`
-    : `<div style="font-size:18px;font-weight:700;color:#8b7355;margin-bottom:10px;">Adelia</div>`
+    ? `<img src="${logoUrl}" alt="Lunelia" width="120" style="display:block;margin:0 auto 10px;height:auto;" />`
+    : `<div style="font-size:18px;font-weight:700;color:#8b7355;margin-bottom:10px;">Lunelia</div>`
 
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>No se pudo cobrar tu plan Adelia</title>
+  <title>No se pudo cobrar tu plan Lunelia</title>
 </head>
 <body style="margin:0;padding:0;background:#f3efe8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3efe8;padding:32px 16px;">
@@ -250,7 +250,7 @@ function buildPlanPaymentFailedHtml(data: PlanPaymentFailedData): string {
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 12px 40px rgba(92,74,55,0.12);">
         <tr>
           <td style="padding:32px 32px 22px;background:linear-gradient(135deg,#a8461f 0%,#db5a34 100%);color:#fff;">
-            <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.86;margin-bottom:8px;">Facturación Adelia</div>
+            <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.86;margin-bottom:8px;">Facturación Lunelia</div>
             <div style="font-size:28px;line-height:1.2;font-weight:700;">No pudimos cobrar tu plan</div>
           </td>
         </tr>
@@ -276,7 +276,7 @@ function buildPlanPaymentFailedHtml(data: PlanPaymentFailedData): string {
         <tr>
           <td style="padding:22px 32px 28px;border-top:1px solid #f0f0f0;text-align:center;background:#fafafa;">
             ${logoBlock}
-            <div style="font-size:12px;color:#9ca3af;">Facturación Adelia · adeliareservas.com</div>
+            <div style="font-size:12px;color:#9ca3af;">Facturación Lunelia · adeliareservas.com</div>
           </td>
         </tr>
       </table>
@@ -300,7 +300,7 @@ export async function sendPlanPaymentFailedEmail(
     from: EMAIL_FROM,
     to,
     replyTo: EMAIL_REPLY_TO,
-    subject: `Acción necesaria · no se pudo cobrar tu plan Adelia ${SAAS_CHECKOUT_PLANS[data.planId].name}`,
+    subject: `Acción necesaria · no se pudo cobrar tu plan Lunelia ${SAAS_CHECKOUT_PLANS[data.planId].name}`,
     html: buildPlanPaymentFailedHtml(data),
     text: buildPlanPaymentFailedText(data),
     attachments: getAdeliaEmailLogoAttachmentsForSend() ?? [],

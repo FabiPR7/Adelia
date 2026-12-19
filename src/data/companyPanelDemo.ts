@@ -320,7 +320,7 @@ export function getDemoReservations(): Reservation[] {
       const startTime = atDay(offset, slot[0], slot[1])
       const endTime = new Date(startTime.getTime() + 90 * 60 * 1000)
       const cancelled = offset < 0 && n % 13 === 0
-      // En Adelia «confirmed» es que el cliente asistió y «completed» que aún
+      // En Lunelia «confirmed» es que el cliente asistió y «completed» que aún
       // está por venir (o por marcar): las pasadas asistieron, las futuras no.
       const alreadyHappened = startTime.getTime() < Date.now()
       const status: Reservation['status'] = cancelled ? 'cancelled' : alreadyHappened ? 'confirmed' : 'completed'

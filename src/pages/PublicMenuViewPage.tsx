@@ -75,7 +75,7 @@ function PublicMenuViewPage() {
   }, [company?.id, board?.id])
 
   useEffect(() => {
-    if (company?.name && board?.name) document.title = `${board.name} · ${company.name} · Adelia`
+    if (company?.name && board?.name) document.title = `${board.name} · ${company.name} · Lunelia`
   }, [company?.name, board?.name])
 
   // Llegó por el QR de esta carta (se espera a tenerla para apuntarla).

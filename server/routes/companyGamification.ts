@@ -312,7 +312,7 @@ router.post('/gamification/card-frame/claim', async (req: Request, res: Response
 })
 
 /**
- * Liga Adelia del local: sus puestos en las 4 clasificaciones del mes (su ciudad
+ * Liga Lunelia del local: sus puestos en las 4 clasificaciones del mes (su ciudad
  * y España), el top 10 de cada una, su nivel con el rango de prestigio y sus trofeos.
  */
 router.get('/league', async (req: Request, res: Response) => {
