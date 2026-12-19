@@ -326,7 +326,7 @@ async function fetchInvoicePdfAttachment(
     }
     const safeNumber = (invoiceNumber || 'pago').replace(/[^a-zA-Z0-9-]/g, '')
     return {
-      filename: `Factura-Adelia-${safeNumber}.pdf`,
+      filename: `Factura-Lunelia-${safeNumber}.pdf`,
       content,
     }
   } catch {

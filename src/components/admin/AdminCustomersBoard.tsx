@@ -105,7 +105,7 @@ function AdminCustomersBoard({
                 <th>Cliente</th>
                 <th>Verificado</th>
                 <th>Reservas</th>
-                <th>Adelinás / XP</th>
+                <th>Lunis / XP</th>
                 <th />
               </tr>
             </thead>
@@ -124,7 +124,7 @@ function AdminCustomersBoard({
                   </td>
                   <td>{customer.reservationCount}</td>
                   <td>
-                    {customer.adelinas} Adelinás
+                    {customer.adelinas} Lunis
                     <em>{customer.xp} XP</em>
                   </td>
                   <td>

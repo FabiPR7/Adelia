@@ -23,7 +23,7 @@ function describe(entry: AdminAuditEntry): string {
   const parts: string[] = []
   if (typeof detail.reason === 'string' && detail.reason) parts.push(`Motivo: ${detail.reason}`)
   if (typeof detail.xpDelta === 'number' && detail.xpDelta) parts.push(`${detail.xpDelta > 0 ? '+' : ''}${detail.xpDelta} XP`)
-  if (typeof detail.adelinasDelta === 'number' && detail.adelinasDelta) parts.push(`${detail.adelinasDelta > 0 ? '+' : ''}${detail.adelinasDelta} Adelinás`)
+  if (typeof detail.adelinasDelta === 'number' && detail.adelinasDelta) parts.push(`${detail.adelinasDelta > 0 ? '+' : ''}${detail.adelinasDelta} Lunis`)
   if (typeof detail.title === 'string') parts.push(`«${detail.title}»`)
   if (typeof detail.sent === 'number') parts.push(`${detail.sent} destinatarios`)
   if (typeof detail.section === 'string') parts.push(detail.section)

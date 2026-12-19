@@ -178,7 +178,7 @@ function AdminCustomerDrawer({ customerId, companyNames, onClose, onChanged }: A
             <div className={styles.statRow}>
               <div><span>Nivel</span><strong>{detail.level ?? '—'}</strong></div>
               <div><span>XP</span><strong>{num.format(detail.xp)}</strong></div>
-              <div><span>Adelinás</span><strong>{num.format(detail.adelinas)}</strong></div>
+              <div><span>Lunis</span><strong>{num.format(detail.adelinas)}</strong></div>
               <div><span>Reservas</span><strong>{detail.reservations.length}</strong></div>
             </div>
             {detail.level ? <p className={styles.muted}>Rango: {getGamificationLevelTitle(detail.level)}</p> : null}
@@ -194,7 +194,7 @@ function AdminCustomerDrawer({ customerId, companyNames, onClose, onChanged }: A
                   <input className={styles.input} inputMode="numeric" value={xpDelta} onChange={(event) => setXpDelta(event.target.value)} placeholder="Ej. 500 o -200" />
                 </label>
                 <label className={styles.field}>
-                  Adelinás
+                  Lunis
                   <input className={styles.input} inputMode="numeric" value={adelinasDelta} onChange={(event) => setAdelinasDelta(event.target.value)} placeholder="Ej. 20" />
                 </label>
                 <label className={styles.field}>

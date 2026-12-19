@@ -81,7 +81,7 @@ const VIEW_HINT: Record<AdminView, string> = {
   reports: 'Ingresos, facturas, reservas, clientes y restaurantes entre las fechas que elijas, con mapa por país y ciudad.',
   companies: 'Altas, fichas, planes, actividad y desactivación de locales.',
   plans: 'Suscripciones, precios y límites de cada plan.',
-  customers: 'Fichas de clientes: nivel, XP, Adelinás, objetos, reservas y bloqueos.',
+  customers: 'Fichas de clientes: nivel, XP, Lunis, objetos, reservas y bloqueos.',
   game: 'Misiones, niveles, objetos, recompensas y penalizaciones de clientes y restaurantes.',
   notify: 'Mensajes dentro de Lunelia para un cliente, un local o todos.',
   moderation: 'Reportes de clientes sobre restaurantes, sugerencias y reseñas públicas.',

@@ -40,11 +40,11 @@ function AdminPlayBoard({
         </article>
         <article>
           <strong>{customers.filter((customer) => customer.adelinas >= 500).length}</strong>
-          <span>Con 500+ Adelinás</span>
+          <span>Con 500+ Lunis</span>
         </article>
         <article>
           <strong>{topAdelinas[0]?.adelinas ?? 0}</strong>
-          <span>Máximo Adelinás</span>
+          <span>Máximo Lunis</span>
         </article>
         <article>
           <strong>{topAdelinas[0]?.xp ?? 0}</strong>
@@ -57,7 +57,7 @@ function AdminPlayBoard({
           <thead>
             <tr>
               <th>Posibles picos</th>
-              <th>Adelinás</th>
+              <th>Lunis</th>
               <th>XP</th>
               <th>Reservas</th>
             </tr>

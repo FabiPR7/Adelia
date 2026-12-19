@@ -1,6 +1,6 @@
 /**
  * Cambio de nombre en la base de datos: «Adelia» → «Lunelia» y «Adelinas» → «Lunis»
- * en los textos que ve la gente (misiones, niveles, planes, objetos y regalos).
+ * en los textos que ve la gente (misiones, niveles, planes, objetos, regalos y avisos).
  * Solo cambia palabras sueltas en textos; nunca ids, claves ni campos como `adelinas`.
  *
  *   node scripts/renombrar-lunelia-bd.mjs             # simulación: solo enseña qué cambiaría
@@ -30,11 +30,14 @@ const COLECCIONES = [
   'gameConfig',
   'companyGamification',
 ]
+// Avisos de cada persona y local (subcolecciones «notifications»).
+const GRUPOS = ['notifications']
 
 const REGLAS = [
   [/(?<![\/\\\w])Adelia(?![\w@\-\/\\])/g, 'Lunelia'],
   [/(?<![\/\\\w])ADELIA(?![\w@])/g, 'LUNELIA'],
   [/(?<!\w)Adelinas(?!\w)/g, 'Lunis'],
+  [/(?<!\w)Adelinás(?!\w)/g, 'Lunis'],
   [/(?<!\w)Adelina(?!\w)/g, 'Luni'],
 ]
 
@@ -72,8 +75,8 @@ const db = getFirestore(undefined, databaseId)
 console.log(`${aplicar ? 'APLICANDO' : 'SIMULACIÓN'} en la base "${databaseId}"`)
 let docsCambiados = 0
 let camposCambiados = 0
-for (const nombre of COLECCIONES) {
-  const snap = await db.collection(nombre).get()
+for (const nombre of [...COLECCIONES, ...GRUPOS]) {
+  const snap = GRUPOS.includes(nombre) ? await db.collectionGroup(nombre).get() : await db.collection(nombre).get()
   let enEsta = 0
   let lote = db.batch()
   let enLote = 0
