@@ -113,7 +113,7 @@ describe('avisos de reserva al restaurante', () => {
   })
 
   it('con el correo apagado solo llega al móvil', async () => {
-    await alerts.saveCompanyAlertSettings('bar', false)
+    await alerts.saveCompanyAlertSettings('bar', { emailEnabled: false })
     await alerts.registerAlertDevice('bar', 'u1', token('movil'))
     await notifyReservationReceived('r1', reservation)
     expect(emails).toHaveLength(0)

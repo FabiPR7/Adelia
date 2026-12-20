@@ -59,6 +59,8 @@ import {
 import { ensurePaymentMethodDomains } from '../stripe/paymentDomains.ts'
 import { isStripeAccountUnavailable } from '../stripe/connect.ts'
 import { companyMainPhoto } from '../utils/companyMainPhoto.ts'
+import { groupMenuNoteLine, sanitizeGroupMenus } from '../../src/utils/groupMenus.ts'
+import { activeTodayOffer } from '../../src/utils/todayOffer.ts'
 
 const router = Router()
 
@@ -243,6 +245,8 @@ function mapPublicCompany(id: string, data: FirebaseFirestore.DocumentData) {
       && data.depositCancellationHours > 0
       ? Math.trunc(data.depositCancellationHours)
       : null,
+    groupMenus: sanitizeGroupMenus(data.groupMenus),
+    todayOffer: data.unclaimed === true ? null : activeTodayOffer(data.todayOffer),
     stripeAccountId: null as string | null,
     stripeChargesEnabled: data.stripeChargesEnabled === true,
     stripeDetailsSubmitted: data.stripeDetailsSubmitted === true,
@@ -884,6 +888,21 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
     }
 
     const guestCount = asInt(pax, 1, 50, 'El número de invitados')
+
+    // Menú de grupo elegido: tiene que ser de este local y valer para ese número de personas.
+    let groupMenu: ReturnType<typeof sanitizeGroupMenus>[number] | null = null
+    const groupMenuId = typeof req.body?.groupMenuId === 'string' ? req.body.groupMenuId.trim() : ''
+    if (groupMenuId) {
+      groupMenu = sanitizeGroupMenus(record.data.groupMenus).find((menu) => menu.id === groupMenuId) ?? null
+      if (!groupMenu) {
+        res.status(400).json({ error: 'Ese menú de grupo ya no está disponible. Elige otro o reserva sin menú.' })
+        return
+      }
+      if (guestCount < groupMenu.minPax) {
+        res.status(400).json({ error: `El menú «${groupMenu.name}» es para ${groupMenu.minPax} personas o más.` })
+        return
+      }
+    }
     const bookingDate = asDateYmd(dateParam)
 
     let date: Date
@@ -1074,7 +1093,7 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
       clientEmail: email,
       clientPhone: phone,
       pax: guestCount,
-      notes: notesText,
+      notes: groupMenu ? [groupMenuNoteLine(groupMenu, guestCount), notesText].filter(Boolean).join('\n').slice(0, 700) : notesText,
       startTime: Timestamp.fromDate(startTime),
       endTime: Timestamp.fromDate(endTime),
       status: 'completed',
@@ -1085,6 +1104,10 @@ router.post('/:slug/reservations', async (req: Request<Record<string, string>>, 
 
     if (promotionId) {
       reservationData.promotionId = promotionId
+    }
+
+    if (groupMenu) {
+      reservationData.groupMenu = { id: groupMenu.id, name: groupMenu.name, pricePerPersonCents: groupMenu.pricePerPersonCents }
     }
 
     if (minimumSpendCents !== null) {

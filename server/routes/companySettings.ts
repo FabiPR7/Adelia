@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from 'express'
+import { MAX_GROUP_MENUS, sanitizeGroupMenus } from '../../src/utils/groupMenus.ts'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { ensureCompanyOwner } from '../auth/verifyRequest.ts'
@@ -518,6 +519,41 @@ router.put('/:companyId/qr-branding', async (req: Request<Params>, res: Response
   } catch (error) {
     console.error('Company QR branding save error:', error)
     res.status(500).json({ error: 'No se pudo guardar el diseño del QR.' })
+  }
+})
+
+/** Menús de grupo del local (despedidas, cumpleaños, empresas). */
+router.get('/:companyId/group-menus', async (req: Request<Params>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const snap = await adminDb.collection('companies').doc(companyId).get()
+    res.json({ menus: sanitizeGroupMenus(snap.data()?.groupMenus) })
+  } catch (error) {
+    console.error('Company group menus read error:', error)
+    res.status(500).json({ error: 'No se pudieron cargar los menús de grupo.' })
+  }
+})
+
+router.put('/:companyId/group-menus', async (req: Request<Params>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const raw = (req.body as { menus?: unknown })?.menus
+    if (!Array.isArray(raw) || raw.length > MAX_GROUP_MENUS) {
+      res.status(400).json({ error: `Como mucho ${MAX_GROUP_MENUS} menús de grupo.` })
+      return
+    }
+    const menus = sanitizeGroupMenus(raw)
+    if (menus.length !== raw.length) {
+      res.status(400).json({ error: 'Cada menú necesita nombre, precio por persona y desde cuántas personas.' })
+      return
+    }
+    await adminDb.collection('companies').doc(companyId).update({ groupMenus: menus, updatedAt: FieldValue.serverTimestamp() })
+    res.json({ menus })
+  } catch (error) {
+    console.error('Company group menus save error:', error)
+    res.status(500).json({ error: 'No se pudieron guardar los menús de grupo.' })
   }
 })
 

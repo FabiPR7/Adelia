@@ -324,6 +324,13 @@ export default function BookingRestaurantLanding({
         </div>
       </section>
 
+      {company.todayOffer && !unclaimed ? (
+        <div className={styles.todayOffer} role="note">
+          <strong>Hoy: {company.todayOffer.text}</strong>
+          <span>Hasta las {company.todayOffer.until}</span>
+        </div>
+      ) : null}
+
       <RestaurantRouteMapModal
         isOpen={routeMapOpen}
         onClose={() => setRouteMapOpen(false)}

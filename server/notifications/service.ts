@@ -28,6 +28,7 @@ export type NotificationType =
   | 'mission_completed'
   | 'badge_unlocked'
   | 'level_up'
+  | 'today_offer'
 
 export interface NotificationPayload {
   type: NotificationType

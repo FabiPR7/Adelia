@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
+import { MenuSetupRequest } from '../../components/company/MenuSetupRequest'
 import {
   BookOpen,
   Check,
@@ -1404,6 +1405,8 @@ function CompanyMenu({ companyId }: CompanyMenuProps) {
           </span>
         </div>
       </div>
+
+      {demo ? null : <MenuSetupRequest companyId={companyId} hasBoards={boards.length > 0} />}
 
       {error ? (
         <div className={styles.error} role="alert">

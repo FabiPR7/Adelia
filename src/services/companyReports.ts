@@ -222,3 +222,39 @@ function toReservation(row: Record<string, unknown>): Reservation {
     depositStatus: typeof row.depositStatus === 'string' ? row.depositStatus as Reservation['depositStatus'] : null,
   }
 }
+
+/** «Lo que Lunelia te ha traído» en un mes (por defecto, el que va en curso). */
+export interface LuneliaImpact {
+  month: string
+  reservations: number
+  pax: number
+  estimatedRevenueCents: number
+  ticketCents: number
+  depositsKept: number
+  depositsKeptCents: number
+  profileViews: number
+  menuViews: number
+  qrScans: number
+  linkVisits: number
+  promoClaims: number
+  favorites: number
+}
+
+const DEMO_IMPACT: Omit<LuneliaImpact, 'month'> = {
+  reservations: 34, pax: 112, estimatedRevenueCents: 280000, ticketCents: 2500, depositsKept: 3, depositsKeptCents: 9000,
+  profileViews: 1240, menuViews: 410, qrScans: 86, linkVisits: 154, promoClaims: 27, favorites: 19,
+}
+
+export async function fetchLuneliaImpact(companyId: string): Promise<LuneliaImpact> {
+  if (isDemoCompanyId(companyId)) {
+    const now = new Date()
+    return { month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`, ...DEMO_IMPACT }
+  }
+  const data = await callCompanyApi<{ impact: LuneliaImpact }>(
+    `/${encodeURIComponent(companyId)}/reports/impact`,
+    'GET',
+    undefined,
+    'No se pudo cargar el resumen del mes.',
+  )
+  return data.impact
+}

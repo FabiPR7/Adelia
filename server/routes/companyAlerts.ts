@@ -46,12 +46,16 @@ router.get('/alerts', withAccount('No se pudieron cargar los avisos.', async (_r
 
 router.put('/alerts', withAccount('No se pudo guardar.', async (req, res, account) => {
   const emailEnabled: unknown = req.body?.emailEnabled
-  if (typeof emailEnabled !== 'boolean') {
+  const monthlySummaryEnabled: unknown = req.body?.monthlySummaryEnabled
+  const patch: { emailEnabled?: boolean; monthlySummaryEnabled?: boolean } = {}
+  if (typeof emailEnabled === 'boolean') patch.emailEnabled = emailEnabled
+  if (typeof monthlySummaryEnabled === 'boolean') patch.monthlySummaryEnabled = monthlySummaryEnabled
+  if (Object.keys(patch).length === 0) {
     res.status(400).json({ error: 'Elige si quieres recibir correos o no.' })
     return
   }
-  await saveCompanyAlertSettings(account.companyId, emailEnabled)
-  res.json({ emailEnabled })
+  await saveCompanyAlertSettings(account.companyId, patch)
+  res.json(patch)
 }))
 
 router.post('/alerts/device', withAccount('No se pudieron activar los avisos.', async (req, res, account) => {

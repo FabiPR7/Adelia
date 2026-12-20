@@ -35,6 +35,8 @@ const PublicBookingPage = lazy(() => import('./pages/PublicBookingPage'))
 const EatNowPage = lazy(() => import('./pages/EatNowPage'))
 const PublicMenuPage = lazy(() => import('./pages/PublicMenuPage'))
 const PublicMenuViewPage = lazy(() => import('./pages/PublicMenuViewPage'))
+const PinchoRoutePage = lazy(() => import('./pages/PinchoRoutePage').then((module) => ({ default: module.PinchoRoutePage })))
+const PinchoCheckinPage = lazy(() => import('./pages/PinchoRoutePage').then((module) => ({ default: module.PinchoCheckinPage })))
 const PublicRestaurantPromotionsPage = lazy(() => import('./pages/PublicRestaurantPromotionsPage'))
 const PublicPromotionLandingPage = lazy(() => import('./pages/PublicPromotionLandingPage'))
 const PublicCancelReservation = lazy(() => import('./pages/PublicCancelReservation'))
@@ -303,6 +305,8 @@ function App() {
           </Suspense>
         }
       />
+      <Route path="/ruta-pincho" element={<Suspense fallback={null}><PinchoRoutePage /></Suspense>} />
+      <Route path="/pincho/:companyId" element={<Suspense fallback={null}><PinchoCheckinPage /></Suspense>} />
       <Route
         path="/reservar/:slug"
         element={

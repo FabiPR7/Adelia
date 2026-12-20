@@ -24,6 +24,7 @@ export type NotificationType =
   | 'mission_completed'
   | 'badge_unlocked'
   | 'level_up'
+  | 'today_offer'
   | 'admin_message'
 
 export interface NotificationData {

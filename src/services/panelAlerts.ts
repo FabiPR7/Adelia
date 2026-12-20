@@ -7,6 +7,8 @@ export type DeviceAlertSupport = 'ok' | 'needs-install' | 'blocked' | 'unsupport
 
 export interface CompanyAlertSettings {
   emailEnabled: boolean
+  /** «Tu mes en Lunelia»: el correo del día 1 con lo que le trajo la app. */
+  monthlySummaryEnabled: boolean
   emailTo: string
 }
 
@@ -111,4 +113,8 @@ export function fetchAlertSettings(): Promise<CompanyAlertSettings> {
 
 export async function saveEmailAlerts(emailEnabled: boolean): Promise<void> {
   await callCompanyApi('/alerts', 'PUT', { emailEnabled })
+}
+
+export async function saveMonthlySummary(monthlySummaryEnabled: boolean): Promise<void> {
+  await callCompanyApi('/alerts', 'PUT', { monthlySummaryEnabled })
 }

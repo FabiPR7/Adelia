@@ -8,6 +8,7 @@ import {
   enableDeviceAlerts,
   fetchAlertSettings,
   saveEmailAlerts,
+  saveMonthlySummary,
   sendTestAlert,
   type CompanyAlertSettings,
 } from '../../services/panelAlerts'
@@ -23,7 +24,7 @@ interface CompanyAlertsSettingsProps {
 
 type Message = { ok: boolean; text: string } | null
 
-const DEMO_SETTINGS: CompanyAlertSettings = { emailEnabled: true, emailTo: 'hola@laterraza.demo' }
+const DEMO_SETTINGS: CompanyAlertSettings = { emailEnabled: true, monthlySummaryEnabled: true, emailTo: 'hola@laterraza.demo' }
 
 /** Ajustes → Avisos: cómo se entera el local de cada reserva sin tener el panel abierto. */
 function CompanyAlertsSettings({ onOpenTab }: CompanyAlertsSettingsProps) {
@@ -53,14 +54,15 @@ function CompanyAlertsSettings({ onOpenTab }: CompanyAlertsSettingsProps) {
     return () => { cancelled = true }
   }, [demo, attempt])
 
-  const toggleEmail = async (emailEnabled: boolean) => {
+  const toggleEmail = async (field: 'emailEnabled' | 'monthlySummaryEnabled', value: boolean) => {
     if (!settings || demo) return
     const previous = settings
     setEmailMessage(null)
-    setSettings({ ...settings, emailEnabled })
+    setSettings({ ...settings, [field]: value })
     setSavingEmail(true)
     try {
-      await saveEmailAlerts(emailEnabled)
+      if (field === 'emailEnabled') await saveEmailAlerts(value)
+      else await saveMonthlySummary(value)
     } catch (error) {
       setSettings(previous)
       setEmailMessage({ ok: false, text: friendlyErrorMessage(error, 'No se pudo guardar.') })
@@ -159,7 +161,21 @@ function CompanyAlertsSettings({ onOpenTab }: CompanyAlertsSettingsProps) {
                 className={styles.switch}
                 checked={settings.emailEnabled}
                 disabled={savingEmail || Boolean(demo)}
-                onChange={(event) => void toggleEmail(event.target.checked)}
+                onChange={(event) => void toggleEmail('emailEnabled', event.target.checked)}
+              />
+            </label>
+            <label className={styles.row}>
+              <span>
+                <strong>Resumen de cada mes</strong>
+                <span className={account.hint}>El día 1: reservas, comensales y visitas que te trajo Lunelia.</span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className={styles.switch}
+                checked={settings.monthlySummaryEnabled}
+                disabled={savingEmail || Boolean(demo)}
+                onChange={(event) => void toggleEmail('monthlySummaryEnabled', event.target.checked)}
               />
             </label>
             <button type="button" className={account.secondary} onClick={() => onOpenTab('contact')}>

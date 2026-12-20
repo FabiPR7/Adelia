@@ -145,6 +145,16 @@ import {
 import styles from './CompanySettings.module.css'
 import { useQrScanCounts } from '../../hooks/useQrScanCounts'
 import QrScanBadge from '../../components/QrScanBadge'
+import { GroupMenusEditor } from '../../components/company/GroupMenusEditor'
+import { PinchoPoteSettings } from '../../components/company/PinchoPoteSettings'
+import { withLinkMark, type LinkKind } from '../../utils/qrScan'
+
+/** Dónde poner el enlace de reservas; cada uno lleva su marca para contarlo aparte. */
+const CHANNEL_LINKS: Array<{ kind: LinkKind; label: string; hint: string }> = [
+  { kind: 'google', label: 'Google Maps', hint: 'En tu Perfil de Empresa de Google, en «Enlaces de reserva».' },
+  { kind: 'instagram', label: 'Instagram', hint: 'Editar perfil → Enlaces → pega el enlace.' },
+  { kind: 'whatsapp', label: 'WhatsApp', hint: 'Para mandarlo a quien te pide mesa por mensaje.' },
+]
 
 const FloorPlanEditor = lazy(() => import('../../components/FloorPlanEditor'))
 
@@ -456,6 +466,7 @@ const CompanySettings = forwardRef(function CompanySettings(
   // Confirmación propia para quitar un mapa (window.confirm lo bloquean muchos navegadores).
   const [removeMapConfirm, setRemoveMapConfirm] = useState<{ removedName: string; fallbackName: string } | null>(null)
   const [linkCopied, setLinkCopied] = useState(false)
+  const [channelCopied, setChannelCopied] = useState<LinkKind | null>(null)
   const clientLinkInputRef = useRef<HTMLInputElement>(null)
   const [isPosterPickerOpen, setIsPosterPickerOpen] = useState(false)
   const [timeSlotMinutesInput, setTimeSlotMinutesInput] = useState('')
@@ -1244,6 +1255,18 @@ const CompanySettings = forwardRef(function CompanySettings(
     setError('No se pudo copiar automáticamente. Mantén pulsado el enlace y elige «Copiar».')
   }
 
+  // El enlace con su marca (?via=google…): así el resumen del mes dice cuántos llegan por cada sitio.
+  const handleCopyChannelLink = async (kind: LinkKind) => {
+    setError(null)
+    const copied = await copyTextToClipboard(withLinkMark(clientBookingUrl, kind))
+    if (copied) {
+      setChannelCopied(kind)
+      window.setTimeout(() => setChannelCopied((current) => (current === kind ? null : current)), 2000)
+      return
+    }
+    setError(`No se pudo copiar. Copia este enlace a mano: ${withLinkMark(clientBookingUrl, kind)}`)
+  }
+
   const selectedPlan =
     form.floorPlans.find((plan) => plan.id === (selectedMapId || form.floorPlans[0]?.id))
     ?? form.floorPlans[0]
@@ -1512,6 +1535,28 @@ const CompanySettings = forwardRef(function CompanySettings(
                   <Download size={15} aria-hidden="true" />
                   Cartel A4 para la puerta
                 </button>
+              </div>
+              <div className={styles.channelBlock}>
+                <span className={styles.fieldTitle}>Ponlo donde ya te buscan</span>
+                <ul className={styles.channelList}>
+                  {CHANNEL_LINKS.map((channel) => (
+                    <li key={channel.kind} className={styles.channelRow}>
+                      <span className={styles.channelText}>
+                        <strong>{channel.label}</strong>
+                        <span>{channel.hint}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.shareAction}
+                        onClick={() => void handleCopyChannelLink(channel.kind)}
+                        disabled={!company}
+                      >
+                        {channelCopied === channel.kind ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                        {channelCopied === channel.kind ? 'Copiado' : 'Copiar'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
             <div className={styles.qrPreview}>
@@ -2309,6 +2354,26 @@ const CompanySettings = forwardRef(function CompanySettings(
                 ) : null}
               </>
             ) : null}
+          </div>
+        ) : null}
+
+        {form.reservationMode !== 'none' && company ? (
+          <div className={styles.settingsCard}>
+            <div className={styles.settingsCardHead}>
+              <h3>Menús de grupo</h3>
+              <p>Despedidas, cumpleaños, empresas: el cliente lo elige al reservar.</p>
+            </div>
+            <GroupMenusEditor companyId={company.id} demo={Boolean(demo)} />
+          </div>
+        ) : null}
+
+        {company ? (
+          <div className={styles.settingsCard}>
+            <div className={styles.settingsCardHead}>
+              <h3>Pincho pote</h3>
+              <p>Entra en la ruta semanal de bares cercanos.</p>
+            </div>
+            <PinchoPoteSettings companyId={company.id} companyName={company.name} demo={Boolean(demo)} />
           </div>
         ) : null}
 

@@ -1424,3 +1424,28 @@
     padding-inline: 1.5rem;
   }
 }
+
+.todayOffer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 1rem auto 0;
+  width: min(100% - 2rem, 960px);
+  padding: 0.85rem 1.1rem;
+  border-radius: 12px;
+  background: var(--color-sand);
+  color: #fff;
+}
+
+.todayOffer strong {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.todayOffer span {
+  font-size: 0.85rem;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}

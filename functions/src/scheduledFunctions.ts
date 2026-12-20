@@ -10,6 +10,8 @@ import { cleanupRateLimits } from './middleware/rateLimiter'
 import { refreshRecentDailyStats } from '../server/admin/dailyStats.ts'
 import { evaluateAllCompanyFrames } from '../server/league/frameNightly.ts'
 import { madridYmd } from '../server/utils/madridDateTime.ts'
+import { sendMonthlyImpactReports } from '../server/notifications/monthlyImpactReport.ts'
+import { resendApiKey } from './secrets.ts'
 
 /**
  * Borra los documentos caducados en tandas de 400 (hasta 50 tandas por noche).
@@ -193,5 +195,24 @@ export const cardFramesNightly = onSchedule(
   async () => {
     const evaluated = await evaluateAllCompanyFrames()
     console.log(`Card frames nightly: ${evaluated} locales revisados`)
+  },
+)
+
+/**
+ * El día 1 de cada mes a las 10: «Tu mes en Lunelia» a cada local (lo que le trajo
+ * el mes anterior). Si falla a medias, al relanzarla no repite a quien ya lo recibió.
+ */
+export const monthlyImpactReports = onSchedule(
+  {
+    schedule: '0 10 1 * *',
+    timeZone: 'Europe/Madrid',
+    region: 'europe-west1',
+    timeoutSeconds: 540,
+    memory: '512MiB',
+    secrets: [resendApiKey],
+  },
+  async () => {
+    const result = await sendMonthlyImpactReports()
+    console.log(`Monthly impact reports: ${result.sent} enviados, ${result.skipped} sin enviar, ${result.failed} fallidos`)
   },
 )

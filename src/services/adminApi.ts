@@ -238,6 +238,17 @@ export interface AdminRestaurantReport {
 
 export type AdminSuggestionStatus = 'new' | 'read' | 'done'
 
+export interface AdminMenuSetupRequest {
+  id: string
+  companyId: string
+  companyName: string
+  contactEmail: string
+  note: string
+  photos: string[]
+  status: 'pending' | 'done'
+  createdAt: string | null
+}
+
 export interface AdminSuggestion {
   id: string
   customerUid: string
@@ -267,6 +278,9 @@ export const adminApi = {
   setReportStatus: (id: string, status: AdminReportStatus, adminNote = '') =>
     request<{ ok: true }>(`/reports/${encodeURIComponent(id)}`, 'POST', { status, adminNote }),
   suggestions: () => request<{ suggestions: AdminSuggestion[] }>('/suggestions'),
+  menuSetupRequests: () => request<{ requests: AdminMenuSetupRequest[] }>('/menu-setup'),
+  setMenuSetupStatus: (id: string, status: 'pending' | 'done') =>
+    request<{ ok: true }>(`/menu-setup/${encodeURIComponent(id)}`, 'POST', { status }),
   setSuggestionStatus: (id: string, status: AdminSuggestionStatus, adminNote = '') =>
     request<{ ok: true }>(`/suggestions/${encodeURIComponent(id)}`, 'POST', { status, adminNote }),
   stats: (days: number) => request<AdminStats>(`/stats?days=${days}`),

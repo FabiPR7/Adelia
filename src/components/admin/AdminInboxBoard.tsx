@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   adminApi,
+  type AdminMenuSetupRequest,
   type AdminReportStatus,
   type AdminRestaurantReport,
   type AdminSuggestion,
@@ -31,13 +32,14 @@ function formatDate(value: string | null): string {
   return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date)
 }
 
-type InboxTab = 'reports' | 'suggestions'
+type InboxTab = 'reports' | 'suggestions' | 'menus'
 
 /** Reportes de restaurantes y sugerencias que envían los clientes. */
 function AdminInboxBoard() {
   const [tab, setTab] = useState<InboxTab>('reports')
   const [reports, setReports] = useState<AdminRestaurantReport[]>([])
   const [suggestions, setSuggestions] = useState<AdminSuggestion[]>([])
+  const [menuRequests, setMenuRequests] = useState<AdminMenuSetupRequest[]>([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -47,9 +49,14 @@ function AdminInboxBoard() {
     setLoading(true)
     setError(null)
     try {
-      const [reportData, suggestionData] = await Promise.all([adminApi.reports(), adminApi.suggestions()])
+      const [reportData, suggestionData, menuData] = await Promise.all([
+        adminApi.reports(),
+        adminApi.suggestions(),
+        adminApi.menuSetupRequests().catch(() => ({ requests: [] as AdminMenuSetupRequest[] })),
+      ])
       setReports(reportData.reports)
       setSuggestions(suggestionData.suggestions)
+      setMenuRequests(menuData.requests)
     } catch (err) {
       setError(friendlyErrorMessage(err, 'No se pudo cargar el buzón.'))
     } finally {
@@ -63,6 +70,8 @@ function AdminInboxBoard() {
 
   const openReports = reports.filter((report) => report.status === 'open' || report.status === 'reviewing')
   const newSuggestions = suggestions.filter((suggestion) => suggestion.status === 'new')
+  const pendingMenus = menuRequests.filter((item) => item.status === 'pending')
+  const visibleMenus = showClosed ? menuRequests : pendingMenus
 
   // Locales con más de un reporte abierto: los que más hay que mirar.
   const repeatOffenders = useMemo(() => {
@@ -120,6 +129,19 @@ function AdminInboxBoard() {
     }
   }
 
+  const updateMenuRequest = async (item: AdminMenuSetupRequest, status: 'pending' | 'done') => {
+    setSavingId(item.id)
+    setError(null)
+    try {
+      await adminApi.setMenuSetupStatus(item.id, status)
+      setMenuRequests((current) => current.map((entry) => (entry.id === item.id ? { ...entry, status } : entry)))
+    } catch (err) {
+      setError(friendlyErrorMessage(err, 'No se pudo guardar.'))
+    } finally {
+      setSavingId(null)
+    }
+  }
+
   const updateSuggestion = async (suggestion: AdminSuggestion, status: AdminSuggestionStatus) => {
     setSavingId(suggestion.id)
     setError(null)
@@ -163,6 +185,9 @@ function AdminInboxBoard() {
           </button>
           <button type="button" role="tab" aria-selected={tab === 'suggestions'} className={tab === 'suggestions' ? styles.tabOn : ''} onClick={() => setTab('suggestions')}>
             Sugerencias{newSuggestions.length ? ` · ${newSuggestions.length}` : ''}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'menus'} className={tab === 'menus' ? styles.tabOn : ''} onClick={() => setTab('menus')}>
+            Cartas por montar{pendingMenus.length ? ` · ${pendingMenus.length}` : ''}
           </button>
         </div>
         <label className={styles.toggle}>
@@ -236,6 +261,46 @@ function AdminInboxBoard() {
                       {status === 'open' ? 'Reabrir' : REPORT_STATUS_LABEL[status]}
                     </button>
                   ))}
+              </div>
+            </article>
+          ))
+        ) : tab === 'menus' ? (
+          visibleMenus.length === 0 ? (
+            <p className={ops.empty}>{showClosed ? 'Aún no hay cartas pedidas.' : 'No hay cartas por montar.'}</p>
+          ) : visibleMenus.map((item) => (
+            <article key={item.id} className={styles.item}>
+              <header className={styles.itemHead}>
+                <div>
+                  <strong>{item.companyName || item.companyId}</strong>
+                  <span className={styles.reason}>{item.photos.length} foto{item.photos.length === 1 ? '' : 's'} de la carta</span>
+                </div>
+                <span className={`${ops.chip} ${item.status === 'pending' ? ops.pending : ops.paid}`}>
+                  {item.status === 'pending' ? 'Por montar' : 'Montada'}
+                </span>
+              </header>
+              {item.note ? <p className={styles.message}>{item.note}</p> : null}
+              <p className={styles.meta}>
+                {item.photos.map((url, index) => (
+                  <a key={url} href={url} target="_blank" rel="noreferrer" className={styles.mailLink} style={{ marginRight: '0.75rem' }}>
+                    Foto {index + 1}
+                  </a>
+                ))}
+              </p>
+              <p className={styles.meta}>{[formatDate(item.createdAt), item.contactEmail].filter(Boolean).join(' · ')}</p>
+              <div className={ops.actions}>
+                {item.contactEmail ? (
+                  <a className={styles.mailLink} href={`mailto:${item.contactEmail}?subject=${encodeURIComponent('Tu carta en Lunelia')}`}>
+                    Escribir al local
+                  </a>
+                ) : null}
+                <button
+                  type="button"
+                  className={item.status === 'pending' ? ops.primary : ops.ghost}
+                  disabled={savingId === item.id}
+                  onClick={() => void updateMenuRequest(item, item.status === 'pending' ? 'done' : 'pending')}
+                >
+                  {item.status === 'pending' ? 'Marcar como montada' : 'Volver a pendiente'}
+                </button>
               </div>
             </article>
           ))

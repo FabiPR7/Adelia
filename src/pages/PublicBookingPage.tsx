@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { formatGroupMenuPrice, groupMenusForPax } from '../utils/groupMenus'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Calendar from '../components/Calendar'
 import BookingRestaurantLanding from '../components/booking/BookingRestaurantLanding'
@@ -121,6 +122,10 @@ function PublicBookingPage() {
   const [clientPhone, setClientPhone] = useState('')
   const [pax, setPax] = useState(2)
   const [notes, setNotes] = useState('')
+  const [groupMenuId, setGroupMenuId] = useState('')
+  // Menús de grupo del local que valen para este número de personas.
+  const availableGroupMenus = groupMenusForPax(company?.groupMenus, pax)
+  const chosenGroupMenu = availableGroupMenus.find((menu) => menu.id === groupMenuId) ?? null
   const [pageView, setPageView] = useState<PageView>('landing')
   const [activePromo, setActivePromo] = useState<PublicPromotion | null>(null)
   const [promoResolved, setPromoResolved] = useState(!searchParams.get('promo'))
@@ -705,6 +710,7 @@ function PublicBookingPage() {
         clientPhone: bookingPhone,
         pax,
         notes: notes.trim(),
+        ...(chosenGroupMenu ? { groupMenuId: chosenGroupMenu.id } : {}),
         ...(activePromo ? { promotionId: activePromo.id } : {}),
         ...(depositRequired && depositIntent?.paymentIntentId
           ? { depositPaymentIntentId: depositIntent.paymentIntentId }
@@ -1196,6 +1202,23 @@ function PublicBookingPage() {
                         </div>
                       )
                     })()}
+                    {availableGroupMenus.length > 0 ? (
+                      <label>
+                        Menú de grupo (opcional)
+                        <select value={chosenGroupMenu?.id ?? ''} onChange={(event) => setGroupMenuId(event.target.value)}>
+                          <option value="">Sin menú, pedimos allí</option>
+                          {availableGroupMenus.map((menu) => (
+                            <option key={menu.id} value={menu.id}>
+                              {menu.name} · {formatGroupMenuPrice(menu.pricePerPersonCents)}/persona
+                            </option>
+                          ))}
+                        </select>
+                        {chosenGroupMenu?.description ? <small>{chosenGroupMenu.description}</small> : null}
+                        {chosenGroupMenu ? (
+                          <small>Total aproximado: {formatGroupMenuPrice(chosenGroupMenu.pricePerPersonCents * pax)} ({pax} personas). Se paga en el local.</small>
+                        ) : null}
+                      </label>
+                    ) : null}
                     <label>
                       Descripción (opcional)
                       <textarea

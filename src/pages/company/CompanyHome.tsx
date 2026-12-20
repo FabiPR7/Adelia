@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { LuneliaImpactCard } from '../../components/company/LuneliaImpactCard'
+import { TodayOfferCard } from '../../components/company/TodayOfferCard'
+import { useCompanyDemo } from '../../context/CompanyDemoContext'
 import { useAuth } from '../../context/AuthContext'
 import { useCompanyNotifications } from '../../hooks/useCompanyNotifications'
 import { useNewReservationNotice } from '../../hooks/useNewReservationNotice'
@@ -184,6 +187,7 @@ function delta(
 function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay, onNewReservation }: CompanyHomeProps) {
   const { company } = useAuth()
   const { notifications } = useCompanyNotifications()
+  const demo = useCompanyDemo()
   const [reservations, setReservations] = useState<Reservation[]>([])
   // null = no se pudo cargar (no es lo mismo que «no tienes ninguna»).
   const [tables, setTables] = useState<RestaurantTable[] | null>([])
@@ -540,6 +544,10 @@ function CompanyHome({ companyId, onOpenTab, onOpenReservationsDay, onNewReserva
           </span>
         </section>
       </div>
+
+      <TodayOfferCard companyId={companyId} demo={Boolean(demo)} />
+
+      <LuneliaImpactCard companyId={companyId} />
 
       <div className={styles.mainGrid}>
         <section className={`${styles.card} ${styles.serviceCard}`}>

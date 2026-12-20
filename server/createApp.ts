@@ -27,6 +27,9 @@ import reservationEmailRouter from './routes/reservationEmail.ts'
 import companyReservationChangesRouter from './routes/companyReservationChanges.ts'
 import companySettingsRouter from './routes/companySettings.ts'
 import companyMenuRouter from './routes/companyMenu.ts'
+import companyMenuSetupRouter from './routes/companyMenuSetup.ts'
+import companyTodayOfferRouter from './routes/companyTodayOffer.ts'
+import { companyPinchoRouter, customerPinchoRouter, publicPinchoRouter } from './routes/pincho.ts'
 import companyPromotionsRouter from './routes/companyPromotions.ts'
 import companyPinAndReviewsRouter from './routes/companyPinAndReviews.ts'
 import adminWritesRouter from './routes/adminWrites.ts'
@@ -143,6 +146,9 @@ export function createApp() {
   app.use('/api/company', companyReservationChangesRouter)
   app.use('/api/company', companySettingsRouter)
   app.use('/api/company', companyMenuRouter)
+  app.use('/api/company', companyMenuSetupRouter)
+  app.use('/api/company', companyTodayOfferRouter)
+  app.use('/api/company', companyPinchoRouter)
   app.use('/api/company', companyPromotionsRouter)
   app.use('/api/company', companyPinAndReviewsRouter)
   app.use('/api/company', companyEmailRouter)
@@ -162,6 +168,7 @@ export function createApp() {
   app.use('/api/public/menus', publicMenusRouter)
   app.use('/api/public/reservations', reservationMinSpendRouter)
   app.use('/api/public/cities', citiesRouter)
+  app.use('/api/public/pincho', publicPinchoRouter)
   app.use('/api/public/geocode', geocodeRouter)
   app.use('/api/uploads', uploadsRouter)
   app.use('/api/public/client-errors', clientErrorsRouter)
@@ -171,6 +178,7 @@ export function createApp() {
   app.use('/api/customer/notifications', customerNotificationsRouter)
   app.use('/api/customer/friends', customerFriendsRouter)
   app.use('/api/customer/favorites', customerFavoritesRouter)
+  app.use('/api/customer/pincho', customerPinchoRouter)
   app.use('/api/customer/reservations', customerReservationsRouter)
   app.use('/api/customer/reservation-invites', customerReservationInvitesRouter)
   app.use('/api/customer/reservation-challenges', customerReservationChallengesRouter)

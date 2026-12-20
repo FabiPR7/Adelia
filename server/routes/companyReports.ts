@@ -5,6 +5,7 @@ import { ensureCompanyOwner } from '../auth/verifyRequest.ts'
 import { madridDateTime } from '../utils/madridDateTime.ts'
 import { ledgerReady, loadLedgerParts } from '../stats/companyLedger.ts'
 import { reportClientKey } from '../../src/utils/clientReportKey.ts'
+import { computeMonthlyImpact, currentMadridMonth } from '../stats/monthlyImpact.ts'
 
 /**
  * Informes: las reservas de un periodo (mes, trimestre o año) leídas por el servidor
@@ -410,6 +411,34 @@ router.get('/:companyId/reports/reservations/summary', async (req: Request<Recor
   } catch (error) {
     console.error('company reports summary error:', error)
     res.status(500).json({ error: 'No se pudo cargar la comparación.' })
+  }
+})
+
+/** «Lo que Lunelia te ha traído» del mes (por defecto, el que va en curso). */
+const impactCache = new Map<string, { at: number; impact: unknown }>()
+router.get('/:companyId/reports/impact', async (req: Request<Record<string, string>>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    const current = currentMadridMonth()
+    const year = req.query.year === undefined ? current.year : Number(req.query.year)
+    const month = req.query.month === undefined ? current.month : Number(req.query.month)
+    if (!Number.isInteger(year) || year < 2020 || year > current.year + 1 || !Number.isInteger(month) || month < 1 || month > 12) {
+      res.status(400).json({ error: 'Mes no válido.' })
+      return
+    }
+    const key = `${companyId}:${year}-${month}`
+    const hit = impactCache.get(key)
+    if (hit && Date.now() - hit.at < CACHE_MS) {
+      res.json({ impact: hit.impact })
+      return
+    }
+    const impact = await computeMonthlyImpact(companyId, year, month)
+    remember(impactCache, key, { at: Date.now(), impact })
+    res.json({ impact })
+  } catch (error) {
+    console.error('company reports impact error:', error)
+    res.status(500).json({ error: 'No se pudo cargar el resumen del mes.' })
   }
 })
 

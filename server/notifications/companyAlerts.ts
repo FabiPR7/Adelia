@@ -33,7 +33,7 @@ function deviceId(token: string): string {
 }
 
 /** Correo del local; si no lo tiene puesto, el correo con el que entra al panel. */
-async function resolveAlertEmail(company: FirebaseFirestore.DocumentData): Promise<string> {
+export async function resolveAlertEmail(company: FirebaseFirestore.DocumentData): Promise<string> {
   const contact = typeof company.contactEmail === 'string' ? company.contactEmail.trim() : ''
   if (isValidClientEmail(contact)) return contact
   const ownerUid = typeof company.ownerUid === 'string' ? company.ownerUid : ''
@@ -49,12 +49,16 @@ export async function readCompanyAlertSettings(companyId: string) {
   ])
   return {
     emailEnabled: settings.data()?.emailEnabled !== false,
+    monthlySummaryEnabled: settings.data()?.monthlySummaryEnabled !== false,
     emailTo: company.exists ? await resolveAlertEmail(company.data()!) : '',
   }
 }
 
-export async function saveCompanyAlertSettings(companyId: string, emailEnabled: boolean): Promise<void> {
-  await settingsRef(companyId).set({ emailEnabled, updatedAt: FieldValue.serverTimestamp() }, { merge: true })
+export async function saveCompanyAlertSettings(
+  companyId: string,
+  patch: { emailEnabled?: boolean; monthlySummaryEnabled?: boolean },
+): Promise<void> {
+  await settingsRef(companyId).set({ ...patch, updatedAt: FieldValue.serverTimestamp() }, { merge: true })
 }
 
 export async function registerAlertDevice(companyId: string, uid: string, token: string): Promise<void> {

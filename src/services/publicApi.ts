@@ -117,6 +117,10 @@ export interface PublicBookingCompany {
   depositPerGuestCents: number | null
   depositEnabled: boolean
   depositCancellationHours: number | null
+  /** Menús cerrados para grupos que el cliente puede elegir al reservar. */
+  groupMenus?: import('../utils/groupMenus').GroupMenu[]
+  /** «Mesas libres hoy»: aviso del local que vale hoy hasta una hora. */
+  todayOffer?: import('../utils/todayOffer').TodayOffer | null
   stripeAccountId: string | null
   stripeChargesEnabled: boolean
   stripeDetailsSubmitted: boolean
@@ -167,6 +171,8 @@ export interface PublicBookingPayload {
   inviteeUids?: string[]
   /** «No quiero recibir ofertas» en los correos de reserva. */
   marketingOptOut?: boolean
+  /** Menú de grupo elegido (si el local los ofrece y van suficientes personas). */
+  groupMenuId?: string
 }
 
 async function readPublicError(response: Response, fallback: string): Promise<string> {

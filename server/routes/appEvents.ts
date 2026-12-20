@@ -54,10 +54,16 @@ const EVENT_INCREMENTS: Record<string, (entityId: string, entityKind: string) =>
     ...(kind === 'carta' && id ? [`qrMenuBoards.${id}`] : []),
   ],
   reservation_from_qr: () => ['reservations.fromQr'],
+  // Alguien entra por el enlace que el local puso en Google, Instagram…
+  link_visit: (_id, kind) => ['links.total', `links.${kind}`],
+  reservation_from_link: (_id, kind) => ['reservations.fromLink', `reservations.fromLinks.${kind}`],
 }
 
 /** Tipos de QR que imprime el local (el valor de `?qr=` en el enlace). */
 export const QR_KINDS = new Set(['reservas', 'carta', 'promo'])
+
+/** Sitios donde el local pone su enlace (el valor de `?via=`). */
+export const LINK_KINDS = new Set(['google', 'instagram', 'facebook', 'whatsapp', 'web'])
 
 const ALLOWED_TYPES = new Set(Object.keys(EVENT_INCREMENTS))
 
@@ -83,6 +89,9 @@ function parseEvent(raw: unknown): ParsedEvent | null {
   const entityIdRaw = typeof value.entityId === 'string' ? value.entityId : ''
   const entityKindRaw = typeof value.entityKind === 'string' ? value.entityKind.slice(0, 32) : ''
   if (type === 'qr_scan' && !QR_KINDS.has(entityKindRaw)) {
+    return null
+  }
+  if ((type === 'link_visit' || type === 'reservation_from_link') && !LINK_KINDS.has(entityKindRaw)) {
     return null
   }
   return {

@@ -359,6 +359,54 @@ router.post('/suggestions/:id', async (req: Request, res: Response) => {
   }
 })
 
+/* ───────────── Cartas por montar («Te montamos la carta») ───────────── */
+
+router.get('/menu-setup', async (_req: Request, res: Response) => {
+  try {
+    const snap = await adminDb.collection('menuSetupRequests').orderBy('createdAt', 'desc').limit(200).get()
+      .catch(() => adminDb.collection('menuSetupRequests').limit(200).get())
+    const requests = snap.docs.map((doc) => {
+      const data = doc.data()
+      return {
+        id: doc.id,
+        companyId: String(data.companyId ?? doc.id),
+        companyName: String(data.companyName ?? ''),
+        contactEmail: String(data.contactEmail ?? ''),
+        note: String(data.note ?? ''),
+        photos: Array.isArray(data.photos) ? data.photos.filter((item: unknown): item is string => typeof item === 'string') : [],
+        status: data.status === 'done' ? 'done' : 'pending',
+        createdAt: toIso(data.createdAt),
+      }
+    }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    res.json({ requests })
+  } catch (error) {
+    console.error('admin menu setup list error:', error)
+    res.status(500).json({ error: 'No se pudieron cargar las cartas por montar.' })
+  }
+})
+
+router.post('/menu-setup/:id', async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id ?? '')
+    const status = req.body?.status === 'done' ? 'done' : req.body?.status === 'pending' ? 'pending' : ''
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || !status) {
+      res.status(400).json({ error: 'Estado no válido.' })
+      return
+    }
+    const ref = adminDb.collection('menuSetupRequests').doc(id)
+    if (!(await ref.get()).exists) {
+      res.status(404).json({ error: 'Petición no encontrada.' })
+      return
+    }
+    await ref.set({ status, updatedAt: FieldValue.serverTimestamp() }, { merge: true })
+    await audit(req, 'menuSetup.status', id, { status })
+    res.json({ ok: true })
+  } catch (error) {
+    console.error('admin menu setup update error:', error)
+    res.status(500).json({ error: 'No se pudo guardar.' })
+  }
+})
+
 /* ───────────── Clientes ───────────── */
 
 router.get('/customers/:uid', async (req: Request, res: Response) => {
