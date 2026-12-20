@@ -90,7 +90,7 @@ export async function createSaasCheckoutSession(input: {
     throw new Error('Stripe no está configurado en el servidor.')
   }
   const period = input.period ?? 'monthly'
-  // La oferta de por vida termina el 1/1/2027 (hora de España).
+  // La oferta de por vida termina el 1/1/2028 (hora de España).
   // Stripe exige que el pago siga abierto al menos 30 minutos.
   if (period === 'lifetime' && Date.now() >= LIFETIME_OFFER_END_MS - 30 * 60_000) {
     throw new SaasCheckoutBlockedError('La oferta de por vida ya ha terminado.')
@@ -186,8 +186,8 @@ export async function createSaasCheckoutSession(input: {
   return { url: session.url, testMode: isStripeTestMode() }
 }
 
-/** La oferta de por vida termina el 1/1/2027 a las 0:00 (hora de España). */
-const LIFETIME_OFFER_END_MS = Date.parse('2027-01-01T00:00:00+01:00')
+/** La oferta de por vida termina el 1/1/2028 a las 0:00 (hora de España). */
+const LIFETIME_OFFER_END_MS = Date.parse('2028-01-01T00:00:00+01:00')
 
 let cachedPortalConfigurationId: string | null = null
 

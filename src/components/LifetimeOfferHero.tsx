@@ -40,7 +40,7 @@ function LifetimeOfferHero({ onBuy, busy = false, onSeePlans }: LifetimeOfferHer
         <div className={styles.copy}>
           <p className={styles.badge}>
             <span className={styles.badgeDot} aria-hidden="true" />
-            Oferta de lanzamiento · solo hasta el 1/1/2027
+            Oferta de lanzamiento · solo hasta el 1/1/2028
           </p>
           <h2 id="lifetime-offer-title" className={styles.title}>
             Lunelia {LIFETIME_OFFER.planName} <em>para siempre</em>

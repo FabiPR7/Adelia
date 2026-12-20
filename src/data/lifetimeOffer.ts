@@ -1,14 +1,14 @@
 /**
  * Oferta de lanzamiento: un pago único de 199 € da el plan Local para siempre.
- * Solo se puede comprar hasta el 1 de enero de 2027 (hora de España).
+ * Solo se puede comprar hasta el 1 de enero de 2028 (hora de España).
  */
 export const LIFETIME_OFFER = {
   /** Precio en euros, sin IVA (si cambia, cambia también el precio en Stripe). */
   price: 199,
   priceLabel: '199',
   planName: 'Local',
-  /** 1/1/2027 a las 00:00 en Madrid (invierno, UTC+1). */
-  endsAt: new Date('2027-01-01T00:00:00+01:00'),
+  /** 1/1/2028 a las 00:00 en Madrid (invierno, UTC+1). */
+  endsAt: new Date('2028-01-01T00:00:00+01:00'),
 } as const
 
 export function isLifetimeOfferActive(now = new Date()): boolean {
