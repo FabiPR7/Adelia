@@ -9,6 +9,7 @@ import {
   getOrCreatePinchoToken,
   getWeekRoutes,
   PinchoError,
+  renewPinchoToken,
 } from '../pincho/pinchoService.ts'
 import { PINCHO_ROUTE_REWARD_LUNIS, sanitizePinchoPote } from '../../src/utils/pinchoRoutes.ts'
 
@@ -108,5 +109,16 @@ companyPinchoRouter.put('/:companyId/pincho-pote', async (req: Request<Params>, 
   } catch (error) {
     console.error('pincho settings save error:', error)
     res.status(500).json({ error: 'No se pudo guardar el pincho pote.' })
+  }
+})
+
+companyPinchoRouter.post('/:companyId/pincho-pote/new-qr', async (req: Request<Params>, res: Response) => {
+  try {
+    const { companyId } = req.params
+    if (!(await ensureCompanyOwner(req, res, companyId))) return
+    res.json({ token: await renewPinchoToken(companyId) })
+  } catch (error) {
+    console.error('pincho new qr error:', error)
+    res.status(500).json({ error: 'No se pudo cambiar el QR.' })
   }
 })

@@ -13,6 +13,7 @@ import { activeTodayOffer, cleanTodayOfferText, isValidOfferTime, madridToday } 
 const router = Router()
 type Params = Record<string, string>
 const MAX_NOTIFIED = 2000
+const NOTIFY_BATCH = 25
 
 export async function notifyFavoritesOfTodayOffer(companyId: string, slug: string, name: string, text: string, day: string): Promise<number> {
   if (!slug) return 0
@@ -22,8 +23,10 @@ export async function notifyFavoritesOfTodayOffer(companyId: string, slug: strin
     .limit(MAX_NOTIFIED)
     .get()
   let sent = 0
-  for (const userSnap of snap.docs) {
-    const created = await createCustomerNotification(userSnap.id, {
+  // De 25 en 25: rápido aunque el local tenga muchos favoritos, sin saturar la base.
+  for (let start = 0; start < snap.docs.length; start += NOTIFY_BATCH) {
+    const batch = snap.docs.slice(start, start + NOTIFY_BATCH)
+    const results = await Promise.all(batch.map((userSnap) => createCustomerNotification(userSnap.id, {
       type: 'today_offer',
       title: `Hoy en ${name}`,
       body: text,
@@ -32,8 +35,8 @@ export async function notifyFavoritesOfTodayOffer(companyId: string, slug: strin
       actionLabel: 'Reservar',
       data: { companyId },
       dedupeKey: `today-offer-${companyId}-${day}`,
-    }).catch(() => false)
-    if (created) sent += 1
+    }).catch(() => false)))
+    sent += results.filter(Boolean).length
   }
   return sent
 }

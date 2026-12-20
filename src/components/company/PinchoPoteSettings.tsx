@@ -85,6 +85,27 @@ export function PinchoPoteSettings({ companyId, companyName, demo }: { companyId
     }
   }
 
+  const renewQr = async () => {
+    if (demo) return
+    if (!window.confirm('¿Cambiar el QR? El de antes dejará de valer: tendrás que imprimir el nuevo.')) return
+    setSaving(true)
+    setStatus(null)
+    try {
+      const data = await callCompanyApi<{ token: string }>(
+        `/${encodeURIComponent(companyId)}/pincho-pote/new-qr`,
+        'POST',
+        {},
+        'No se pudo cambiar el QR.',
+      )
+      setState((current) => (current ? { ...current, token: data.token } : current))
+      setStatus({ ok: true, text: 'QR cambiado. Imprime el nuevo.' })
+    } catch (error) {
+      setStatus({ ok: false, text: friendlyErrorMessage(error, 'No se pudo cambiar el QR.') })
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const activeDays = draft.days.length === 0 ? WEEK_ORDER : draft.days
 
   return (
@@ -142,6 +163,10 @@ export function PinchoPoteSettings({ companyId, companyName, demo }: { companyId
                 Ponlo en la barra: quien hace la ruta lo escanea al tomar tu pincho pote.
                 <br />
                 <a href={qr} download={`QR-pincho-pote-${companyName || 'local'}.png`}>Descargar QR</a>
+                {' · '}
+                <button type="button" className={styles.linkButton} onClick={() => void renewQr()} disabled={saving}>
+                  Cambiar QR
+                </button>
               </span>
             </div>
           ) : null}

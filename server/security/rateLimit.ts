@@ -178,7 +178,7 @@ export function createRateLimit(maxRequests: number, windowMs: number, name = 'd
   }
 }
 
-function bucketFor(req: Request): {
+export function bucketFor(req: Request): {
   name: string
   max: number
   windowMs: number
@@ -268,6 +268,7 @@ function bucketFor(req: Request): {
     || url.startsWith('/api/public/booking')
     || url.startsWith('/api/public/discovery')
     || url.startsWith('/api/public/menus')
+    || url.startsWith('/api/public/pincho')
   ) {
     // Solo en memoria y con margen: antes cada lectura pública escribía en la base
     // de datos (más lenta y más cara) y el tope de 45 por IP lo agotaban entre
@@ -275,6 +276,17 @@ function bucketFor(req: Request): {
     // móvil) al ir cargando de 8 en 8. Lo sensible (entrar, PIN, pagos) sigue
     // con su límite estricto y compartido.
     return { name: 'publicRead', max: 240, windowMs: 60_000, key: clientKey(req) }
+  }
+
+  // Ruta de pincho pote: cada visita puede dar Lunis.
+  if (req.method === 'POST' && url.startsWith('/api/customer/pincho/checkin')) {
+    return { name: 'pinchoCheckin', max: 20, windowMs: 10 * 60_000, key: authKey(req), distributed: true, failClosed: true }
+  }
+
+  // Panel: oferta del día (avisa a favoritos), «Te montamos la carta» (manda correo)
+  // y QR del pincho pote. Pocas al día, así que topes bajos.
+  if (req.method !== 'GET' && /^\/api\/company\/[^/]+\/(today-offer|menu-setup|pincho-pote)/.test(url.split('?')[0])) {
+    return { name: 'panelExtras', max: 20, windowMs: 10 * 60_000, key: authKey(req), distributed: true }
   }
 
   // Baja de cuenta (RGPD): pocas llamadas, distribuido y fail-closed.

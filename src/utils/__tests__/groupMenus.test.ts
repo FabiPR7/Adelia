@@ -26,3 +26,33 @@ describe('menús de grupo', () => {
     expect(groupMenuNoteLine(menu, 10)).toBe('Menú de grupo: Despedida · 35,50 €/persona (10 personas, 355 €)')
   })
 })
+
+describe('menús de grupo: datos raros o con mala intención', () => {
+  it('no acepta precios absurdos, negativos ni de texto', () => {
+    expect(sanitizeGroupMenus([
+      { name: 'Gratis', pricePerPersonCents: 0, minPax: 4 },
+      { name: 'Negativo', pricePerPersonCents: -500, minPax: 4 },
+      { name: 'Carísimo', pricePerPersonCents: 100_001, minPax: 4 },
+      { name: 'Texto', pricePerPersonCents: 'mucho', minPax: 4 },
+      { name: 'Infinito', pricePerPersonCents: Infinity, minPax: 4 },
+      { name: 'Grupo enorme', pricePerPersonCents: 3000, minPax: 500 },
+    ])).toEqual([])
+  })
+
+  it('ignora lo que no es una lista o no son menús', () => {
+    expect(sanitizeGroupMenus('menú')).toEqual([])
+    expect(sanitizeGroupMenus({ 0: { name: 'x' } })).toEqual([])
+    expect(sanitizeGroupMenus([null, 3, 'x'])).toEqual([])
+  })
+
+  it('un id con caracteres raros se cambia por uno seguro', () => {
+    const [menu] = sanitizeGroupMenus([{ id: '../../users', name: 'Cena', pricePerPersonCents: 3000, minPax: 4 }])
+    expect(menu.id).toMatch(/^[a-z0-9-]+$/)
+    expect(menu.id).not.toContain('/')
+  })
+
+  it('como mucho 6 menús', () => {
+    const many = Array.from({ length: 10 }, (_, index) => ({ name: `Menú ${index}`, pricePerPersonCents: 3000, minPax: 4 }))
+    expect(sanitizeGroupMenus(many).length).toBeLessThanOrEqual(6)
+  })
+})

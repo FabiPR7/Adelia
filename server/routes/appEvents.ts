@@ -76,7 +76,7 @@ interface ParsedEvent {
   day: string
 }
 
-function parseEvent(raw: unknown): ParsedEvent | null {
+export function parseEvent(raw: unknown): ParsedEvent | null {
   if (!raw || typeof raw !== 'object') {
     return null
   }
