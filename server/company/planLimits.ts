@@ -17,10 +17,10 @@ const PROMO_TYPE_CAPABILITY: Record<string, string> = {
  * respaldo cuando la colección está vacía o no responde.
  */
 const DEFAULT_CAPS: Record<StoredPlanId, Record<string, RemoteCapValue>> = {
-  free: { photos: 3, videos: false, menus: 1, menu_photos: false, menu_pdf: false, active_maps: false, deposits: false, promos_standard: false, promos_offer: false, promos_limited: false, promos_attendance: false },
-  basic: { photos: 5, videos: false, menus: 3, menu_photos: true, menu_pdf: false, active_maps: 1, deposits: true, promos_standard: 3, promos_offer: 3, promos_limited: false, promos_attendance: false },
-  premium: { photos: 10, videos: true, menus: 5, menu_photos: true, menu_pdf: true, active_maps: 5, deposits: true, promos_standard: 10, promos_offer: 10, promos_limited: 10, promos_attendance: 10 },
-  premium_plus: { photos: 10, videos: true, menus: 5, menu_photos: true, menu_pdf: true, active_maps: 5, deposits: true, promos_standard: 10, promos_offer: 10, promos_limited: 10, promos_attendance: 10 },
+  free: { photos: 3, videos: false, menus: 1, tables: 8, menu_photos: false, menu_pdf: false, active_maps: false, deposits: false, promos_standard: false, promos_offer: false, promos_limited: false, promos_attendance: false },
+  basic: { photos: 5, videos: false, menus: 3, tables: 15, menu_photos: true, menu_pdf: false, active_maps: 1, deposits: true, promos_standard: 3, promos_offer: 3, promos_limited: false, promos_attendance: false },
+  premium: { photos: 10, videos: true, menus: 5, tables: 50, menu_photos: true, menu_pdf: true, active_maps: 5, deposits: true, promos_standard: 10, promos_offer: 10, promos_limited: 10, promos_attendance: 10 },
+  premium_plus: { photos: 10, videos: true, menus: 5, tables: 50, menu_photos: true, menu_pdf: true, active_maps: 5, deposits: true, promos_standard: 10, promos_offer: 10, promos_limited: 10, promos_attendance: 10 },
 }
 
 export function parseStoredPlanId(value: unknown): StoredPlanId {

@@ -2,7 +2,7 @@ import { CalendarHeart, Gift, Search, Sparkles, Trophy, UtensilsCrossed } from '
 import FrameOrnaments from '../../../components/FrameOrnaments'
 import frameStyles from '../../../components/cardFrames.module.css'
 import { cardFrameFor, frameHasOrnaments, type CardFrameId } from '../../../data/cardFrames'
-import { cardFrameArt, frameArtOverhang, frameStandsOut } from '../../../data/cardFrameArt'
+import { cardFrameArt, frameArtOverhang, frameTopInset, frameStandsOut } from '../../../data/cardFrameArt'
 import type { LeagueRow } from '../../../services/companyGamification'
 import { CLOUDINARY_DISPLAY, optimizeCloudinaryUrl } from '../../../utils/cloudinaryUrl'
 import { DEFAULT_LEAGUE_PRIZES, DEFAULT_PLAN_DISCOUNT_TIERS, rankRangeLabel, type LeaguePrizes } from './arenaUtils'
@@ -37,7 +37,7 @@ export function CardPreview({
         </span>
       )}
       <span className={styles.cardShade} aria-hidden="true" />
-      <span className={styles.cardName}>{name}</span>
+      <span className={styles.cardName} style={{ marginTop: frameTopInset(frame) }}>{name}</span>
       {frame === 'champion' ? <span className={`${frameStyles.championRibbon} ${styles.cardRibbon}`}>🔥 Campeón</span> : null}
       {caption ? <span className={styles.cardCaption}>{caption}</span> : null}
     </div>

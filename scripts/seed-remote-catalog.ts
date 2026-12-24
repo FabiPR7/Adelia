@@ -131,12 +131,16 @@ if (!write) {
   process.exit(0)
 }
 
-if (!existsSync(serviceAccountPath)) {
+// En el ensayo local (`npm run ensayo`) va al simulador, sin clave.
+const emulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST)
+if (!emulator && !existsSync(serviceAccountPath)) {
   console.error('Falta serviceAccountKey.json')
   process.exit(1)
 }
 
-initializeApp({ credential: cert(JSON.parse(readFileSync(serviceAccountPath, 'utf8'))) })
+initializeApp(emulator
+  ? { projectId: 'adeliadev' }
+  : { credential: cert(JSON.parse(readFileSync(serviceAccountPath, 'utf8'))) })
 const db = getFirestore(undefined, databaseId)
 
 for (let start = 0; start < docs.length; start += 400) {

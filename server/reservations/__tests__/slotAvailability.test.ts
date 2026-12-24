@@ -48,6 +48,15 @@ describe('promoSlotReason', () => {
     expect(promoSlotReason(happy, '14:00', date, ['13:00', '14:00', '15:00'])).toBeNull()
   })
 
+  it('una franja que cruza la medianoche deja reservar por la noche', () => {
+    const late = { type: 'time_limited', activeFromTime: '22:00', activeToTime: '02:00' }
+    const midnight = { type: 'time_limited', activeFromTime: '20:00', activeToTime: '00:00' }
+    expect(promoSlotReason(late, '22:30', date, ['21:00', '22:30'])).toBeNull()
+    expect(promoSlotReason(late, '21:00', date, ['21:00', '22:30'])).toBe('Esta promoción está fuera del horario.')
+    expect(promoSlotReason(midnight, '23:00', date, ['23:00'])).toBeNull()
+    expect(promoSlotReason(midnight, '19:00', date, ['19:00'])).toBe('Esta promoción está fuera del horario.')
+  })
+
   it('asistencia puntual: solo la primera hora libre de la franja', () => {
     expect(promoSlotReason(attendance, '13:00', date, ['13:00', '14:00'])).toBeNull()
     expect(promoSlotReason(attendance, '14:00', date, ['13:00', '14:00'])).toContain('primera hora disponible (13:00)')

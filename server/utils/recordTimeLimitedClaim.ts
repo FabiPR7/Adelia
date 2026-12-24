@@ -201,7 +201,7 @@ export async function recordTimeLimitedPromotionClaimForVerification(
   const productRefs = normalizeProductRefs(promotionData)
   const companyPhotoUrl = resolveCompanyPhotoUrl(companyData)
   const productPhoto = productRefs.find((ref) => ref.photoUrl.trim())?.photoUrl ?? ''
-  const photoUrl = (promotionData.photoUrl as string) ?? productPhoto ?? companyPhotoUrl
+  const photoUrl = (promotionData.photoUrl as string) || productPhoto || companyPhotoUrl
 
   const claim: ClaimedPromotionRecord = {
     promotionId,

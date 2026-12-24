@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { adeliaApiDevPlugin } from './server/viteDevApiPlugin.ts'
+import { luneliaEnsayoPlugin } from './server/viteEnsayoPlugin.ts'
 import { adeliaSecurityHeadersPlugin } from './server/security/viteHeadersPlugin.ts'
 
 /**
@@ -25,7 +26,7 @@ function dropDevViteVars() {
 export default defineConfig(({ command }) => {
   if (command === 'build') dropDevViteVars()
   return {
-    plugins: [react(), tailwindcss(), adeliaSecurityHeadersPlugin(), adeliaApiDevPlugin()],
+    plugins: [react(), tailwindcss(), adeliaSecurityHeadersPlugin(), luneliaEnsayoPlugin(), adeliaApiDevPlugin()],
     server: {
       // Permite abrir el dev server a través de un túnel (cloudflared / ngrok)
       // para probar webhooks. Solo afecta a `npm run dev`.

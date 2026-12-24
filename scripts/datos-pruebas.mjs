@@ -17,9 +17,11 @@ import { Timestamp, getFirestore } from 'firebase-admin/firestore'
 
 const PROJECT = 'adeliadev'
 const KEY_FILE = 'serviceAccountKey.dev.json'
-if (!existsSync(KEY_FILE)) throw new Error(`Falta ${KEY_FILE} (la clave de adeliadev).`)
-const key = JSON.parse(readFileSync(KEY_FILE, 'utf8'))
-if (key.project_id !== PROJECT) throw new Error(`La clave es de ${key.project_id}, no de ${PROJECT}. No hago nada.`)
+// Con `npm run ensayo` va contra el simulador local y no hace falta clave.
+const local = Boolean(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST)
+if (!local && !existsSync(KEY_FILE)) throw new Error(`Falta ${KEY_FILE} (la clave de adeliadev).`)
+const key = local ? null : JSON.parse(readFileSync(KEY_FILE, 'utf8'))
+if (key && key.project_id !== PROJECT) throw new Error(`La clave es de ${key.project_id}, no de ${PROJECT}. No hago nada.`)
 
 const env = parse(readFileSync('.env.pruebas'))
 let password = env.PRUEBAS_PASSWORD
@@ -28,7 +30,7 @@ if (!password) {
   appendFileSync('.env.pruebas', `\nPRUEBAS_PASSWORD=${password}\n`)
 }
 
-initializeApp({ credential: cert(key), projectId: PROJECT })
+initializeApp({ ...(key ? { credential: cert(key) } : {}), projectId: PROJECT })
 const auth = getAuth()
 const db = getFirestore('adelia')
 const arg = (name, fallback) => {
@@ -45,6 +47,12 @@ const BARS = [
   ['mesa-cinco', 'Mesa Cinco (prueba)', 42.4679, -2.4440, 'free', 15],
 ]
 
+// Comidas y noches hasta las dos; los lunes, cerrado.
+const SCHEDULE = Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => [day, {
+  active: day !== 'monday', open: '13:00', close: '02:00', periods: [{ open: '13:00', close: '16:00' }, { open: '20:00', close: '02:00' }],
+}]))
+const CUSTOMERS = [['cliente-prueba', 'cliente@example.com', 'Cliente de prueba'], ['cliente-ana', 'ana@example.com', 'Ana de prueba'], ['cliente-leo', 'leo@example.com', 'Leo de prueba']]
+
 async function account(uid, email, displayName) {
   const data = { email, displayName, password, emailVerified: true }
   await auth.updateUser(uid, data).catch(() => auth.createUser({ uid, ...data }))
@@ -55,7 +63,7 @@ async function seed() {
   const { encodeGeohash } = await import('../server/utils/geohash.ts').catch(() => ({ encodeGeohash: () => 'ezrs' }))
   const base = (slug, name, lat, lng) => ({
     name, slug, latitude: lat, longitude: lng, location: 'Calle de prueba', municipality: 'Logroño', country: 'España',
-    photos: [], logoUrl: '', createdAt: Timestamp.now(),
+    photos: [], logoUrl: '', createdAt: Timestamp.now(), phone: '600000000', timeSlotMinutes: 60, reservationMode: 'optional', schedule: SCHEDULE,
   })
   const index = (id, data, unclaimed) => db.doc(`restaurantIndex/${id}`).set({
     ...data, companyId: id, photoUrl: '', reviewCount: 0, unclaimed, searchText: data.name.toLowerCase(), searchWords: [],
@@ -68,6 +76,8 @@ async function seed() {
     await account(uid, `${slug}@example.com`, name)
     await db.doc(`users/${uid}`).set({ role: 'company', companyId: slug, email: `${slug}@example.com`, displayName: name })
     await db.doc(`companies/${slug}`).set({ ...base(slug, name, lat, lng), ownerUid: uid, planId, planStatus: 'active' })
+    // Sin esta ficha el administrador no lo cuenta como local con acceso propio.
+    await db.doc(`companyCredentials/${slug}`).set({ companyId: slug, loginName: name, updatedAt: Timestamp.now() })
     await db.doc(`companyGamification/${slug}`).set({ name, slug, municipality: 'Logroño', xp: visits * 20 })
     await db.doc(`ledgerMonths/${slug}_${month}`).set({ companyId: slug, month, visits, noShows: 0, claims: 0, ratingSum: 0, ratingCount: 0, updatedAt: Timestamp.now() })
     await index(slug, base(slug, name, lat, lng), false)
@@ -75,16 +85,32 @@ async function seed() {
   await db.doc('companies/sin-reclamar').set({ ...base('sin-reclamar', 'Local sin reclamar (prueba)', 42.4666, -2.4460), unclaimed: true, planId: 'free' })
   await index('sin-reclamar', base('sin-reclamar', 'Local sin reclamar (prueba)', 42.4666, -2.4460), true)
   await db.doc('ledgerConfig/status').set({ ready: true, readyAt: Timestamp.now() })
-  await account('cliente-prueba', 'cliente@example.com', 'Cliente de prueba')
-  await db.doc('users/cliente-prueba').set({
-    role: 'customer', companyId: null, email: 'cliente@example.com', displayName: 'Cliente de prueba', authProvider: 'password',
-    mustChangePassword: false, onboardingCompleted: true, phone: '', phoneVerified: false, photoUrl: '', favoriteSlugs: [], foodPreferences: [], gamification: {},
-  })
-  console.log(`Datos de prueba listos en ${PROJECT}: ${BARS.length} locales, 1 ficha sin reclamar y 1 cliente.`)
+  for (const [slug] of BARS) {
+    for (const [index, capacity] of [2, 4, 6].entries()) {
+      await db.doc(`tables/${slug}-mesa-${index + 1}`).set({ companyId: slug, name: `Mesa ${index + 1}`, capacity, sortOrder: index })
+    }
+    const promo = (id, title, type, from, to) => db.doc(`companies/${slug}/promotions/${id}`).set({
+      type, title, description: 'Promo de prueba', photoUrl: '', offer: { kind: 'discount', discountPercent: 20, bundleGet: null, bundlePay: null, fixedPriceCents: null, customLabel: '' },
+      productRefs: [], active: true, requiresReservation: false, requiredReservations: null, minimumSpendEnabled: false, minimumSpendCents: null,
+      activeFromTime: from, activeToTime: to, maxRedemptions: null, currentRedemptions: 0, arrivalWindowMinutes: null, maxClaimsPerCustomer: null, claimWindowEnabled: false, createdAt: Timestamp.now(),
+    })
+    await promo('noche', '20 % de noche', 'time_limited', '22:00', '02:00')
+    await promo('comida', '20 % en la comida', 'time_limited', '13:00', '16:00')
+  }
+  for (const [uid, email, displayName] of CUSTOMERS) {
+    await account(uid, email, displayName)
+    await db.doc(`users/${uid}`).set({
+      role: 'customer', companyId: null, email, displayName, authProvider: 'password', mustChangePassword: false, onboardingCompleted: true,
+      phone: '600000001', phoneVerified: false, photoUrl: '', favoriteSlugs: [], foodPreferences: [], gamification: {}, createdAt: Timestamp.now(),
+    })
+  }
+  await account('admin-prueba', 'admin@example.com', 'Administración')
+  await db.doc('users/admin-prueba').set({ role: 'admin', email: 'admin@example.com', displayName: 'Administración' })
+  console.log(`Datos de prueba listos en ${PROJECT}: ${BARS.length} locales, 1 ficha sin reclamar, ${CUSTOMERS.length} clientes y 1 administrador.`)
 }
 
 async function login(email) {
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.VITE_FIREBASE_API_KEY}`, {
+  const response = await fetch(`${local ? `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com'}/v1/accounts:signInWithPassword?key=${env.VITE_FIREBASE_API_KEY}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: true }),
   })
   if (!response.ok) throw new Error(`No entra ${email}: ${response.status}`)

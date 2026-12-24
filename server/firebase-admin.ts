@@ -12,7 +12,9 @@ export const serviceAccountPath =
 
 export const hasServiceAccount = existsSync(serviceAccountPath)
 export const isCloudRuntime = Boolean(process.env.K_SERVICE || process.env.FUNCTION_TARGET)
-export const canUseAdminSdk = hasServiceAccount || isCloudRuntime
+/** Simulador local (`npm run ensayo`): no hace falta clave. */
+const isLocalEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST)
+export const canUseAdminSdk = hasServiceAccount || isCloudRuntime || isLocalEmulator
 export const databaseId = process.env.VITE_FIREBASE_DATABASE_ID || 'adelia'
 export const projectId =
   process.env.VITE_FIREBASE_PROJECT_ID ?? process.env.GCLOUD_PROJECT ?? ''

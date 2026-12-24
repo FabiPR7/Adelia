@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { UtensilsCrossed } from 'lucide-react'
 import DiscoveryRatingBadge from './DiscoveryRatingBadge'
@@ -13,7 +13,7 @@ import { trackAppEvent } from '../utils/appEvents'
 import styles from './RestaurantDiscoveryCard.module.css'
 import frameStyles from './cardFrames.module.css'
 import { cardFrameFor, frameHasOrnaments } from '../data/cardFrames'
-import { cardFrameArt, frameStandsOut } from '../data/cardFrameArt'
+import { cardFrameArt, frameStandsOut, frameTopInset } from '../data/cardFrameArt'
 import FrameOrnaments from './FrameOrnaments'
 import { cardHoursCaption } from '../utils/openingHoursFilter'
 
@@ -74,7 +74,10 @@ function RestaurantDiscoveryCard({
   }, [restaurant.id])
 
   return (
-    <article className={`${styles.card} ${standsOut ? styles.cardOrnate : ''}`.trim()}>
+    <article
+      className={`${styles.card} ${standsOut ? styles.cardOrnate : ''}`.trim()}
+      style={{ '--frame-inset': frameTopInset(frame) } as CSSProperties}
+    >
       {standsOut ? <FrameOrnaments frame={frame} /> : null}
       <div
         ref={imageRef}

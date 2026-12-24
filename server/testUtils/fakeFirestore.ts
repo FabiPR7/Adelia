@@ -93,6 +93,7 @@ function compare(a: unknown, b: unknown): number {
 
 export function createFakeFirestore() {
   const store = new Map<string, Doc>()
+  let autoId = 0
 
   function snapshot(path: string) {
     const data = store.get(path)
@@ -136,6 +137,9 @@ export function createFakeFirestore() {
           if (op === 'in') return Array.isArray(value) && value.includes(current)
           if (op === 'array-contains') return Array.isArray(current) && current.includes(value)
           if (op === '>=') return current !== undefined && compare(current, value) >= 0
+          if (op === '>') return current !== undefined && compare(current, value) > 0
+          if (op === '<=') return current !== undefined && compare(current, value) <= 0
+          if (op === '!=') return current !== undefined && current !== value
           if (op === '<') return current !== undefined && compare(current, value) < 0
           throw new Error(`Operador no soportado en la prueba: ${op}`)
         }))
@@ -164,12 +168,22 @@ export function createFakeFirestore() {
   }
 
   function collectionRef(path: string): any {
-    return { ...query(path), doc: (id: string) => docRef(`${path}/${id}`) }
+    return { ...query(path), doc: (id = `auto${++autoId}`) => docRef(`${path}/${id}`) }
   }
 
   const db = {
     collection: (name: string) => collectionRef(name),
     getAll: async (...refs: Array<{ path: string }>) => refs.map((ref) => snapshot(ref.path)),
+    batch: () => {
+      const writes: Array<() => Promise<void>> = []
+      const batch = {
+        set: (ref: any, data: Doc, options?: { merge?: boolean }) => { writes.push(() => ref.set(data, options)); return batch },
+        update: (ref: any, data: Doc) => { writes.push(() => ref.update(data)); return batch },
+        delete: (ref: any) => { writes.push(() => ref.delete()); return batch },
+        commit: async () => { for (const write of writes) await write() },
+      }
+      return batch
+    },
     runTransaction: async <T>(fn: (transaction: any) => Promise<T>): Promise<T> => {
       const writes: Array<() => Promise<void>> = []
       const transaction = {

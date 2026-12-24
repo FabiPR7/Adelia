@@ -240,7 +240,7 @@ function mapPromotionPayload(
     type: (data.type as string) ?? 'time_limited',
     title: (data.title as string) ?? '',
     description: (data.description as string) ?? '',
-    photoUrl: (data.photoUrl as string) ?? productPhoto ?? companyPhotoUrl,
+    photoUrl: (data.photoUrl as string) || productPhoto || companyPhotoUrl,
     offer,
     productRefs,
     requiredReservations: typeof data.requiredReservations === 'number'

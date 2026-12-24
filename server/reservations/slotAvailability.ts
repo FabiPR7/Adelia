@@ -73,7 +73,10 @@ export function isPromoTimeConstrained(promotion: SlotPromotion): boolean {
 
 export function isSlotWithinPromoWindow(time: string, promotion: SlotPromotion): boolean {
   const slot = timeToMinutes(time)
-  return slot >= timeToMinutes(promotion.activeFromTime) && slot < timeToMinutes(promotion.activeToTime)
+  const from = timeToMinutes(promotion.activeFromTime)
+  const to = timeToMinutes(promotion.activeToTime)
+  // «22:00–02:00» o «20:00–00:00» cruzan la medianoche, igual que en promotionAvailability.ts.
+  return from < to ? slot >= from && slot < to : slot >= from || slot < to
 }
 
 /** Asistencia puntual: hoy todavía no ha empezado o ya terminó. */

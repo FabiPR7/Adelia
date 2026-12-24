@@ -73,36 +73,61 @@ function tableOccupiedInSnapshot(
   })
 }
 
-/**
- * Crea la reserva leyendo el día de esa mesa DENTRO de la transacción.
- * Si dos clientes piden el mismo hueco, Firestore reintenta y el segundo recibe 409.
- * La contención es por mesa y día, no global.
- */
-export async function createReservationWithOccupiedSlot<T = void>(options: {
-  reservationRef: DocumentReference
-  reservationData: Record<string, unknown>
+interface TableSlot {
   companyId: string
   tableId: string
   startTime: Date
   endTime: Date
+}
+
+/**
+ * Escribe solo si la mesa está libre a esa hora, comprobándolo DENTRO de la transacción:
+ * si dos piden el mismo hueco, Firestore reintenta y el segundo recibe 409.
+ * La contención es por mesa y franja, no global.
+ */
+async function writeIfSlotFree<T>(
+  slot: TableSlot,
+  write: (transaction: Transaction) => Promise<T>,
+  excludeId?: string,
+): Promise<T> {
+  const overlapQuery = overlapCandidates(slot.companyId, slot.tableId, slot.startTime, slot.endTime)
+  const assertFree = (snap: FirebaseFirestore.QuerySnapshot) => {
+    if (tableOccupiedInSnapshot(snap.docs, slot.tableId, slot.startTime, slot.endTime, excludeId)) {
+      throw new SlotUnavailableError()
+    }
+  }
+
+  // Sin bloqueo: si ya está ocupada se responde al momento. Con mucha gente a la vez,
+  // esperar turno en la transacción tardaba segundos y acababa en error.
+  assertFree(await overlapQuery.get())
+
+  try {
+    return await adminDb.runTransaction(async (transaction) => {
+      assertFree(await transaction.get(overlapQuery))
+      return write(transaction)
+    })
+  } catch (error) {
+    if (isContentionError(error)) {
+      throw new SlotUnavailableError('Hay varias personas reservando esa mesa ahora mismo. Inténtalo de nuevo en unos segundos.')
+    }
+    throw error
+  }
+}
+
+/** Demasiadas escrituras a la vez sobre lo mismo (código 10, ABORTED). */
+function isContentionError(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 10
+}
+
+export async function createReservationWithOccupiedSlot<T = void>(options: TableSlot & {
+  reservationRef: DocumentReference
+  reservationData: Record<string, unknown>
   prepare?: (transaction: Transaction) => Promise<T>
   apply?: (transaction: Transaction, prepared: T) => void
   /** Documento que solo puede existir una vez (p. ej. la fianza): si ya existe, falla todo. */
   claimRef?: DocumentReference
 }): Promise<T | undefined> {
-  const overlapQuery = overlapCandidates(options.companyId, options.tableId, options.startTime, options.endTime)
-
-  return adminDb.runTransaction(async (transaction) => {
-    const overlapSnap = await transaction.get(overlapQuery)
-    if (tableOccupiedInSnapshot(
-      overlapSnap.docs,
-      options.tableId,
-      options.startTime,
-      options.endTime,
-    )) {
-      throw new SlotUnavailableError()
-    }
-
+  return writeIfSlotFree(options, async (transaction) => {
     const prepared = options.prepare
       ? await options.prepare(transaction)
       : undefined as T
@@ -132,32 +157,12 @@ export function depositClaimRef(paymentIntentId: string): DocumentReference {
   return adminDb.collection('depositClaims').doc(paymentIntentId)
 }
 
-/**
- * Cambia mesa u hora de una reserva comprobando el hueco DENTRO de la transacción,
- * igual que al crearla: si un cliente reserva ese hueco a la vez, uno de los dos
- * recibe 409 en vez de quedar dos reservas en la misma mesa.
- */
-export async function updateReservationWithOccupiedSlot(options: {
+/** Cambia mesa u hora de una reserva con la misma comprobación que al crearla. */
+export async function updateReservationWithOccupiedSlot(options: TableSlot & {
   reservationRef: DocumentReference
   update: Record<string, unknown>
-  companyId: string
-  tableId: string
-  startTime: Date
-  endTime: Date
 }): Promise<void> {
-  const overlapQuery = overlapCandidates(options.companyId, options.tableId, options.startTime, options.endTime)
-
-  await adminDb.runTransaction(async (transaction) => {
-    const overlapSnap = await transaction.get(overlapQuery)
-    if (tableOccupiedInSnapshot(
-      overlapSnap.docs,
-      options.tableId,
-      options.startTime,
-      options.endTime,
-      options.reservationRef.id,
-    )) {
-      throw new SlotUnavailableError()
-    }
+  await writeIfSlotFree(options, async (transaction) => {
     transaction.update(options.reservationRef, options.update)
-  })
+  }, options.reservationRef.id)
 }
