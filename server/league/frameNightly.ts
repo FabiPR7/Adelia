@@ -10,7 +10,7 @@ import { COLLECTIONS } from '../data/collections.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { loadCompanyHistory } from './companyBadges.ts'
 import { computePrestigeSnapshot } from './prestigeSnapshot.ts'
-import { currentMonthKey, previousMonthKey, trophiesForCompany } from './monthlyLeague.ts'
+import { closedMonthResults, currentMonthKey, previousMonthKey, trophiesForCompany } from './monthlyLeague.ts'
 import { frameHistoryFrom } from './frameChallenges.ts'
 import { evaluateCardFrames } from './frameCollection.ts'
 import { activeFraudBan, computeFraudSignals, saveFraudSignals } from '../trust/fraudSignals.ts'
@@ -75,6 +75,9 @@ async function readAllDocs(query: FirebaseFirestore.Query): Promise<FirebaseFire
 export async function evaluateAllCompanyFrames(): Promise<number> {
   const now = new Date()
   const startedAt = Date.now()
+  // Primero, cerrar el mes anterior y repartir sus premios (si ya está cerrado, solo se lee).
+  await closedMonthResults(previousMonthKey(currentMonthKey(now)), { closeNow: true })
+    .catch((error) => console.error('league month close failed:', error))
   const cursor = String((await RESUME_REF().get()).data()?.lastId ?? '')
   const docs = rotateFromCursor(await companiesToEvaluate(now), cursor)
   let evaluated = 0

@@ -133,6 +133,7 @@ export function createFakeFirestore() {
         .filter((key) => filters.every(({ field, op, value }) => {
           const current = readPath(store.get(key)!, field)
           if (op === '==') return current === value
+          if (op === 'in') return Array.isArray(value) && value.includes(current)
           if (op === 'array-contains') return Array.isArray(current) && current.includes(value)
           if (op === '>=') return current !== undefined && compare(current, value) >= 0
           if (op === '<') return current !== undefined && compare(current, value) < 0

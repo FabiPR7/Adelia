@@ -25,6 +25,7 @@ import {
 } from '../../utils/publicDiscovery'
 import { getLocationErrorMessage, requestUserLocation } from '../../utils/requestUserLocation'
 import type { DiscoveryVenueKind } from '../../data/companyProfileFacilities'
+import CompiteRow from '../../components/discovery/CompiteRow'
 import MonthPodium from '../../components/discovery/MonthPodium'
 import CollectionProgress from '../../components/discovery/CollectionProgress'
 import VisitRows from '../../components/discovery/VisitRows'
@@ -563,6 +564,14 @@ function CustomerExploreTab() {
             </LazySection>
             <LazySection minHeight={480}>
               <MonthPodium city={selectedCity?.name || zoneCity} />
+            </LazySection>
+            <LazySection minHeight={300}>
+              <CompiteRow
+                city={selectedCity?.name || zoneCity}
+                zone="compite_city"
+                kicker="Liga Lunelia"
+                title={`Compiten en ${selectedCity?.name || zoneCity}`}
+              />
             </LazySection>
             <LazySection minHeight={300}>
               <VisitRows restaurants={featuredList} />

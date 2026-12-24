@@ -2,6 +2,7 @@ import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestor
 import { db } from '../config/firebase'
 import { getIdToken } from './auth'
 import type { CompanyNotification } from '../types/companyNotifications'
+import type { CompiteVisibility } from '../data/compiteZones'
 import { CARD_FRAMES, cardFrameName, type CardFrameId } from '../data/cardFrames'
 import { DESIGN_UNLOCKS, designGoalLabel } from '../data/designUnlocks'
 import type { CompanyGamificationState, CompanyRankingEntry } from '../types/companyGamification'
@@ -286,6 +287,8 @@ export interface CompanyLeagueView {
   cardFrame?: string | null
   /** Premios del mes: XP del podio y del top 10, y cuántos locales hacen falta. */
   prizes?: { xp: number[]; top10Xp: number; minRestaurants: number; championMinRestaurants: number }
+  /** Cuánta gente le ha visto este mes en las zonas de Compite. */
+  visibility?: CompiteVisibility
 }
 
 export interface AchievementStatusView {
@@ -367,6 +370,15 @@ function demoLeague(): CompanyLeagueView {
     achievements: DEMO_ACHIEVEMENTS,
     showcase: [`trophy:${months.previous}:reservations`, 'ach:visits_1000', 'ach:wine', 'ach:five_stars_50', 'ach:regulars_50'],
     champion: true,
+    visibility: {
+      impressions: 1240,
+      clicks: 96,
+      zones: [
+        { id: 'compite_city', impressions: 860, clicks: 61 },
+        { id: 'compite_nearby', impressions: 290, clicks: 27 },
+        { id: 'compite_pincho', impressions: 90, clicks: 8 },
+      ],
+    },
     unlockedFrames: ['bronze', 'silver', 'champion', ...DEMO_FRAMES.filter((frame) => frame.status === 'owned').map((frame) => frame.id)],
     frames: DEMO_FRAMES,
     cardFrame: 'laurel_trophy',

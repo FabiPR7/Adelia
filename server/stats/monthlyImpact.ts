@@ -1,5 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
+import { COMPITE_ZONES, type CompiteVisibility } from '../../src/data/compiteZones.ts'
 import { madridDateTime } from '../utils/madridDateTime.ts'
 
 /**
@@ -133,6 +134,30 @@ function sumTrees(target: Record<string, unknown>, source: Record<string, unknow
   return target
 }
 
+/** Contadores de un local en un mes, ya sumados. */
+export async function loadMonthMetrics(companyId: string, key: string): Promise<Record<string, unknown>> {
+  const snap = await adminDb.collection('companies').doc(companyId).collection('metrics')
+    .where('month', '==', key)
+    .limit(20)
+    .get()
+  const metrics: Record<string, unknown> = {}
+  for (const docSnap of snap.docs) sumTrees(metrics, docSnap.data())
+  return metrics
+}
+
+/** Cuánta gente le ha visto por competir, por zona. */
+export function compiteVisibility(metrics: Record<string, unknown>): CompiteVisibility {
+  return {
+    impressions: path(metrics, ['compite', 'impressions']),
+    clicks: path(metrics, ['compite', 'clicks']),
+    zones: COMPITE_ZONES.map((id) => ({
+      id,
+      impressions: path(metrics, ['compite', 'zones', id, 'impressions']),
+      clicks: path(metrics, ['compite', 'zones', id, 'clicks']),
+    })),
+  }
+}
+
 export async function computeMonthlyImpact(
   companyId: string,
   year: number,
@@ -161,12 +186,7 @@ export async function computeMonthlyImpact(
     last = snap.docs[snap.docs.length - 1]
   }
 
-  const metricsSnap = await adminDb.collection('companies').doc(companyId).collection('metrics')
-    .where('month', '==', key)
-    .limit(20)
-    .get()
-  const metrics: Record<string, unknown> = {}
-  for (const docSnap of metricsSnap.docs) sumTrees(metrics, docSnap.data())
+  const metrics = await loadMonthMetrics(companyId, key)
 
   return summarizeImpact(key, rows, metrics, ticketCentsForPriceRange(companyData.priceRange))
 }

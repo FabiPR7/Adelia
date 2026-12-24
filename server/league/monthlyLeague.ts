@@ -11,7 +11,7 @@ import { CHAMPION_MIN_RESTAURANTS, championRewardMessage, grantLeaguePlanReward,
 import { publicCardFrame, type CardFrameId } from './cardFrames.ts'
 import { loadCustomerTrust, loadOwners, trustedReservations } from '../trust/visitTrust.ts'
 import { activeFraudBan } from '../trust/fraudSignals.ts'
-import { ledgerReady, loadMonthSummaries } from '../stats/companyLedger.ts'
+import { ledgerReady, loadMonthSummaries, refreshMonthSummary } from '../stats/companyLedger.ts'
 import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
 
 export type LeagueId = 'reservations' | 'promotions' | 'rating' | 'rising'
@@ -353,10 +353,23 @@ async function loadMonthDataFromReservations(month: string): Promise<MonthData> 
 
 const cache = new Map<string, { at: number; promise: Promise<MonthData> }>()
 
+/**
+ * El mes se cierra de madrugada, no a las 00:00: así entran las cenas del último día.
+ * Lo cierra la tarea de las 4:00; si fallara, la primera visita a partir de las 6:00.
+ */
+const CLOSE_GRACE_MS = 6 * 60 * 60 * 1000
+
+/** Desde cuándo los datos de un mes ya no cambian. */
+function monthFinalAt(month: string): number {
+  return monthStart(shiftMonth(month, 1)).getTime() + CLOSE_GRACE_MS
+}
+
 function monthData(month: string): Promise<MonthData> {
   const hit = cache.get(month)
-  const isPast = month < currentMonthKey()
-  if (hit && (isPast || Date.now() - hit.at < CACHE_MS)) return hit.promise
+  // Solo es definitiva una copia leída con el mes ya cerrado: antes valía cualquiera, y el
+  // día 1 se repartían los premios con lo que hubiera en memoria del último día del mes.
+  const isFinal = hit !== undefined && hit.at >= monthFinalAt(month)
+  if (hit && (isFinal || Date.now() - hit.at < CACHE_MS)) return hit.promise
   const promise = loadMonthData(month)
   cache.set(month, { at: Date.now(), promise })
   promise.catch(() => cache.delete(month))
@@ -437,7 +450,10 @@ export function previousMonthKey(month: string): string {
 /** Los resultados de un mes cerrado ya no cambian: se leen una vez por servidor. */
 const closedResultsCache = new Map<string, Record<string, unknown>>()
 
-export async function closedMonthResults(month: string): Promise<Record<string, unknown> | null> {
+const closing = new Map<string, Promise<Record<string, unknown> | null>>()
+
+/** Resultados de un mes cerrado. `closeNow`: ciérralo ya, sin esperar a las 6:00 (tarea nocturna). */
+export async function closedMonthResults(month: string, options: { closeNow?: boolean } = {}): Promise<Record<string, unknown> | null> {
   if (!isMonthKey(month) || month >= currentMonthKey()) return null
   const cached = closedResultsCache.get(month)
   if (cached) return cached
@@ -448,7 +464,29 @@ export async function closedMonthResults(month: string): Promise<Record<string, 
     if (saved) closedResultsCache.set(month, saved)
     return saved
   }
+  if (!options.closeNow && Date.now() < monthFinalAt(month)) return null
+  // Varias visitas a la vez esperan al mismo cierre.
+  let running = closing.get(month)
+  if (!running) {
+    running = closeMonth(month, ref).finally(() => closing.delete(month))
+    closing.set(month, running)
+  }
+  return running
+}
 
+/** Pone al día el resumen de cada local con movimiento ese mes (reservas ya pasadas incluidas). */
+async function refreshSummaries(month: string): Promise<void> {
+  if (!(await ledgerReady())) return
+  const ids = [...new Set((await loadMonthSummaries(month)).map((row) => row.companyId).filter(Boolean))]
+  for (let i = 0; i < ids.length; i += 25) {
+    await Promise.all(ids.slice(i, i + 25).map((id) => refreshMonthSummary(id, month)))
+  }
+}
+
+async function closeMonth(month: string, ref: FirebaseFirestore.DocumentReference): Promise<Record<string, unknown> | null> {
+  // El mes que acaba de cerrar da premios: se cuenta de nuevo, nunca con lo guardado en memoria.
+  if (month === previousMonthKey(currentMonthKey())) await refreshSummaries(month)
+  cache.delete(month)
   const data = await monthData(month)
   const cities = [...new Set([...data.restaurants.values()].map((restaurant) => restaurant.municipalityKey).filter(Boolean))]
   const podium = (boards: LeagueBoard[]) => Object.fromEntries(

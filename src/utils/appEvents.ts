@@ -81,7 +81,7 @@ export function trackAppEvent(type: AppEventType, options: TrackOptions): void {
     queue = []
     return
   }
-  const key = `${type}:${options.companyId}:${options.entityId ?? ''}`
+  const key = `${type}:${options.companyId}:${options.entityId ?? ''}:${options.entityKind ?? ''}`
   const now = Date.now()
   if (now - (lastSeen.get(key) ?? 0) < DEDUPE_MS) {
     return

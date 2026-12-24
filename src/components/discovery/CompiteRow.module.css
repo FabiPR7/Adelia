@@ -1,0 +1,19 @@
+.section {
+  margin-top: 1.6rem;
+}
+
+.media {
+  position: relative;
+}
+
+.sponsored {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(20, 14, 10, 0.78);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 600;
+}

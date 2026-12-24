@@ -20,3 +20,16 @@ describe('contadores de enlaces (Google, Instagram, WhatsApp…)', () => {
     expect(parseEvent({ type: 'link_visit', companyId: 'bar1' })).toBeNull()
   })
 })
+
+describe('contadores de las zonas de Compite', () => {
+  it('cuenta las zonas conocidas y deja la búsqueda normal como estaba', () => {
+    expect(parseEvent({ type: 'search_impression', companyId: 'bar1', entityKind: 'compite_city' })).toMatchObject({ entityKind: 'compite_city' })
+    expect(parseEvent({ type: 'search_click', companyId: 'bar1' })).toMatchObject({ type: 'search_click', entityKind: '' })
+  })
+
+  it('una zona inventada no crea contadores nuevos', () => {
+    for (const entityKind of ['compite_x', '__proto__', 'a.b.c', 'constructor']) {
+      expect(parseEvent({ type: 'search_impression', companyId: 'bar1', entityKind })).toMatchObject({ entityKind: '' })
+    }
+  })
+})

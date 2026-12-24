@@ -240,7 +240,7 @@ export function mapRestaurantIndexDoc(
 const FEATURED_CACHE_MS = 10 * 60_000
 let featuredCache: { ids: Set<string>; at: number } | null = null
 
-async function loadCompanyIdsWithFeaturedPlan(): Promise<Set<string>> {
+export async function loadCompanyIdsWithFeaturedPlan(): Promise<Set<string>> {
   if (featuredCache && Date.now() - featuredCache.at < FEATURED_CACHE_MS) {
     return featuredCache.ids
   }

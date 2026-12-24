@@ -19,9 +19,21 @@ import {
   syncCompanyGamificationDoc,
 } from '../gamification/syncCompany.ts'
 import { activeFraudBan } from '../trust/fraudSignals.ts'
+import { parseCompanyPlanId } from '../../src/data/companyPlans.ts'
+import { planAllowsCompite } from '../../src/data/companyPlanLimits.ts'
+import { compiteVisibility, loadMonthMetrics } from '../stats/monthlyImpact.ts'
 import { createdAtMillis, designProgress, evaluateDesignUnlocks, readDesignCollection, readPanelVisits, recordPanelVisit } from '../league/designUnlocks.ts'
 
 const router = Router()
+
+const NEEDS_COMPITE = 'Compite va incluido en el plan Local.'
+
+/** El panel ya lo bloquea sin plan Local; el servidor también, para que no se salte llamando directo. */
+async function compiteAllowed(companyId: string): Promise<boolean> {
+  const snap = await adminDb.collection(COLLECTIONS.companies).doc(companyId).get()
+  if (planAllowsCompite(parseCompanyPlanId(snap.data()?.planId))) return true
+  return isExampleAccount((await companyGamificationRef(companyId).get()).data())
+}
 
 router.post('/gamification/sync', async (req: Request, res: Response) => {
   try {
@@ -155,6 +167,10 @@ router.get('/gamification/ranking', async (req: Request, res: Response) => {
 router.post('/gamification/showcase', async (req: Request, res: Response) => {
   try {
     const account = await verifyCompanyAccount(req)
+    if (!(await compiteAllowed(account.companyId))) {
+      res.status(403).json({ error: NEEDS_COMPITE })
+      return
+    }
     const body = (req.body ?? {}) as { items?: unknown; badgeIds?: unknown }
     const raw = Array.isArray(body.items) ? body.items : Array.isArray(body.badgeIds) ? body.badgeIds : null
     if (!raw) {
@@ -246,6 +262,10 @@ router.get('/gamification/designs', async (req: Request, res: Response) => {
 router.post('/gamification/card-frame', async (req: Request, res: Response) => {
   try {
     const account = await verifyCompanyAccount(req)
+    if (!(await compiteAllowed(account.companyId))) {
+      res.status(403).json({ error: NEEDS_COMPITE })
+      return
+    }
     const raw = (req.body as { frameId?: unknown })?.frameId
     if (raw !== null && !isCardFrameId(raw)) {
       res.status(400).json({ error: 'Ese marco no existe.' })
@@ -289,6 +309,10 @@ router.post('/gamification/card-frame/claim', async (req: Request, res: Response
       res.status(400).json({ error: 'Ese marco no existe.' })
       return
     }
+    if (!(await compiteAllowed(account.companyId))) {
+      res.status(403).json({ error: NEEDS_COMPITE })
+      return
+    }
     const banSnap = await companyGamificationRef(account.companyId).get()
     if (activeFraudBan(banSnap.data())) {
       res.status(403).json({ error: 'Tu Compite está en pausa: no puedes reclamar marcos ahora.' })
@@ -318,7 +342,11 @@ router.post('/gamification/card-frame/claim', async (req: Request, res: Response
 router.get('/league', async (req: Request, res: Response) => {
   try {
     const account = await verifyCompanyAccount(req)
-    const month = isMonthKey(req.query.month) ? req.query.month : currentMonthKey()
+    // Ni meses futuros ni de hace años: cada mes pedido se lee y se guarda en memoria.
+    const nowMonth = currentMonthKey()
+    const asked = isMonthKey(req.query.month) ? req.query.month : nowMonth
+    const oldest = `${Number(nowMonth.slice(0, 4)) - 2}${nowMonth.slice(4)}`
+    const month = asked > nowMonth || asked < oldest ? nowMonth : asked
     const indexSnap = await adminDb.collection('restaurantIndex').where('companyId', '==', account.companyId).limit(1).get()
     const indexData = indexSnap.docs[0]?.data() ?? {}
     const cityKey = String(indexData.municipalityKey ?? indexData.municipality ?? '').toLowerCase()
@@ -337,12 +365,13 @@ router.get('/league', async (req: Request, res: Response) => {
     const fraudBan = activeFraudBan(statsSnap.data())
     // Se calcula con su historial (en memoria unos minutos) y se guarda: así su
     // ficha pública enseña lo mismo sin volver a leerlo.
-    const [snapshot, boosts, prizes] = await Promise.all([
+    const [snapshot, boosts, prizes, metrics] = await Promise.all([
       // El guardado vale 1 hora para el propio local (la ficha pública, 6 h).
       prestigeSnapshotFor(account.companyId, statsSnap.data(), trophies, { everything: example, maxAgeMs: 60 * 60_000 })
         .catch(() => ({ badges: [], achievements: [] })),
       discoveryBoosts().catch(() => null),
       leaguePrizeRules(),
+      loadMonthMetrics(account.companyId, nowMonth).catch(() => ({})),
     ])
     const rawBadges = snapshot.badges
     // El local de ejemplo (Carolina) lo tiene todo: insignias en oro y todos los marcos.
@@ -420,6 +449,8 @@ router.get('/league', async (req: Request, res: Response) => {
       cardFrame: publicCardFrame(statsSnap.data()?.cardFrame, champion),
       // Lo que se gana cada mes (de la base de datos): la pantalla ya no lo escribe a mano.
       prizes,
+      // Cuánta gente le ha visto este mes en las zonas de Compite.
+      visibility: compiteVisibility(metrics),
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : ''

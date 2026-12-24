@@ -4,6 +4,7 @@ import { allowPublicCache } from '../security/httpCache.ts'
 import { ensureBusinessRules, getBusinessRules } from '../config/businessRules.ts'
 import { cityKey as normalizeCity } from '../utils/geohash.ts'
 import { computeLeague, currentMonthKey, discoveryBoosts, leagueRestaurants, prestigeForLevel, previousMonthKey, trophiesForCompany, type LeagueEntry } from '../league/monthlyLeague.ts'
+import { compiteSpotlight } from '../league/compiteSpotlight.ts'
 import { prestigeSnapshotFor } from '../league/prestigeSnapshot.ts'
 import { getCompanyLevelForXp } from '../gamification/companyCatalog.ts'
 import { adminDb } from '../firebase-admin.ts'
@@ -254,6 +255,19 @@ router.get('/league', async (req: Request, res: Response) => {
   }
 })
 
+
+/** Locales con Compite de una ciudad, por turnos, para las zonas extra (Buscar, fichas sin reclamar, ruta). */
+router.get('/compite', async (req: Request, res: Response) => {
+  try {
+    const city = typeof req.query.city === 'string' ? normalizeCity(req.query.city.slice(0, 80)) : ''
+    const restaurants = await compiteSpotlight(city)
+    allowPublicCache(res, 300)
+    res.json({ restaurants })
+  } catch (error) {
+    console.error('compite spotlight error:', error)
+    res.status(500).json({ error: 'No se pudo cargar.' })
+  }
+})
 
 /** Prestigio de un local para su ficha: nivel, rango, trofeos de la liga e insignias conseguidas. */
 router.get('/prestige/:slug', async (req: Request, res: Response) => {

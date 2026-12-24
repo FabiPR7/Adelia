@@ -1,0 +1,32 @@
+.total {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.total strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.zones {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zones li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--a-border);
+  font-size: 0.9rem;
+}
+
+.numbers {
+  color: var(--a-muted);
+  font-variant-numeric: tabular-nums;
+}

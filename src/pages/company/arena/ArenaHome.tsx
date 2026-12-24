@@ -23,6 +23,7 @@ import {
 import styles from './Arena.module.css'
 import { requestNewPromotionForm } from '../promotionFormRequest'
 import { formatNumber } from '../../../utils/formatNumber'
+import CompiteVisibilityCard from './CompiteVisibilityCard'
 import { MiniThumb, TrophyTag } from './ArenaRewards'
 
 type Gamification = ReturnType<typeof useCompanyGamification>
@@ -252,6 +253,8 @@ export default function ArenaHome({ data, gamification, notifications, onView, o
           )}
         </div>
       </section>
+
+      {data.visibility ? <CompiteVisibilityCard visibility={data.visibility} /> : null}
 
       <section className={styles.leagueGrid} aria-label="Tus ligas">
         {boards.map((board) => {

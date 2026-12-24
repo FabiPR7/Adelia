@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import CompiteRow from '../components/discovery/CompiteRow'
 import { useAuth } from '../context/AuthContext'
 import { checkInPincho, fetchPinchoProgress, fetchPinchoRoutes, type PinchoCheckinResult, type PinchoProgressItem } from '../services/pinchoApi'
 import { friendlyErrorMessage } from '../utils/friendlyError'
@@ -87,6 +88,15 @@ export function PinchoRoutePage() {
             </section>
           )
         })}
+        {routes?.[0] ? (
+          <CompiteRow
+            city={routes[0].municipality}
+            zone="compite_pincho"
+            kicker={routes[0].municipality}
+            title="Para seguir la noche"
+            exclude={routes.flatMap((route) => route.bars.map((bar) => bar.companyId))}
+          />
+        ) : null}
         {!isCustomer ? (
           <Link to={`/cuenta/entrar?redirect=${encodeURIComponent('/ruta-pincho')}`} className={styles.button}>Entra para apuntar tus bares</Link>
         ) : null}

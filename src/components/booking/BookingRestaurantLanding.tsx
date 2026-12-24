@@ -28,6 +28,7 @@ import {
   getVenueTypeLabel,
 } from '../../data/companyProfileFacilities'
 import type { BookingRules } from '../../types/bookingRules'
+import CompiteRow from '../discovery/CompiteRow'
 import RestaurantPrestige from './RestaurantPrestige'
 import { useRestaurantBrowse } from './useRestaurantBrowse'
 import { ThemeHeroDecor, ThemeSceneCta, profileThemeVars } from './ProfileThemeDecor'
@@ -394,6 +395,10 @@ export default function BookingRestaurantLanding({
             <Link to="/empresa/alta" className={styles.claimButton}>Crear la mía gratis</Link>
           </div>
         </div>
+      ) : null}
+
+      {unclaimed ? (
+        <CompiteRow city={company.municipality ?? ''} zone="compite_nearby" kicker="Cerca de aquí" title="Estos sí están en Lunelia" />
       ) : null}
 
       {unclaimed ? null : <RestaurantPrestige slug={company.slug} themed={Boolean(profileTheme)} />}

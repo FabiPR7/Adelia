@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from 'express'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { adminDb } from '../firebase-admin.ts'
 import { verifyCustomerUid } from '../auth/verifyRequest.ts'
+import { isCompiteZone } from '../../src/data/compiteZones.ts'
 import { madridYmd } from '../utils/madridDateTime.ts'
 
 /** Documentos por mes en los que se reparten los contadores de analítica. */
@@ -39,8 +40,9 @@ const EVENT_INCREMENTS: Record<string, (entityId: string, entityKind: string) =>
   promo_view: (id) => ['promo.views', ...(id ? [`promos.${id}.views`] : [])],
   promo_claim: (id) => ['promo.claims', 'daily.__DAY__.claims', ...(id ? [`promos.${id}.claims`] : [])],
   promo_reserve_click: (id) => ['promo.reserveClicks', ...(id ? [`promos.${id}.reserveClicks`] : [])],
-  search_impression: () => ['search.impressions'],
-  search_click: () => ['search.clicks'],
+  // Con zona de Compite, también en su cuenta aparte (lo que gana por competir).
+  search_impression: (_id, kind) => ['search.impressions', ...(kind ? ['compite.impressions', `compite.zones.${kind}.impressions`] : [])],
+  search_click: (_id, kind) => ['search.clicks', ...(kind ? ['compite.clicks', `compite.zones.${kind}.clicks`] : [])],
   favorite_add: () => ['favorites.add'],
   favorite_remove: () => ['favorites.remove'],
   reservation_from_promo: (id) => ['reservations.fromPromo', ...(id ? [`promos.${id}.reservations`] : [])],
@@ -94,11 +96,14 @@ export function parseEvent(raw: unknown): ParsedEvent | null {
   if ((type === 'link_visit' || type === 'reservation_from_link') && !LINK_KINDS.has(entityKindRaw)) {
     return null
   }
+  // La zona acaba en el nombre de un contador: solo valen las conocidas.
+  const isSearch = type === 'search_impression' || type === 'search_click'
+  const entityKind = isSearch && !isCompiteZone(entityKindRaw) ? '' : entityKindRaw
   return {
     type,
     companyId,
     entityId: ID_RE.test(entityIdRaw) ? entityIdRaw : '',
-    entityKind: entityKindRaw,
+    entityKind,
     source: typeof value.source === 'string' ? value.source.slice(0, 32) : '',
     day: businessDayKey(),
   }
