@@ -32,6 +32,7 @@ import styles from './CustomerMissionsTab.module.css'
 import { friendlyErrorMessage } from '../../utils/friendlyError'
 import { formatNumber } from '../../utils/formatNumber'
 import { profileTownName } from '../../utils/profileTown'
+import { readableHeroColor } from '../../utils/levelHeroGradient'
 
 /**
  * Cuánto falta para que se renueven (semana: lunes a las 00:00; mes: día 1), con la hora
@@ -388,7 +389,7 @@ function CustomerMissionsTab() {
       <header
         className={styles.hero}
         style={{
-          background: `linear-gradient(145deg, #120c18 0%, #2a1238 38%, ${gamification.level.colors[0]} 140%)`,
+          background: `linear-gradient(145deg, #120c18 0%, #2a1238 38%, ${readableHeroColor(gamification.level.colors[0])} 140%)`,
         }}
       >
         <div className={styles.heroStars} aria-hidden="true" />

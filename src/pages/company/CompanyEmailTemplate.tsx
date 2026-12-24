@@ -160,7 +160,8 @@ function CompanyEmailTemplate({ kind }: CompanyEmailTemplateProps) {
   const [savedForm, setSavedForm] = useState(form)
   const [previewHtml, setPreviewHtml] = useState('')
   const [previewSubject, setPreviewSubject] = useState('')
-  const [isPreviewLoading, setIsPreviewLoading] = useState(false)
+  // Empieza «cargando»: si no, al entrar se leía «No se pudo cargar» antes de pedirla.
+  const [isPreviewLoading, setIsPreviewLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)

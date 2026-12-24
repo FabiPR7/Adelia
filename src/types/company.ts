@@ -724,7 +724,7 @@ export const PROMOTION_OFFER_KIND_HINTS: Record<PromotionOfferKind, string> = {
   fixed_price: 'Precio especial total para los productos de la promo.',
   second_unit: 'Descuento en la segunda unidad (ej. 2ª al 50%).',
   free_item: 'Regalo al pedir los productos seleccionados.',
-  custom: 'Título, descripción y foto libres como hasta ahora.',
+  custom: 'Título, descripción y foto libres.',
 }
 
 export function defaultPromotionOffer(kind: PromotionOfferKind = 'custom'): PromotionOfferConfig {

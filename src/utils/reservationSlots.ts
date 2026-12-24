@@ -243,7 +243,8 @@ export function assertReservationSlotValid(
 }
 
 export function formatSlotEndTime(time: string, durationMinutes: number): string {
-  return minutesToTime(timeToMinutes(time) + durationMinutes)
+  // 23:00 + 1 h es «00:00», no «24:00».
+  return minutesToTime((timeToMinutes(time) + durationMinutes) % 1440)
 }
 
 export function computeReservationCountsByMonth(

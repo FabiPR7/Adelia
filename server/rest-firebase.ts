@@ -4,6 +4,14 @@ import {
   hasServiceAccount,
   projectId,
 } from './firebase-admin.ts'
+/** Google; en el ensayo local, el simulador de cuentas. */
+function identityApi(): string {
+  const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST
+  return emulator
+    ? `http://${emulator}/identitytoolkit.googleapis.com`
+    : 'https://identitytoolkit.googleapis.com'
+}
+
 
 const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${encodeURIComponent(databaseId)}/documents`
 
@@ -38,7 +46,7 @@ function toFirestoreFields(data: Record<string, unknown>) {
 
 export async function verifyIdTokenWithRest(idToken: string) {
   const response = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`,
+    `${identityApi()}/v1/accounts:lookup?key=${apiKey}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -83,7 +91,7 @@ export async function signInWithPasswordRest(email: string, password: string) {
   }
 
   const response = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
+    `${identityApi()}/v1/accounts:signInWithPassword?key=${apiKey}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -102,7 +110,7 @@ export async function signInWithPasswordRest(email: string, password: string) {
 
 export async function createAuthUserWithRest(email: string, password: string) {
   const response = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`,
+    `${identityApi()}/v1/accounts:signUp?key=${apiKey}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

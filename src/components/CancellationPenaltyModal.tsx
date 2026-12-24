@@ -60,7 +60,8 @@ export default function CancellationPenaltyModal() {
   const { unreadNotifications, markRead } = useCustomerNotifications()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [penalty, setPenalty] = useState<CancellationPenaltyView | null>(null)
-  const [byRestaurant, setByRestaurant] = useState(false)
+  // El local solo resta puntos al marcar «No vino»; si cancela él, no hay castigo ni aviso.
+  const [missed, setMissed] = useState(false)
 
   useEffect(() => {
     if (activeId) {
@@ -77,7 +78,7 @@ export default function CancellationPenaltyModal() {
 
     setActiveId(next.id)
     setPenalty(penaltyFromNotification(next))
-    setByRestaurant(next.type === 'reservation_cancelled_by_restaurant')
+    setMissed(next.type === 'reservation_cancelled_by_restaurant')
     void refreshProfile()
   }, [unreadNotifications, refreshProfile, activeId])
 
@@ -102,7 +103,7 @@ export default function CancellationPenaltyModal() {
         onClick={(event) => event.stopPropagation()}
       >
         <p className={styles.eyebrow}>
-          {byRestaurant ? 'El restaurante canceló tu reserva' : 'Has cancelado tu reserva'}
+          {missed ? 'No acudiste a tu reserva' : 'Has cancelado tu reserva'}
         </p>
         <h2 id="cancel-penalty-title">Se te restan puntos</h2>
         <div className={styles.loss}>
@@ -112,7 +113,7 @@ export default function CancellationPenaltyModal() {
         <p className={styles.copy}>
           {penalty.xpLost > 0
             ? `Se te han restado ${penalty.xpLost} XP (−${penalty.percent}%).`
-            : 'Esta cancelación ha contado como aviso en tu historial.'}
+            : `Esta ${missed ? 'falta' : 'cancelación'} ha contado como aviso en tu historial.`}
         </p>
         {penalty.promoLocked ? (
           <p className={styles.lock}>
@@ -123,7 +124,7 @@ export default function CancellationPenaltyModal() {
         ) : (
           <p className={styles.warning}>{penalty.warning}</p>
         )}
-        <p className={styles.strike}>Cancelación {penalty.strikeCount} de 5</p>
+        <p className={styles.strike}>Aviso {penalty.strikeCount} de 5</p>
         <button type="button" className={styles.button} onClick={handleDismiss}>
           Entendido
         </button>

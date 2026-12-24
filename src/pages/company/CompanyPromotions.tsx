@@ -154,7 +154,8 @@ function promotionSummary(promotion: CompanyPromotion): string {
   }
 
   const productLabel = productCount > 0 ? ` · ${productCount} producto${productCount === 1 ? '' : 's'}` : ''
-  const parts = [`${promotion.activeFromTime}-${promotion.activeToTime}`, offerSummary]
+  // La promo «Normal» no tiene horas: sin esto salía un guion suelto.
+  const parts = [promotion.activeFromTime ? `${promotion.activeFromTime}-${promotion.activeToTime}` : '', offerSummary].filter(Boolean)
   if (minSpendLabel) {
     parts.push(minSpendLabel)
   }
@@ -487,7 +488,7 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
       // Crear: se queda abierta para descargar su QR, con el aviso de que ya está.
       setCreatedNotice(payload.active
         ? 'Promoción creada y activa. Ya tiene su QR.'
-        : 'Promoción creada (pausada: nadie la ve hasta que la actives). Ya tiene su QR.')
+        : 'Promoción creada, pero pausada: nadie la ve. Enciende «Visible para tus clientes» y guarda. Ya tiene su QR.')
       await loadPromotions()
     } catch (err) {
       setFormError(getFirestoreErrorMessage(err, 'save'))
@@ -1572,8 +1573,8 @@ function CompanyPromotions({ companyId }: CompanyPromotionsProps) {
                       <span aria-hidden="true" />
                     </span>
                     <span className={styles.activeSwitchText}>
-                      <strong>{form.active ? 'Activa' : 'Pausada'}</strong>
-                      <small>{form.active ? 'Visible para tus clientes' : 'Oculta hasta que la actives'}</small>
+                      <strong>Visible para tus clientes</strong>
+                      <small>{form.active ? 'Activa: ya pueden usarla' : 'Pausada: nadie la ve'}</small>
                     </span>
                   </label>
                   <div className={styles.drawerFooterActions}>

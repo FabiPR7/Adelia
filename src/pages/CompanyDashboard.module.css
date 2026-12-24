@@ -60,6 +60,9 @@
  * enlaces y marcas de «elegido» (Reservas azul, Clientes verde…).
  */
 .main {
+  /* Los textos ocultos (absolute) se quedan dentro: sin esto alargaban la página
+     y salían dos barras de desplazamiento. */
+  position: relative;
   --color-accent: var(--zone-solid, #a24a22);
   --color-accent-strong: var(--zone-solid, #8a3f1c);
   --color-accent-ink: var(--zone, #8a3f1c);

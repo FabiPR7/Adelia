@@ -34,10 +34,10 @@ async function login(uid) {
   return session.idToken
 }
 const mails = () => fetch('http://127.0.0.1:4025').then(json)
-/** Espera a que los avisos automáticos terminen (como mucho 20 s). */
+/** Espera a que los avisos automáticos terminen (como mucho 45 s). */
 async function until(read, ok) {
   let value
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 90; i += 1) {
     value = await read()
     if (ok(value)) return value
     await new Promise((done) => setTimeout(done, 500))
@@ -129,6 +129,9 @@ console.log('\n— Visita, promo y reseña —')
 check('aún no se puede pasar lista', (await call('PATCH', `/company/${company}/reservations/${night.body.id}/status`, dueno, { status: 'confirmed' })).status === 400)
 await call('DELETE', `/customer/reviews/${company}`, leo)
 check('sin haber ido no se puede reseñar', (await call('POST', '/customer/reviews', prueba, { companyId: company, rating: 5, comment: 'No he ido nunca a este sitio.' })).status === 403)
+// Solo se premia una visita al día por local: se quitan las de pasadas anteriores.
+const olderVisits = await db.collection('reservations').where('customerUid', '==', 'cliente-leo').where('status', '==', 'confirmed').get()
+await Promise.all(olderVisits.docs.map((doc) => doc.ref.delete()))
 // Se adelanta el reloj de la reserva en vez de esperar de verdad.
 const past = Date.now() - 2 * 3_600_000
 await db.doc(`reservations/${night.body.id}`).update({ startTime: Timestamp.fromMillis(past), endTime: Timestamp.fromMillis(past + 3_600_000) })

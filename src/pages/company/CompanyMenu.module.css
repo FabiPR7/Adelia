@@ -824,6 +824,26 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
+  container: carta / inline-size;
+}
+
+/* Columna estrecha (tableta o portátil pequeño): igual que en el móvil, los
+   botones bajan a otra línea para que el precio no se monte sobre el nombre. */
+@container carta (max-width: 30rem) {
+  .treeBlock > .treeRow {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
+  .treeRow > .treeMain {
+    min-width: 5rem;
+  }
+
+  .treeRow > .treeActions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    opacity: 1;
+  }
 }
 
 .treeBlock {

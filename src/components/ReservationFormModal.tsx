@@ -380,7 +380,7 @@ function ReservationFormModal({
           <span className={styles.tileMeta}>
             {slot.available
               ? `→ ${formatSlotEndTime(slot.time, durationMinutes)}`
-              : 'Completo'}
+              : isReservationStartInPast(selectedDate, slot.time) ? 'Ya pasó' : 'Completo'}
           </span>
         </button>
       ))}

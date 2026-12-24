@@ -4,12 +4,13 @@ export interface MenuAllergenOption {
   icon: string
 }
 
-/** Alérgenos habituales (Reglamento UE 1169/2011) con icono representativo. */
+/** Los 14 alérgenos de declaración obligatoria (Reglamento UE 1169/2011). */
 export const MENU_ALLERGEN_OPTIONS: MenuAllergenOption[] = [
   { id: 'Gluten', label: 'Gluten', icon: '🌾' },
   { id: 'Lactosa', label: 'Lactosa', icon: '🥛' },
   { id: 'Huevo', label: 'Huevo', icon: '🥚' },
-  { id: 'Frutos secos', label: 'Frutos secos', icon: '🥜' },
+  { id: 'Frutos secos', label: 'Frutos secos', icon: '🌰' },
+  { id: 'Cacahuetes', label: 'Cacahuetes', icon: '🥜' },
   { id: 'Marisco', label: 'Marisco', icon: '🦐' },
   { id: 'Pescado', label: 'Pescado', icon: '🐟' },
   { id: 'Soja', label: 'Soja', icon: '🫘' },

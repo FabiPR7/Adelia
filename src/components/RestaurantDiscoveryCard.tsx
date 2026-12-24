@@ -44,6 +44,8 @@ function RestaurantDiscoveryCard({
   const hoursTone = hoursCaption ? (filterOpen ? 'open' : 'closed') : ownHours?.tone ?? 'closed'
   // Con ilustración, el marco es la imagen (sin el borde dibujado debajo).
   const hasArt = Boolean(cardFrameArt(frame))
+  // Con los adornos del podio el nombre ya queda por debajo del corazón: no le deja hueco.
+  const nameUnderHeart = (cardFrameArt(frame)?.inset ?? 0) > 0.2
   const standsOut = frameStandsOut(frame, frameHasOrnaments)
 
   // La foto se pide solo cuando la tarjeta se acerca a la pantalla: en carruseles con
@@ -76,7 +78,7 @@ function RestaurantDiscoveryCard({
   return (
     <article
       className={`${styles.card} ${standsOut ? styles.cardOrnate : ''}`.trim()}
-      style={{ '--frame-inset': frameTopInset(frame) } as CSSProperties}
+      style={{ '--frame-inset': frameTopInset(frame), ...(nameUnderHeart ? { '--frame-name-left': '0.9rem' } : {}) } as CSSProperties}
     >
       {standsOut ? <FrameOrnaments frame={frame} /> : null}
       <div

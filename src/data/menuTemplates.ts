@@ -30,6 +30,7 @@ export const COMMON_MENU_ALLERGENS = [
   'Lactosa',
   'Huevo',
   'Frutos secos',
+  'Cacahuetes',
   'Marisco',
   'Pescado',
   'Soja',
