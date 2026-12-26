@@ -219,8 +219,10 @@ async function readPublicCompanyMenu(
 
   // Una carta sin ningún plato no se enseña al cliente (antes salía «Vinos» y
   // al abrirla: «Esta carta aún no tiene platos»). Una lectura por carta.
+  // Si tiene PDF sí se enseña: el PDF es la carta.
   const nodesRef = adminDb.collection('companies').doc(companyId).collection('menuNodes')
   const hasProducts = await Promise.all(boards.map(async (board) => {
+    if (board.pdfUrl.trim()) return true
     try {
       const snap = await nodesRef
         .where('boardId', '==', board.id)
